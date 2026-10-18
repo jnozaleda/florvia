@@ -193,7 +193,7 @@ footer{background:var(--deep2);color:#b9d1b6;margin-top:60px;padding:30px 0;font
 .plantcard{background:#fff}
 @media(max-width:700px){.cta.final{grid-template-columns:1fr}.cta.final .ph{width:160px}.phero{padding-bottom:34px}}`;
 const head = ({ title, description, path, extra = "", type = "article" }) => `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.florvia.app; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.florvia.app https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${SITE}${path}">
 <meta name="theme-color" content="#0f4628"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/app/favicon-96.png" type="image/png" sizes="96x96"><link rel="icon" href="/app/favicon-48.png" type="image/png" sizes="48x48"><link rel="apple-touch-icon" href="/app/icon-180.png">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:type" content="${type}"><meta property="og:url" content="${SITE}${path}"><meta property="og:image" content="${SITE}/app/og.png">
@@ -208,7 +208,7 @@ const hero = ({ on, crumbs, title, meta = "", plant = "", group = "" }) => {
 const ART_JS = `<script src="/img/estilo/plantas.js?v=20261010e" defer></script>`;
 const SEARCH_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 const another = `<a class="another" href="/explorar/"><b>¿Otra planta?</b><span>${SEARCH_IC}Búscala en el explorador: olivo, lavanda, monstera…</span></a>`;
-const foot = `<footer><div class="wrap"><span>© Florvia</span><span><a href="/">Inicio</a> · <a href="/explorar/">Explorar</a> · <a href="/privacidad/">Privacidad</a> · <a href="mailto:hello@florvia.app">hello@florvia.app</a></span></div></footer>${ART_JS}<script src="/track.js" defer></script></body></html>`;
+const foot = `<footer><div class="wrap"><span>© Florvia</span><span><a href="/">Inicio</a> · <a href="/explorar/">Explorar</a> · <a href="/privacidad/">Privacidad</a> · <a href="mailto:hello@florvia.app">hello@florvia.app</a></span></div></footer>${ART_JS}<script src="/track.js" defer></script><!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "cd9bc3ff11584cc581667c0cadb41c7a"}'></script><!-- End Cloudflare Web Analytics --></body></html>`;
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj)}</script>\n`;
 
 // ---- build
