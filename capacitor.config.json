@@ -1,0 +1,16 @@
+{
+  "appId": "app.florvia",
+  "appName": "Florvia",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f2f2f5"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#f2f2f5",
+      "showSpinner": false,
+      "launchShowDuration": 300
+    }
+  }
+}

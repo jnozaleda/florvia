@@ -1,4 +1,21 @@
 {
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "ios:build": "node tools/build-ios.mjs && npx cap sync ios",
+    "ios:open": "npx cap open ios",
+    "ios:run": "node tools/build-ios.mjs && npx cap run ios"
+  },
+  "dependencies": {
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/camera": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0"
+  }
 }

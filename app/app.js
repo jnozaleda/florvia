@@ -7,6 +7,10 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
+import { isNative, bootNative, shareAny } from "./native.js?v=20261201a";
+
+// En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
+await bootNative();
 
 const DEFAULT_LOC = { name: "Madrid", lat: 40.4168, lon: -3.7038 };
 // Backend (worker/): fills a plant's care sheet with AI. Needs the access code from Ajustes.
@@ -150,7 +154,7 @@ function emptyGarden() {
 }
 
 // How Florvia is being used: from the installed app or a browser tab, and on which system (counted on each opening, #68).
-const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isStandalone = () => isNative || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const osName = () => (isIOS() ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "other");
 let installEvt = null; // Chrome/Android: its own «Instalar» prompt, kept to offer it from our button
@@ -167,7 +171,7 @@ function firstPlantCard() {
     <p class="muted">${ai ? `Hazle una foto: la reconozco y preparo su riego y abono para ${esc(here().name)}.` : "Dime cuál es y te diré cuándo regarla y abonarla."}</p>
     ${ai ? `<label class="btn block">${ICONS.camera}Hacer una foto<input type="file" id="firstPhotoInput" accept="image/*" hidden /></label>` : ""}
     <div class="two-btns"><button type="button" class="btn ${ai ? "secondary" : ""}" data-action="new-plant">Escribir su nombre</button><button type="button" class="btn secondary" data-action="explore-open">Ver ideas</button></div>
-    <div class="fp-links"><button type="button" class="link-btn" data-action="open-sync">Ya tengo un jardín</button>${me?.premium && me.plan !== "trial" ? "" : `<button type="button" class="link-btn" data-action="invite-open">Tengo un código</button>`}</div>
+    <div class="fp-links"><button type="button" class="link-btn" data-action="open-sync">Ya tengo un jardín</button>${isNative || (me?.premium && me.plan !== "trial") ? "" : `<button type="button" class="link-btn" data-action="invite-open">Tengo un código</button>`}</div>
   </section>`;
 }
 
@@ -207,6 +211,7 @@ function keepCard() {
 // garden is saved first (sync) and the installed app gets it back with a 4-digit code (Worker /handoff, same connection, 1 hour).
 let handoff = null; // { state: "loading" | "ready" | "error", code }
 function installSheet(plantName = "", plantId = "") {
+  if (isNative) return; // la app instalada no se instala: nada que explicar
   const ios = isIOS();
   const standalone = isStandalone();
   if (!standalone) track("install_view");
@@ -247,7 +252,7 @@ async function prepareHandoff(plantName, plantId) {
 // connection, or when the person asks for it («Ya tengo un jardín» still offers Google and the key).
 let handoffUi = { checked: false, pending: false, open: false, error: "" };
 function handoffCard() {
-  if (!isStandalone() || state.data.plants.length) return "";
+  if (isNative || !isStandalone() || state.data.plants.length) return "";
   if (!handoffUi.checked) {
     handoffUi.checked = true;
     fetch(`${API}/handoff`).then((r) => r.json()).then((b) => { if (b.pending) { handoffUi.pending = true; render(); } }).catch(() => {});
@@ -837,6 +842,7 @@ async function subscribePush() {
   if (!res.ok) throw new Error(`servidor ${res.status}`);
 }
 function pushSheet(message = null) {
+  if (isNative) return; // en iOS el aviso va por APNs (fase 2, ver docs/APPSTORE.md)
   const on = store.get("mj_push", false);
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -868,7 +874,7 @@ async function createShare(body) {
 }
 const shareErrorText = (err) => ({ too_big: "Pesa demasiado: quita alguna foto y prueba otra vez.", limit: "Has creado muchos enlaces hoy. Prueba mañana.", network: "Sin conexión. Prueba otra vez." }[err.message] ?? "No se ha podido crear el enlace.");
 async function shareOut(url, text) {
-  if (navigator.share) { await navigator.share({ title: "Florvia", text, url }).catch(() => {}); return; }
+  if (isNative || navigator.share) { await shareAny({ title: "Florvia", text, url }); return; }
   await navigator.clipboard?.writeText(url).catch(() => {});
   toast("Enlace copiado");
 }
@@ -986,7 +992,7 @@ function moreView() {
     ${zoneDetailsCard()}
     <div class="group-title">Avisos y calendario</div>
     <section class="card list-card settings">
-      ${row("open-push", "bell", "#c93b30", "Aviso diario", store.get("mj_push", false) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : "Desactivado")}
+      ${isNative ? "" : row("open-push", "bell", "#c93b30", "Aviso diario", store.get("mj_push", false) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : "Desactivado")}
       ${row("export-ics", "calendar", "#2f8f4e", "Exportar al calendario", "", true, !state.data.plants.length)}
     </section>
     <p class="group-foot">${standalone ? "" : "Para recibir avisos en el iPhone, instala la app: Compartir → «Añadir a pantalla de inicio». "}Los riegos y abonados se añaden a tu calendario como eventos que se repiten por estación; si cambias algo, vuelve a exportarlo.</p>
@@ -1046,6 +1052,7 @@ function premiumSheet(reason = "", keep = false) {
   const head = `<div class="sheet-head"><h2>Florvia Premium</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
   if (!keep) { premiumUi = { reason, sent: "", email: premiumUi.email, error: "", thanks: false }; track("paywall_view"); }
   if (!me) { loadMe(); return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "premium"); }
+  if (isNative) return nativePremiumSheet(head, reason);
   const L = me.limits;
   const used = me.used ?? {};
   const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
@@ -1097,6 +1104,37 @@ function premiumSheet(reason = "", keep = false) {
       <p class="muted small">${me.payments ? "" : "Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés."}</p></section>
     <p class="muted small">¿Probando Florvia o eres de amigos y familia? <a href="${mailto}">Escríbenos a hello@florvia.app</a> y pídenos un código de uso gratuito.</p>
     <button type="button" class="btn block secondary" data-action="invite-open">Ya tengo un código</button>`, "premium");
+}
+
+// En la app de iOS no hay precios, botones ni enlaces de compra (regla 3.1.1 de Apple, ver docs/APPSTORE.md).
+function nativePremiumSheet(head, reason) {
+  const L = me.limits ?? {};
+  const used = me.used ?? {};
+  const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
+  const premium = me.premium && me.plan !== "trial";
+  const F = me.freeLimits ?? L;
+  const REASON = {
+    plants: `Con el plan gratuito puedes tener ${F.plants} plantas.`,
+    suggest: `Has usado tus ${F.suggest} búsquedas de «Qué planto aquí» de este mes.`,
+    identify: `Has usado tus ${F.identify} identificaciones por foto de este mes.`,
+    diagnose: `Has usado tus ${F.diagnose} diagnósticos de este mes.`,
+  };
+  const mailto = `mailto:hello@florvia.app?subject=${encodeURIComponent("Florvia en el iPhone")}`;
+  const status = premium
+    ? `<b>Tienes ${esc(planLabel())}</b><p class="muted small">Gracias por apoyar Florvia. Tu plan sigue activo en todos tus móviles: usa la misma clave en Ajustes → Sincronizar.</p>`
+    : `<b>Estás en el plan gratuito</b><p class="muted small">Puedes seguir así sin límite de tiempo. El plan Premium se gestiona fuera de la app; si ya lo tienes en otro móvil, activa Ajustes → Sincronizar con la misma clave y lo recuperas aquí.</p>`;
+  const usage = L.suggest
+    ? `<section class="card"><div class="sec">Este mes</div>
+        ${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row("Plantas", "ilimitadas")}
+        <p class="muted small">El contador se reinicia el día 1.</p></section>`
+    : "";
+  openSheet(`${head}
+    ${reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[reason] ?? "")}</p>` : ""}
+    <section class="card">${status}</section>
+    ${usage}
+    <section class="card"><div class="sec">Siempre gratis</div>
+      <p class="muted small">La ficha de cada planta con sus cuidados, Explorar, «¿Dónde está mejor?», el calendario y sincronizar tus móviles.</p></section>
+    <p class="muted small">¿Necesitas más? <a href="${mailto}">Escríbenos a hello@florvia.app</a>.</p>`, "premium");
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };
 // Friends and family: a code + an email gives Premium without paying (Worker /invite/redeem); the email is kept so Noza knows who uses it.
@@ -3817,7 +3855,7 @@ const actions = {
   "sync-copy": async () => { await navigator.clipboard?.writeText(formatKey(syncKey())).catch(() => {}); syncSheet("Clave copiada."); },
   "sync-share": async () => {
     const url = gardenLink(syncKey());
-    if (navigator.share) await navigator.share({ title: "Florvia", text: "Únete a mi jardín en Florvia:", url }).catch(() => {});
+    if (isNative || navigator.share) await shareAny({ title: "Florvia", text: "Únete a mi jardín en Florvia:", url });
     else { await navigator.clipboard?.writeText(url).catch(() => {}); syncSheet("Enlace copiado."); }
   },
   "sync-off": () => {
@@ -4215,7 +4253,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- Start ----------
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!isNative && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 render();
 refreshUsageId();
 loadFeedback();
