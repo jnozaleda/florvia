@@ -9,6 +9,8 @@
 const cap = () => (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" ? window.Capacitor : null);
 export const isNative = Boolean(cap()?.isNativePlatform());
 const plugin = (name) => cap()?.Plugins?.[name];
+// tools/build-ios.mjs lo sustituye por "sandbox" con --sandbox (builds de desarrollo).
+export const apnsEnv = "__APNS_ENV__";
 
 const MIRROR_DELAY = 1200;
 const pending = new Map(); // clave -> valor (null = borrar)
@@ -132,4 +134,51 @@ export async function shareAny({ title = "Florvia", text = "", url = "" } = {}) 
   }
   if (navigator.share) { await navigator.share({ title, text, url }).catch(() => {}); return; }
   await navigator.clipboard?.writeText(url || text).catch(() => {});
+}
+
+// ---------- Aviso diario en iOS (APNs) ----------
+// En la web se usa Web Push y el service worker; aquí no hay service worker, así que el token del
+// dispositivo se guarda en el servidor y el Worker envía el mismo mensaje de las 08:00 por APNs.
+let pushListener = null;
+let pushError = "";
+
+export const nativeToken = () => localStorage.getItem("mj_apns_token") || "";
+export const nativePushError = () => pushError;
+
+async function listenToken() {
+  const P = plugin("PushNotifications");
+  if (!P || pushListener) return;
+  pushListener = true;
+  await P.addListener("registration", ({ value }) => {
+    if (!value) return;
+    localStorage.setItem("mj_apns_token", value);
+    pushError = "";
+  });
+  await P.addListener("registrationError", (err) => { pushError = err?.message ?? "registro"; });
+  await P.addListener("notificationActionPerformed", ({ notification }) => {
+    if (notification?.data?.url) location.hash = String(notification.data.url).replace(/^\.\//, "");
+  });
+}
+
+// Devuelve null si se ha pedido el permiso y el token, o un mensaje de error para mostrar.
+export async function nativePushOn() {
+  const P = plugin("PushNotifications");
+  if (!P) return "Esta versión no puede recibir avisos.";
+  pushError = "";
+  await listenToken();
+  try {
+    const perm = await P.checkPermissions();
+    if (perm.receive !== "granted" && (await P.requestPermissions()).receive !== "granted") return "Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del iPhone, en Notificaciones.";
+    await P.register();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (nativeToken()) return null;
+    return pushError ? `No se ha podido activar (${pushError}).` : "El iPhone aún no ha devuelto el permiso. Vuelve a pulsar en un momento.";
+  } catch (err) { return `No se ha podido activar (${err.message}).`; }
+}
+
+export async function nativePushOff() {
+  const P = plugin("PushNotifications");
+  const token = nativeToken();
+  localStorage.removeItem("mj_apns_token");
+  return token;
 }

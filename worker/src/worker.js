@@ -2216,15 +2216,17 @@ async function handleGardenDelete(env, headers, key) {
   for (const gid of (await env.CACHE.get(gk, "json")) ?? []) if ((await env.CACHE.get(gid)) === key) await env.CACHE.delete(gid);
   await env.CACHE.delete(gk);
   let push = 0;
-  let cursor;
-  do {
-    const page = await env.CACHE.list({ prefix: "push:", cursor });
-    for (const k of page.keys) {
-      const rec = await env.CACHE.get(k.name, "json");
-      if (rec?.key === key) { await env.CACHE.delete(k.name); push++; }
-    }
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
+  for (const prefix of ["push:", "apns:"]) {
+    let cursor;
+    do {
+      const page = await env.CACHE.list({ prefix, cursor });
+      for (const k of page.keys) {
+        const rec = await env.CACHE.get(k.name, "json");
+        if (rec?.key === key) { await env.CACHE.delete(k.name); push++; }
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
   return json({ ok: true, push }, 200, headers);
 }
 async function handleGarden(request, env, headers, key) {
@@ -2353,6 +2355,64 @@ function validPushEndpoint(value) {
 }
 const pushKey = async (endpoint) => `push:${(await gardenKey(endpoint)).slice(7, 47)}`;
 
+// ---------- APNs (native iOS «Aviso diario») ----------
+// The native app has no service worker, so it sends the device token here with the same garden key
+// and location as Web Push. The 08:00 run uses the same dailyMessage() and sends it through APNs.
+// The auth key (P8) works for both sandbox and production; only the host changes.
+const APNS_TOPIC = "app.florvia";
+function apnsToken(value) {
+  if (typeof value !== "string") return null;
+  return /^[a-f0-9]{64}$/i.test(value) ? value.toLowerCase() : /^[A-Za-z0-9+/=]{40,200}$/.test(value) ? value : null;
+}
+const apnsKey = async (token) => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`apns:${token}`));
+  return `apns:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40)}`;
+};
+let apnsJwt = { value: "", at: 0 };
+async function apnsAuth(env) {
+  if (apnsJwt.value && Date.now() - apnsJwt.at < 50 * 60 * 1000) return apnsJwt.value;
+  if (!env.APNS_KEY_P8 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) throw new Error("config");
+  const pem = env.APNS_KEY_P8.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/\s/g, "");
+  const bytes = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", bytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64u.enc(utf8(JSON.stringify({ alg: "ES256", kid: env.APNS_KEY_ID })));
+  const body = b64u.enc(utf8(JSON.stringify({ iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) })));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(`${head}.${body}`));
+  apnsJwt = { value: `${head}.${body}.${b64u.enc(sig)}`, at: Date.now() };
+  return apnsJwt.value;
+}
+async function sendApns(token, message, env, rec) {
+  const host = rec.env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
+  const payload = JSON.stringify({ aps: { alert: { title: message.title, body: String(message.body).slice(0, 1500) }, sound: "default", badge: 1, "mutable-content": 1 }, url: message.url });
+  const res = await fetch(`https://${host}/3/device/${token}`, {
+    method: "POST",
+    headers: { authorization: `bearer ${await apnsAuth(env)}`, "apns-topic": APNS_TOPIC, "apns-push-type": "alert", "apns-expiration": "43200", "content-type": "application/json" },
+    body: payload,
+  });
+  return res.status;
+}
+async function handleApns(request, env, headers, action) {
+  const body = await request.json().catch(() => null);
+  const token = apnsToken(body?.token);
+  if (!token) return json({ error: "token" }, 400, headers);
+  const name = await apnsKey(token);
+  if (action === "unsubscribe") {
+    await Promise.all(["sandbox", "production"].map((e) => env.CACHE.delete(`${name}:${e}`)));
+    return json({ ok: true }, 200, headers);
+  }
+  if (action === "test") {
+    if (!env.APNS_KEY_P8) return json({ error: "config" }, 503, headers);
+    return json({ sent: await sendDaily(env, null, token) }, 200, headers);
+  }
+  const lat = Number(body.lat), lon = Number(body.lon);
+  if (!KEY_RE.test(body.key ?? "") || !Number.isFinite(lat) || !Number.isFinite(lon)) return json({ error: "input" }, 400, headers);
+  if (!env.APNS_KEY_P8 || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) return json({ error: "config" }, 503, headers);
+  const mode = body.env === "sandbox" ? "sandbox" : "production";
+  await env.CACHE.delete(`${name}:${mode === "sandbox" ? "production" : "sandbox"}`);
+  await env.CACHE.put(`${name}:${mode}`, JSON.stringify({ token, key: body.key, env: mode, lat, lon, since: new Date().toISOString().slice(0, 10) }));
+  return json({ ok: true }, 200, headers);
+}
+
 // Today's message for one garden, or null when there's nothing worth a notification.
 function dailyMessage(garden, weather, today, lat) {
   const plants = garden.plants ?? [];
@@ -2380,29 +2440,34 @@ const madridNow = () => {
     .formatToParts(new Date()).map((p) => [p.type, p.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 };
-async function sendDaily(env, onlyEndpoint = null) {
+async function sendDaily(env, onlyEndpoint = null, onlyToken = null) {
   const { date } = madridNow();
   const list = [];
-  let cursor;
-  do {
-    const page = await env.CACHE.list({ prefix: "push:", cursor });
-    list.push(...page.keys.map((k) => k.name));
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
+  for (const prefix of ["push:", "apns:"]) {
+    let cursor;
+    do {
+      const page = await env.CACHE.list({ prefix, cursor });
+      list.push(...page.keys.map((k) => k.name));
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
   const weatherCache = new Map();
   let sent = 0;
   for (const name of list) {
     const rec = await env.CACHE.get(name, "json");
-    if (!rec || (onlyEndpoint && rec.sub.endpoint !== onlyEndpoint)) continue;
+    if (!rec) continue;
+    if (onlyEndpoint && rec.sub?.endpoint !== onlyEndpoint) continue;
+    if (onlyToken && rec.token !== onlyToken) continue;
     const garden = await env.CACHE.get(await gardenKey(rec.key), "json");
     if (!garden) continue;
     const cell = `${Math.round(rec.lat * 10)}:${Math.round(rec.lon * 10)}`;
     if (!weatherCache.has(cell)) weatherCache.set(cell, await fetchWeather({ lat: rec.lat, lon: rec.lon }).catch(() => null));
     let msg = dailyMessage(garden, weatherCache.get(cell), date, rec.lat);
-    if (!msg && onlyEndpoint) msg = { title: "Florvia", body: "Hoy no hay nada pendiente en el jardín. Así se verá el aviso de las 8:00.", url: "./" };
+    if (!msg && (onlyEndpoint || onlyToken)) msg = { title: "Florvia", body: "Hoy no hay nada pendiente en el jardín. Así se verá el aviso de las 8:00.", url: "./" };
     if (!msg) continue;
-    const status = await sendPush(rec.sub, msg, env).catch(() => 0);
-    if (status === 404 || status === 410) await env.CACHE.delete(name);
+    let status;
+    try { status = rec.token ? await sendApns(rec.token, msg, env, rec) : await sendPush(rec.sub, msg, env); } catch (err) { console.error("push", rec.token ? "apns" : "web", err?.message); status = 0; }
+    if ([400, 404, 410].includes(status)) await env.CACHE.delete(name);
     if (status >= 200 && status < 300) sent++;
   }
   return sent;
@@ -2790,6 +2855,8 @@ export default {
     if (pathname === "/auth/google" && request.method === "POST") return handleGoogleAuth(request, env, headers);
     const push = pathname.match(/^\/push\/(subscribe|unsubscribe|test)$/);
     if (push && request.method === "POST") return handlePush(request, env, headers, push[1]);
+    const apns = pathname.match(/^\/push\/apns(?:\/(unsubscribe|test))?$/);
+    if (apns && request.method === "POST") return handleApns(request, env, headers, apns[1] ?? "subscribe");
     if (pathname === "/place" && request.method === "POST") return handlePlace(request, env, headers, ctx);
     if (pathname === "/suggest" && request.method === "POST") return handleSuggest(request, env, headers, ctx);
     const garden = pathname.match(/^\/garden\/([^/]+)$/);

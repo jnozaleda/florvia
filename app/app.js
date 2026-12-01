@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny } from "./native.js?v=20261201a";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff } from "./native.js?v=20261201c";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -841,9 +841,29 @@ async function subscribePush() {
   });
   if (!res.ok) throw new Error(`servidor ${res.status}`);
 }
+async function subscribeApns() {
+  const loc = here();
+  const res = await fetch(`${API}/push/apns`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: nativeToken(), key: syncKey(), env: apnsEnv, lat: loc.lat, lon: loc.lon }),
+  });
+  if (!res.ok) throw new Error(`servidor ${res.status}`);
+}
 function pushSheet(message = null) {
-  if (isNative) return; // en iOS el aviso va por APNs (fase 2, ver docs/APPSTORE.md)
   const on = store.get("mj_push", false);
+  if (isNative) {
+    const token = nativeToken();
+    openSheet(`<div class="sheet-head"><h2>Aviso diario</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
+      <p>Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.</p>
+      ${message ? `<p class="ai-status ${/No |Sin |Error|error/.test(message) ? "warn" : "ok"}">${esc(message)}</p>` : ""}
+      ${on && token ? `<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">Para ${esc(here().name)}. Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
+        <button class="btn block secondary" data-action="push-test">Enviar un aviso de prueba</button>
+        <button class="btn block danger-text" data-action="push-off">Desactivar el aviso</button>`
+      : `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
+        <button class="btn block" data-action="push-on">Activar aviso diario</button>`}
+      ${apnsEnv === "sandbox" ? `<p class="muted small">Entorno de pruebas: con la app de TestFlight el aviso puede no llegar.</p>` : ""}`);
+    return;
+  }
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -992,7 +1012,7 @@ function moreView() {
     ${zoneDetailsCard()}
     <div class="group-title">Avisos y calendario</div>
     <section class="card list-card settings">
-      ${isNative ? "" : row("open-push", "bell", "#c93b30", "Aviso diario", store.get("mj_push", false) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : "Desactivado")}
+      ${row("open-push", "bell", "#c93b30", "Aviso diario", store.get("mj_push", false) && (!isNative || nativeToken()) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : "Desactivado")}
       ${row("export-ics", "calendar", "#2f8f4e", "Exportar al calendario", "", true, !state.data.plants.length)}
     </section>
     <p class="group-foot">${standalone ? "" : "Para recibir avisos en el iPhone, instala la app: Compartir → «Añadir a pantalla de inicio». "}Los riegos y abonados se añaden a tu calendario como eventos que se repiten por estación; si cambias algo, vuelve a exportarlo.</p>
@@ -3805,6 +3825,21 @@ const actions = {
   "push-on": async () => {
     pushSheet("Activando…");
     try {
+      if (isNative) {
+        const err = await nativePushOn();
+        if (err) throw new Error(err);
+        if (!syncKey()) {
+          for (const item of [...state.data.plants, ...state.data.log]) item._at ??= Date.now();
+          store.set("mj_sync", { key: newKey() });
+          await refreshUsageId();
+          await pushNow();
+        }
+        await subscribeApns();
+        store.set("mj_push", true);
+        render();
+        pushSheet("Aviso diario activado.");
+        return;
+      }
       if (!syncKey()) {
         for (const item of [...state.data.plants, ...state.data.log]) item._at ??= Date.now();
         store.set("mj_sync", { key: newKey() });
@@ -3821,6 +3856,11 @@ const actions = {
   "push-test": async () => {
     pushSheet("Enviando…");
     try {
+      if (isNative) {
+        const r = await fetch(`${API}/push/apns/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: nativeToken() }) }).then((x) => x.json());
+        pushSheet(r.sent ? "Enviado: debería llegarte en unos segundos." : `No se ha podido enviar${r.error ? ` (${r.error})` : ""}.`);
+        return;
+      }
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       const r = await fetch(`${API}/push/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub?.endpoint }) }).then((x) => x.json());
       pushSheet(r.sent ? "Enviado: debería llegarte en unos segundos." : "No se ha podido enviar. Prueba a desactivar y activar el aviso.");
@@ -3828,6 +3868,14 @@ const actions = {
   },
   "push-off": async () => {
     try {
+      if (isNative) {
+        const token = await nativePushOff();
+        if (token) await fetch(`${API}/push/apns/unsubscribe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => {});
+        store.set("mj_push", false);
+        render();
+        pushSheet();
+        return;
+      }
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       if (sub) {
         await fetch(`${API}/push/unsubscribe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});

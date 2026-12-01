@@ -58,11 +58,13 @@ reporte; por eso no se hace en v1.
 0. **Cuenta y trámites (Noza).** Apple Developer Program (99 USD/año; cuenta individual
    vende a tu nombre; empresa requiere D-U-N-S). App Store Connect: ficha, bundle id
    (`app.florvia`), acuerdo de apps de pago, banca e impuestos si se vende.
-1. **Envoltorio Capacitor.** Proyecto `native/`, script `tools/build-ios.mjs` que arma
-   el `dist/`, plugins base (preferences, camera, browser, share, haptics), CORS del
-   Worker. Primera build en el simulador.
-2. **Push nativo (APNs).** Clave `.p8`, capability en Xcode, envío paralelo al push web
-   desde el mismo cron de las 08:00, tokens en D1, endpoint de prueba.
+1. **Envoltorio Capacitor — hecho.** Proyecto `ios/`, script `tools/build-ios.mjs` que arma
+   el `dist/`, plugins base (preferences, camera, browser, share), CORS del Worker e
+   icono/splash propios. Compila y arranca en simulador (commit `0e90517`).
+2. **Push nativo (APNs) — código listo, falta la clave.** `@capacitor/push-notifications`,
+   entitlements de desarrollo/producción, emisor ES256 en el Worker y endpoint de prueba.
+   Envía el mismo mensaje de las 08:00 que el push web; los tokens viven en el KV `CACHE`
+   con prefijo `apns:` (no en D1). Falta ejecutar los secretos de abajo.
 3. **Sesión.** v1: solo clave de sync en iOS. Después: Google nativo + Sign in with
    Apple. Borrado de cuenta dentro de la app.
 4. **Pulido de app, no de web.** Estado offline con reintento, navegación sin header de
@@ -70,6 +72,29 @@ reporte; por eso no se hace en v1.
 5. **TestFlight** (interno, luego beta externa con revisión ligera) y **App Store**:
    capturas 6.9"/6.5", icono 1024, ficha en español, notas de revisión con clave de
    demo y explicación de lo que la web no tiene.
+
+## Activar APNs (paso manual de Noza)
+
+1. En https://developer.apple.com/account/resources/authkeys/list crear una **APNs Auth Key**
+   con **Apple Push Notifications service (APNs)**. Anotar el **Key ID** y el **Team ID**
+   (`23PC2RW27F`) y descargar el `.p8` (solo se puede descargar una vez).
+2. En el portal, identificar el app ID `app.florvia` con Push Notifications habilitado.
+3. Subir los secretos al Worker (el `.p8` se pasa entero, con o sin cabeceras PEM):
+
+   ```sh
+   cd worker
+   npx wrangler secret put APNS_KEY_ID       # Key ID de la clave .p8
+   npx wrangler secret put APNS_TEAM_ID      # 23PC2RW27F
+   npx wrangler secret put APNS_KEY_P8       # contenido del archivo .p8
+   npx wrangler deploy
+   ```
+
+4. Probar con un iPhone real (el simulador no puede registrar APNs): instalar con
+   `npm run ios:run` (entorno sandbox) y pulsar Ajustes → Aviso diario → Activar.
+   Para TestFlight/App Store la build usa el entorno de producción automáticamente.
+
+Mientras los secretos no existan, `/push/apns` responde `503 {"error":"config"}` y la
+pantalla de Aviso diario muestra el error en lugar de fingir que está activado.
 
 ## Coste, tiempos y riesgos
 

@@ -1,6 +1,7 @@
 // Arma dist/: lo que entra dentro de la app de iOS (Capacitor copia dist/ en ios/App/App/public).
 // La web no lo usa; su raíz sigue siendo app/ + img/ + explorar/.
-//   node tools/build-ios.mjs
+//   node tools/build-ios.mjs             → APNs de producción (App Store)
+//   node tools/build-ios.mjs --sandbox   → APNs de pruebas (desarrollo / TestFlight)
 import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +27,11 @@ let html = readFileSync(indexPath, "utf8");
 html = html.replace(/<!-- Cloudflare Web Analytics -->[\s\S]*?<!-- End Cloudflare Web Analytics -->/g, "");
 html = html.replace(/<meta name="apple-mobile-web-app-capable" content="yes" \/>/, '<meta name="apple-mobile-web-app-capable" content="yes" />\n  <meta name="format-detection" content="telephone=no" />');
 writeFileSync(indexPath, html);
+
+// El entorno de APNs se decide en la build: una misma web sirve para iOS y para la PWA.
+const sandbox = process.argv.includes("--sandbox");
+const nativePath = join(DIST, "native.js");
+writeFileSync(nativePath, readFileSync(nativePath, "utf8").replace("__APNS_ENV__", sandbox ? "sandbox" : "production"));
 
 // Comprobación rápida: nada de rutas absolutas que no existan en dist/.
 const refs = new Set([...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]));
