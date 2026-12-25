@@ -1,7 +1,7 @@
 // Arma dist/: lo que entra dentro de la app de iOS (Capacitor copia dist/ en ios/App/App/public).
 // La web no lo usa; su raíz sigue siendo app/ + img/ + explorar/.
-//   node tools/build-ios.mjs             → APNs de producción (App Store)
-//   node tools/build-ios.mjs --sandbox   → APNs de pruebas (desarrollo / TestFlight)
+//   node tools/build-ios.mjs             → APNs de producción (TestFlight y App Store)
+//   node tools/build-ios.mjs --sandbox   → APNs de pruebas (instalada desde Xcode)
 import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

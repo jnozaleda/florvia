@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff } from "./native.js?v=20261201c";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative } from "./native.js?v=20261225a";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -283,8 +283,8 @@ function trialNudge() {
   const n = trialDaysLeft();
   const F = me.freeLimits ?? {};
   return `<section class="card trial-nudge"><b>${n === 0 ? "Hoy termina tu mes de Premium gratis" : `Tu mes de Premium gratis termina ${n === 1 ? "mañana" : `en ${n} días`}`}</b>
-    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan o pide un código de uso gratuito.</p>
-    <button type="button" class="btn small" data-action="open-premium">Ver opciones</button></section>`;
+    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. ${isNative ? "" : "Si quieres seguir con todo, elige un plan o pide un código de uso gratuito."}</p>
+    <button type="button" class="btn small" data-action="open-premium">${isNative ? "Ver mi plan" : "Ver opciones"}</button></section>`;
 }
 function todayView() {
   const today = localToday();
@@ -675,7 +675,7 @@ function autoHint(p, season) {
 // After each save the changes go up a few seconds later, in one request (the free KV allows ~1,000
 // writes a day); the garden comes down when the app opens or comes back to the foreground.
 const syncKey = () => store.get("mj_sync", null)?.key ?? null;
-const gardenLink = (key) => `${location.origin}${location.pathname}#jardin=${key}`;
+const gardenLink = (key) => `${appUrl()}#jardin=${key}`;
 function schedulePush() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(pushNow, 4000);
@@ -752,7 +752,8 @@ function syncSheet(message = null, enterKey = false) {
 }
 // «Continuar con Google»: Google's own button (script loaded only when this sheet opens). The server turns
 // the Google account into the garden key, so syncing itself still works by key.
-const GOOGLE_CLIENT_ID = "234825738422-hsj10ho80vvuoosfn6rr7njjkbt751c6.apps.googleusercontent.com";
+// Google no permite su acceso dentro de una app con WebView: en iOS se usa solo la clave del jardín.
+const GOOGLE_CLIENT_ID = isNative ? "" : "234825738422-hsj10ho80vvuoosfn6rr7njjkbt751c6.apps.googleusercontent.com";
 let googleLoad = null;
 const loadGoogle = () => googleLoad ??= new Promise((resolve) => {
   const sc = document.createElement("script");
@@ -882,7 +883,7 @@ function pushSheet(message = null) {
 // A fixed copy of a garden or of an explored plant, with a link that expires in 90 days. Nothing can be
 // edited from it and nothing asks the AI. Notes, history and exact location never leave the phone.
 const SHARE_PLANT_KEYS = ["name", "nick", "species", "zone", "photo", "refPhoto", "seasons", "tips", "feedTypes", "frostSensitive", "minTemp", "sunNeed", "sunSensitive", "sun", "rainReaches", "inPot", "indoor", "autoWater", "size", "info"];
-const shareLink = (kind, id) => `${location.origin}${location.pathname}#${kind === "garden" ? "ver" : "planta"}=${id}`;
+const shareLink = (kind, id) => `${appUrl()}#${kind === "garden" ? "ver" : "planta"}=${id}`;
 async function createShare(body) {
   let res;
   try { res = await fetch(`${API}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) }); }
@@ -1037,11 +1038,11 @@ function aiSheet() {
     <div class="sheet-head"><h2>Asistente IA</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
     <p class="muted">Al añadir una planta, la IA propone sola sus cuidados por estación para tu zona; también puedes pedírselo desde Editar.${aiOpen ? " Ahora mismo está abierta: no hace falta código." : " Necesita tu código de acceso."}</p>
     <button type="button" class="l-row switch-row" role="switch" aria-checked="${!aiOff()}" data-action="ai-toggle"><span class="l-label">Usar la IA en este móvil</span><span class="switch" aria-hidden="true"></span></button>
-    ${aiOpen ? `<p class="muted">Código de acceso: solo si administras la app (activa las métricas «Solo para ti»).</p>` : ""}
-    <form id="aiCodeForm" class="row">
+    ${aiOpen && !isNative ? `<p class="muted">Código de acceso: solo si administras la app (activa las métricas «Solo para ti»).</p>` : ""}
+    ${isNative ? "" : `<form id="aiCodeForm" class="row">
       <input type="text" name="code" class="code-input" placeholder="Código de acceso" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(store.get("mj_ai_code", ""))}" />
       <button class="btn small" type="submit">Guardar</button>
-    </form>
+    </form>`}
     ${codeStatus ? `<p class="ai-status ${codeStatus.kind}">${esc(codeStatus.text)}</p>` : ""}`, "ai");
 }
 function upgradesSheet() {
@@ -1142,7 +1143,7 @@ function nativePremiumSheet(head, reason) {
   const mailto = `mailto:hello@florvia.app?subject=${encodeURIComponent("Florvia en el iPhone")}`;
   const status = premium
     ? `<b>Tienes ${esc(planLabel())}</b><p class="muted small">Gracias por apoyar Florvia. Tu plan sigue activo en todos tus móviles: usa la misma clave en Ajustes → Sincronizar.</p>`
-    : `<b>Estás en el plan gratuito</b><p class="muted small">Puedes seguir así sin límite de tiempo. El plan Premium se gestiona fuera de la app; si ya lo tienes en otro móvil, activa Ajustes → Sincronizar con la misma clave y lo recuperas aquí.</p>`;
+    : `<b>Estás en el plan gratuito</b><p class="muted small">Puedes seguir así sin límite de tiempo. Si ya usas Florvia en otro móvil, activa Ajustes → Sincronizar con la misma clave y tendrás aquí el mismo jardín y el mismo plan.</p>`;
   const usage = L.suggest
     ? `<section class="card"><div class="sec">Este mes</div>
         ${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row("Plantas", "ilimitadas")}
@@ -1154,7 +1155,7 @@ function nativePremiumSheet(head, reason) {
     ${usage}
     <section class="card"><div class="sec">Siempre gratis</div>
       <p class="muted small">La ficha de cada planta con sus cuidados, Explorar, «¿Dónde está mejor?», el calendario y sincronizar tus móviles.</p></section>
-    <p class="muted small">¿Necesitas más? <a href="${mailto}">Escríbenos a hello@florvia.app</a>.</p>`, "premium");
+    <p class="muted small">¿Alguna duda? <a href="${mailto}">Escríbenos a hello@florvia.app</a>.</p>`, "premium");
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };
 // Friends and family: a code + an email gives Premium without paying (Worker /invite/redeem); the email is kept so Noza knows who uses it.
@@ -1331,6 +1332,7 @@ async function checkUpdate() {
   render();
 }
 function versionRow(row) {
+  if (isNative) return `<p class="group-foot">Florvia para iPhone · ${versionLabel(RUNNING_VERSION)} · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`; // se actualiza desde la App Store
   const u = updateCheck.state;
   const value = u === "checking" ? "Buscando…" : u === "ok" ? `<span class="ok">${ICONS.circleCheck}Al día</span>` : u === "new" ? `<span class="dot"></span>Actualizar` : u === "error" ? "No se pudo comprobar" : versionLabel(RUNNING_VERSION) || "Sin versión";
   const foot = u === "ok" ? `Tienes la última versión publicada (${esc(versionLabel(RUNNING_VERSION))}).`
@@ -2772,12 +2774,13 @@ function placeSheet() {
 function setLoc(loc) {
   state.loc = loc;
   store.set("mj_loc", loc);
-  if (store.get("mj_push", false)) subscribePush().catch(() => {});
+  if (store.get("mj_push", false)) (isNative ? subscribeApns() : subscribePush()).catch(() => {});
   closeSheet();
   loadWeather();
 }
 
 function download(name, text, type) {
+  if (isNative) return void saveFileNative(name, text).catch(() => toast("No se ha podido guardar el archivo. Prueba otra vez."));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
@@ -2789,7 +2792,7 @@ function download(name, text, type) {
 // Asks the backend for this plant's care sheet (for the current place and month) and fills the
 // form. Nothing is saved until the user reviews it and taps Guardar.
 const AI_ERRORS = {
-  paywall: "Has llegado al límite gratuito de este mes. Con Premium tienes más.",
+  paywall: `Has llegado al límite gratuito de este mes. ${isNative ? "Se renueva el día 1." : "Con Premium tienes más."}`,
   fair_use: "Has llegado al uso razonable de este mes. Se renueva el día 1.",
   off: "La IA está apagada. Puedes volver a encenderla en Ajustes → Asistente IA.",
   code: "Código de acceso incorrecto o sin poner: revísalo en Ajustes.",
@@ -2809,7 +2812,18 @@ const altQuery = (a) => `${a.commonName} (${a.species})`;
 // which /health reports; otherwise a saved code is needed. Unknown until /health answers.
 let aiOpen = null;
 const aiCode = () => store.get("mj_ai_code", "");
-const aiOff = () => store.get("mj_ai_off", false) === true;
+// En iOS la IA no se usa hasta que la persona lo acepta (Apple 5.1.2: avisar y pedir permiso antes de enviar datos a una IA externa).
+const aiNeedsOk = () => isNative && store.get("mj_ai_ok", false) !== true;
+const aiOff = () => aiNeedsOk() || store.get("mj_ai_off", false) === true;
+function aiConsentSheet() {
+  openSheet(`<div class="sheet-head"><h2>¿Usamos la IA?</h2></div>
+    <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Google Gemini</b> (o a Cloudflare, si Gemini no responde).</p>
+    <section class="card"><div class="sec">Qué se envía, solo cuando la usas</div>
+      <p class="muted small">El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.</p>
+      <p class="muted small">Google puede usar esas consultas para mejorar sus productos. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
+    <p class="muted small">Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
+    <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">Permitir</button><button type="button" class="btn block secondary" data-action="ai-decline">Ahora no</button></div>`, "ai-consent");
+}
 const hasAI = () => !aiOff() && (aiOpen === true || Boolean(aiCode()));
 // True when a lookup can be tried: AI not switched off here, and either open, with a code, or not known yet.
 const aiGo = () => !aiOff() && (hasAI() || aiOpen === null);
@@ -3750,7 +3764,9 @@ const actions = {
     toast(`${plantLabel(p)} quitada`);
   },
   "open-ai": () => aiSheet(),
-  "ai-toggle": () => { store.set("mj_ai_off", !aiOff()); render(); },
+  "ai-accept": () => { store.set("mj_ai_ok", true); store.set("mj_ai_off", false); store.set("mj_ai_asked", true); closeSheet(); render(); },
+  "ai-decline": () => { store.set("mj_ai_asked", true); closeSheet(); render(); },
+  "ai-toggle": () => { if (aiNeedsOk()) return aiConsentSheet(); store.set("mj_ai_off", !aiOff()); render(); },
   "open-upgrades": () => upgradesSheet(),
   "open-usage": () => { usage = null; usageSheet(); loadUsage(); },
   noop: () => {},
@@ -3957,7 +3973,10 @@ const actions = {
     const calls = [fetch(`${API}/usage/delete`, { method: "POST", headers: aiHeaders() })]; // the usage counts tied to this phone and garden
     const key = syncKey();
     if (key) calls.push(fetch(`${API}/garden/${key}`, { method: "DELETE" }));
-    try {
+    if (isNative) {
+      const token = await nativePushOff();
+      if (token) calls.push(fetch(`${API}/push/apns/unsubscribe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }));
+    } else try {
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       if (sub) { calls.push(fetch(`${API}/push/unsubscribe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) })); await sub.unsubscribe(); }
     } catch {}
@@ -4361,6 +4380,10 @@ if (new URLSearchParams(location.search).get("premium") === "ok") {
   [4000, 9000, 18000].forEach((ms) => setTimeout(loadMe, ms));
 }
 loadWeather();
+if (isNative) {
+  if (store.get("mj_push", false)) nativePushResume(() => { if (syncKey()) subscribeApns().catch(() => {}); });
+  if (aiNeedsOk() && !store.get("mj_ai_asked", false)) aiConsentSheet();
+}
 // One «open» per half hour at most, so switching apps back and forth doesn't inflate it.
 if (Date.now() - store.get("mj_last_open", 0) > 30 * 60000) { store.set("mj_last_open", Date.now()); track("app_open"); track(`open_${isStandalone() ? "installed" : "browser"}_${osName()}`); }
 setTimeout(flushEvents, 1500);

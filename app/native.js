@@ -105,15 +105,17 @@ function patchCamera() {
         quality: 82,
         width: 1600,
         correctOrientation: true,
-        resultType: "dataurl",
+        resultType: "base64",
         source: "PROMPT",
         promptLabelHeader: "Añadir una foto",
         promptLabelPhoto: "Elegir de la fototeca",
         promptLabelPicture: "Hacer una foto",
         promptLabelCancel: "Cancelar",
       });
-      if (!photo?.dataUrl) return;
-      const blob = await (await fetch(photo.dataUrl)).blob();
+      if (!photo?.base64String) return;
+      // Sin fetch("data:…"): la CSP de index.html (connect-src) lo bloquea.
+      const bytes = Uint8Array.from(atob(photo.base64String), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: "image/jpeg" });
       const ext = (photo.format || "jpeg").replace("jpg", "jpeg");
       const dt = new DataTransfer();
       dt.items.add(new File([blob], `foto.${ext === "jpeg" ? "jpg" : ext}`, { type: blob.type || "image/jpeg" }));
@@ -136,10 +138,27 @@ export async function shareAny({ title = "Florvia", text = "", url = "" } = {}) 
   await navigator.clipboard?.writeText(url || text).catch(() => {});
 }
 
+// Dirección pública de la app: dentro de iOS la página vive en capacitor://localhost, que no sirve para compartir.
+export const appUrl = () => (isNative ? "https://florvia.app/app/" : `${location.origin}${location.pathname}`);
+
+// Guardar un archivo: WKWebView ignora <a download>, así que se escribe en la caché y se abre la hoja de
+// iOS (Guardar en Archivos, Calendario, enviar…). Devuelve false si no es la app nativa.
+export async function saveFileNative(name, text) {
+  if (!isNative) return false;
+  const F = plugin("Filesystem");
+  const S = plugin("Share");
+  if (!F || !S) throw new Error("plugin");
+  const { uri } = await F.writeFile({ path: name, data: text, directory: "CACHE", encoding: "utf8" });
+  try { await S.share({ title: name, files: [uri] }); }
+  catch (err) { if (!/cancel/i.test(err?.message ?? "")) throw err; }
+  return true;
+}
+
 // ---------- Aviso diario en iOS (APNs) ----------
 // En la web se usa Web Push y el service worker; aquí no hay service worker, así que el token del
 // dispositivo se guarda en el servidor y el Worker envía el mismo mensaje de las 08:00 por APNs.
 let pushListener = null;
+let onNewToken = null;
 let pushError = "";
 
 export const nativeToken = () => localStorage.getItem("mj_apns_token") || "";
@@ -151,12 +170,30 @@ async function listenToken() {
   pushListener = true;
   await P.addListener("registration", ({ value }) => {
     if (!value) return;
+    const changed = value !== nativeToken();
     localStorage.setItem("mj_apns_token", value);
     pushError = "";
+    if (changed) onNewToken?.();
+    P.removeAllDeliveredNotifications().catch(() => {}); // también pone a cero el número del icono
   });
   await P.addListener("registrationError", (err) => { pushError = err?.message ?? "registro"; });
   await P.addListener("notificationActionPerformed", ({ notification }) => {
     if (notification?.data?.url) location.hash = String(notification.data.url).replace(/^\.\//, "");
+  });
+}
+
+// Al abrir la app con el aviso ya activado: Apple puede cambiar el token, así que se vuelve a pedir y, si es
+// otro, se avisa al servidor (onChange). También quita el número del icono al volver a la app.
+export async function nativePushResume(onChange) {
+  const P = plugin("PushNotifications");
+  if (!isNative || !P || !nativeToken()) return;
+  onNewToken = onChange;
+  try {
+    await listenToken();
+    if ((await P.checkPermissions()).receive === "granted") await P.register();
+  } catch {}
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") P.removeAllDeliveredNotifications().catch(() => {});
   });
 }
 
@@ -170,14 +207,13 @@ export async function nativePushOn() {
     const perm = await P.checkPermissions();
     if (perm.receive !== "granted" && (await P.requestPermissions()).receive !== "granted") return "Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del iPhone, en Notificaciones.";
     await P.register();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    for (let i = 0; i < 32 && !nativeToken() && !pushError; i++) await new Promise((resolve) => setTimeout(resolve, 250));
     if (nativeToken()) return null;
     return pushError ? `No se ha podido activar (${pushError}).` : "El iPhone aún no ha devuelto el permiso. Vuelve a pulsar en un momento.";
   } catch (err) { return `No se ha podido activar (${err.message}).`; }
 }
 
 export async function nativePushOff() {
-  const P = plugin("PushNotifications");
   const token = nativeToken();
   localStorage.removeItem("mj_apns_token");
   return token;

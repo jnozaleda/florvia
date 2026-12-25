@@ -1,6 +1,6 @@
 # Florvia en la App Store — plan
 
-Estado: propuesta (2026-11-30). No hay nada implementado todavía.
+Estado: app iOS preparada para probar en un iPhone. Pasos y textos del envío: `APPSTORE-ENVIO.md`.
 Relacionado: mygarden-backlog#33.
 
 ## Resumen
