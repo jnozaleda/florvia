@@ -171,7 +171,7 @@ function firstPlantCard() {
     <p class="muted">${ai ? `Hazle una foto: la reconozco y preparo su riego y abono para ${esc(here().name)}.` : "Dime cuál es y te diré cuándo regarla y abonarla."}</p>
     ${ai ? `<label class="btn block">${ICONS.camera}Hacer una foto<input type="file" id="firstPhotoInput" accept="image/*" hidden /></label>` : ""}
     <div class="two-btns"><button type="button" class="btn ${ai ? "secondary" : ""}" data-action="new-plant">Escribir su nombre</button><button type="button" class="btn secondary" data-action="explore-open">Ver ideas</button></div>
-    <div class="fp-links"><button type="button" class="link-btn" data-action="open-sync">Ya tengo un jardín</button></div>
+    <div class="fp-links"><button type="button" class="link-btn" data-action="garden-back">Ya tengo un jardín</button></div>
   </section>`;
 }
 
@@ -189,14 +189,14 @@ function draftCard() {
   const name = d.wiz.care?.commonName || d.wiz.name;
   const img = d.photo || d.wiz.refPhoto?.url;
   return `<section class="card draft-card">${img ? `<img class="thumb" src="${esc(img)}" alt="" />` : `<span class="thumb placeholder">${ICONS.sprout}</span>`}
-    <div class="body"><b>${esc(name)}: a medio añadir</b><span class="muted small">Su ficha ya está hecha: añadirla no gasta otra consulta.</span>
+    <div class="body"><b>${esc(name)}: a medio añadir</b><span class="muted small">${d.wiz.ai === "done" ? "Su ficha ya está hecha: añadirla no gasta otra consulta." : "Sigue donde la dejaste."}</span>
     <div class="row"><button type="button" class="btn small" data-action="draft-resume">Añadir</button><button type="button" class="btn small secondary" data-action="draft-discard">Descartar</button></div></div></section>`;
 }
 
 // «Guarda tu jardín»: for whoever has plants in a browser tab, not installed and not synced. Safari can wipe the data of a
 // site not opened in 7 days. Closing it hides it for a week.
 function keepCard() {
-  if (isStandalone() || syncKey() || !state.data.plants.length || osName() === "other") return "";
+  if (isStandalone() || syncKey() || !state.data.plants.length || osName() === "other" || emailCard()) return "";
   if (Date.now() - store.get("mj_keep_off", 0) < 7 * 86400000) return "";
   if (!keepCard.seen) { keepCard.seen = true; track("keep_view"); }
   const n = state.data.plants.length;
@@ -205,6 +205,15 @@ function keepCard() {
     <span class="kc-ico">${ICONS.refresh}</span><div class="body"><b>Guarda tu jardín</b>
     <span class="muted small">${isIOS() ? `Lo estás usando desde Safari. Si pasas una semana sin entrar, Safari puede borrar ${yours}.` : `Lo estás usando desde el navegador: si borras sus datos o cambias de móvil, perderías ${yours}.`}</span>
     <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="open-sync">Guardar con Google</button></div></div></section>`;
+}
+
+// For whoever already had plants when the email started to be asked: nothing is blocked, and closing it hides it for a week.
+function emailCard() {
+  const n = state.data.plants.length;
+  if (!n || !needsEmail() || Date.now() - store.get("mj_email_off", 0) < 7 * 86400000) return "";
+  return `<section class="card keep-card email-card"><span class="kc-ico">${ICONS.mail}</span><div class="body"><b>Pon tu email</b>
+    <span class="muted small">${n === 1 ? "Tu planta sigue" : `Tus ${n} plantas siguen`} aquí. Con tu email no ${n === 1 ? "la" : "las"} pierdes si cambias de móvil.${emailMode === "required" ? " Lo necesitarás para añadir más." : ""}</span>
+    <div class="row"><button type="button" class="btn small" data-action="email-open">Poner mi email</button><button type="button" class="btn small secondary" data-action="email-card-off">Más tarde</button></div></div></section>`;
 }
 
 // «Instalar Florvia». After the first plant it says why (tomorrow's reminder). On iPhone the installed app starts empty, so the
@@ -272,7 +281,7 @@ async function handoffClaim() {
     const { key } = await res.json();
     handoffUi = { checked: true, pending: false, open: false, error: "" };
     track("install_claimed");
-    joinViaGoogle = false;
+    joinVia = "key";
     joinSheet(key);
   } catch (err) { handoffUi.error = err.message.length > 20 ? err.message : "No se ha podido conectar. Prueba otra vez."; render(); }
 }
@@ -291,7 +300,7 @@ function todayView() {
   const { plants, log } = state.data;
   const alerts = state.weather ? weatherAlerts(plants, state.weather, today).map((a) => ({ ...a, kind: ALERT_ICON[a.icon] })) : [];
   if (!plants.length) return trialNudge() + draftCard() + firstPlantCard();
-  let html = trialNudge() + draftCard() + keepCard() + upgradeBanner() + forecastCard(alerts) + irrigationRainCard(today) + irrigationCard();
+  let html = trialNudge() + draftCard() + emailCard() + keepCard() + upgradeBanner() + forecastCard(alerts) + irrigationRainCard(today) + irrigationCard();
 
   // Para hoy: overdue and due today (tomorrow onwards lives in «Próximos días»).
   const tasks = dueTasks(plants, log, state.weather, today, here().lat, 0);
@@ -775,7 +784,7 @@ function activateSync(key, google = false) {
   for (const item of [...state.data.plants, ...state.data.log]) item._at ??= Date.now();
   store.set("mj_sync", { key, ...(google ? { google: true } : {}) });
 }
-let joinViaGoogle = false;
+let joinVia = "key"; // how the person got here: "key", "google" or "email"
 async function googleSignedIn(credential) {
   const mine = syncKey();
   const key = mine ?? newKey();
@@ -787,12 +796,150 @@ async function googleSignedIn(credential) {
     body = await res.json();
   } catch { return syncSheet(mine ? "No se ha podido entrar con Google. Prueba otra vez." : "No se ha podido entrar con Google. Prueba otra vez o usa la clave."); }
   if (body.key === mine) { store.set("mj_sync", { ...store.get("mj_sync", {}), google: true }); return syncSheet("Google vinculado a tu jardín."); }
-  if (body.existing) { joinViaGoogle = true; return joinSheet(body.key); }
+  if (body.existing) { joinVia = "google"; return joinSheet(body.key); }
   activateSync(body.key, true);
   await refreshUsageId();
   syncSheet("Activando…");
   await pushNow();
   syncSheet("Google vinculado. Tu jardín ya se sincroniza.");
+}
+
+// ---------- The person's email (worker/src/email.js) ----------
+// Asked when a plant is about to be saved: a 6-digit code proves the address, and the garden is tied to it. On another phone the same email
+// brings the garden back. The server says whether it is asked («email» in /health): "required", "optional" (can be skipped) or "off".
+let emailMode = store.get("mj_email_mode", "off");
+let mail = null; // the open sheet: { why: "save" | "back" | "add", step: "email" | "code", email, name, resume, draft, error, busy }
+let joinEmail = null; // { email, resume } while the person chooses what to do with two gardens
+const myEmail = () => store.get("mj_email", "");
+const needsEmail = () => emailMode !== "off" && !myEmail() && !me?.email && store.get("mj_email_later", "") !== localToday() && !(emailMode === "optional" && store.get("mj_email_skip", false));
+// True = the email is being asked and `resume` will run once it is given. `draft` keeps the plant if the sheet is closed.
+function askEmail(name, resume, draft = null) {
+  if (!needsEmail()) return false;
+  mail = { why: "save", step: "email", email: "", name, resume, draft, error: "" };
+  track("email_view");
+  mailSheet();
+  return true;
+}
+function openEmail(why) {
+  mail = { why, step: "email", email: why === "add" ? "" : myEmail(), name: "", error: "" };
+  mailSheet();
+}
+function mailSheet() {
+  const m = mail;
+  const head = (title) => `<div class="sheet-head"><h2>${title}</h2><button type="button" class="btn small secondary" data-action="close">${m.why === "save" ? "Cancelar" : "Cerrar"}</button></div>`;
+  const error = m.error ? `<p class="ai-status warn" role="alert">${esc(m.error)}</p>` : "";
+  if (m.step === "code") {
+    openSheet(`${head("Escribe el código")}
+      <form id="codeForm" class="mail-form" novalidate><p>Te lo hemos enviado a <b class="mail-to">${esc(m.email)}</b></p>
+      <input name="code" class="big-input code-digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Código de 6 cifras" />
+      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? "Comprobando…" : m.why === "back" ? "Abrir mi jardín" : "Guardar mi jardín"}</button>
+      <div class="fp-links"><button type="button" class="link-btn" data-action="email-again" ${m.busy ? "disabled" : ""}>Enviar otro código</button><button type="button" class="link-btn" data-action="email-change" ${m.busy ? "disabled" : ""}>Cambiar el email</button></div>
+      <p class="muted small">Dura 10 minutos. ¿No llega? Mira en correo no deseado.</p></form>`, "email");
+  } else {
+    const title = m.why === "back" ? "Volver a mi jardín" : m.why === "add" ? "Tu email" : m.name ? `Guarda tu ${esc(m.name.toLowerCase())}` : "Guarda tu planta";
+    const text = m.why === "back" ? "Pon el email con el que lo guardaste. Te enviamos un código y tus plantas vuelven a este móvil."
+      : "Pon tu email y tu jardín quedará guardado. Si cambias de móvil, lo recuperas con él. Sin contraseña.";
+    openSheet(`${head(title)}
+      <form id="mailForm" class="mail-form" novalidate><p>${text}</p>
+      <input name="email" type="email" class="big-input" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" placeholder="tu@email.com" aria-label="Tu email" value="${esc(m.email)}" />
+      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? "Enviando…" : "Enviarme el código"}</button>
+      ${m.why === "save" ? `<button type="button" class="btn block secondary" data-action="${emailMode === "optional" ? "email-skip" : "close"}">${emailMode === "optional" ? "Guardar sin email" : "Seguir mirando sin guardar"}</button>` : ""}
+      ${m.why === "back" ? `<div class="fp-links"><button type="button" class="link-btn" data-action="sync-have-key">Tengo la clave del jardín</button>${GOOGLE_CLIENT_ID ? `<button type="button" class="link-btn" data-action="open-sync">Entrar con Google</button>` : ""}</div>` : ""}
+      <p class="muted small">Usamos tu email para guardar y devolverte tu jardín, y para saber quién usa Florvia. No enviamos publicidad. <a href="https://florvia.app/privacidad/" target="_blank" rel="noopener">Privacidad</a></p></form>`, "email");
+  }
+  if (!m.busy) setTimeout(() => (mail === m ? sheet.querySelector(".mail-form input")?.focus() : null), 50);
+}
+async function mailPost(path, body) {
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`api:${out.error ?? (res.status >= 500 ? "later" : "x")}`);
+  return out;
+}
+const NO_NET = "No hay conexión. Comprueba internet y prueba otra vez.";
+async function sendCode(email) {
+  const m = mail;
+  if (!m || m.busy) return;
+  Object.assign(m, { email: email.trim(), error: "" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m.email)) { m.error = "Revisa el email: parece que falta algo."; return mailSheet(); }
+  m.busy = true;
+  mailSheet();
+  try {
+    await mailPost("/email/start", { email: m.email });
+    m.step = "code";
+    track("email_sent");
+  } catch (err) {
+    const code = err.message.startsWith("api:") ? err.message.slice(4) : "";
+    // We can't send it now (our fault, not theirs): the plant is saved on the phone and the email is asked another day.
+    if (code === "later" && m.why === "save" && mail === m) {
+      store.set("mj_email_later", localToday());
+      track("email_later");
+      mail = null;
+      m.resume();
+      return toast("Guardada en este móvil. Otro día te pediremos el email.");
+    }
+    m.error = code === "email" ? "Revisa el email: parece que falta algo." : code === "wait" ? "Ya te hemos enviado varios códigos. Mira en correo no deseado o espera una hora." : code ? "Ahora no podemos enviar el código. Prueba más tarde." : NO_NET;
+  }
+  m.busy = false;
+  if (mail === m) mailSheet();
+}
+async function checkCode(typed) {
+  const m = mail;
+  if (!m || m.busy) return;
+  const code = String(typed).replace(/\D/g, "");
+  m.error = "";
+  if (code.length !== 6) { m.error = "Son 6 cifras."; return mailSheet(); }
+  m.busy = true;
+  mailSheet();
+  let out;
+  try { out = await mailPost("/email/verify", { email: m.email, code, key: syncKey() ?? newKey(), old: m.why === "add" ? myEmail() : "" }); }
+  catch (err) {
+    const why = err.message.startsWith("api:") ? err.message.slice(4) : "";
+    m.error = why === "code" ? "Ese código no es. Revísalo y prueba otra vez." : why === "expired" ? "Ese código ya no vale. Pide otro." : why ? "No se ha podido comprobar. Prueba otra vez." : NO_NET;
+    m.busy = false;
+    return mail === m ? mailSheet() : undefined;
+  }
+  // Closed while it was being checked: the email is proven all the same, so the garden is kept; the plant waits in «Hoy».
+  const open = mail === m;
+  if (open) mail = null;
+  return emailProven(out, open ? m : { ...m, resume: null });
+}
+// The code (or the link) was right: `out` = { key, existing, email }.
+async function emailProven(out, m) {
+  track("email_ok");
+  const done = { email: out.email, resume: m.resume, why: m.why };
+  const mine = syncKey();
+  if (out.existing && out.key !== mine) { joinVia = "email"; joinEmail = done; return joinSheet(out.key); }
+  if (!mine) { activateSync(out.key); await refreshUsageId(); }
+  store.set("mj_email", out.email);
+  render();
+  pushNow();
+  emailDone(done, m.why === "back" && !state.data.plants.length ? "Con ese email no había ningún jardín. Ya puedes empezar el tuyo" : "Email guardado");
+}
+function emailDone(done, text) {
+  store.set("mj_email_later", "");
+  loadMe();
+  if (done.resume) done.resume(); else if (sheet.open) closeSheet();
+  toast(text);
+}
+// Tells the server that this phone went from one garden to another, so a paid plan isn't left behind. Tried again on the next opening if it fails.
+async function movePlan() {
+  const mv = store.get("mj_move", null);
+  if (!mv) return;
+  try { await mailPost("/garden/move", mv); }
+  catch (err) { if (err.message !== "api:key") return; }
+  localStorage.removeItem("mj_move");
+  loadMe();
+}
+function emailInfoSheet() {
+  openSheet(`<div class="sheet-head"><h2>Tu email</h2><button type="button" class="btn small secondary" data-action="close">Cerrar</button></div>
+    <section class="card"><b class="mail-to">${esc(myEmail())}</b><p class="muted small">Tu jardín está unido a este email. En otro móvil, pulsa «Ya tengo un jardín», escríbelo y tus plantas aparecen.</p></section>
+    <button type="button" class="btn block secondary" data-action="email-new">Cambiarlo por otro</button>
+    <p class="muted small">Para quitarlo del todo: Ajustes → «Borrar mis datos del servidor».</p>`, "email");
+}
+// The link in the email. It asks for a tap because mail filters open links by themselves, and the link works only once.
+function linkSheet(token) {
+  openSheet(`<div class="sheet-head"><h2>Tu jardín</h2><button type="button" class="btn small secondary" data-action="close">Cerrar</button></div>
+    <p>Vas a abrir tu jardín en este navegador.</p><div class="sheet-actions"><button type="button" class="btn block" data-action="email-link" data-token="${esc(token)}">Abrir mi jardín</button></div>`, "email");
 }
 
 // QR code drawn by qrcode-generator (our own copy in vendor/, loaded on first use).
@@ -815,18 +962,27 @@ async function drawQr(text) {
 // Joining a garden (from a #jardin= link or a typed key): show what it is, ask about this phone's plants.
 let joinRemote = null;
 async function joinSheet(key) {
-  openSheet(`<div class="sheet-head"><h2>Unirte a un jardín</h2><button class="btn small secondary" data-action="close">Cancelar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Buscando el jardín…</div>`);
+  if (joinVia !== "email") joinEmail = null;
+  const title = joinVia === "email" ? "Tu jardín" : "Unirte a un jardín";
+  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cancelar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Buscando el jardín…</div>`);
   try { joinRemote = await fetchGarden(API, key); } catch { joinRemote = undefined; }
+  if (joinVia === "email") {
+    if (joinRemote === undefined) return openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
+      <p class="ai-status warn">Tu email está bien, pero no se ha podido traer el jardín. Comprueba la conexión.</p><div class="sheet-actions"><button class="btn block" data-action="email-join" data-key="${key}">Probar otra vez</button></div>`, "email");
+    joinRemote ??= { plants: [], log: [] }; // the email was tied to a garden that never got to be uploaded
+    if (!state.data.plants.length || !joinRemote.plants.length) return actions["sync-join"]({ key }); // nothing to choose
+  }
   if (joinRemote === undefined) return syncSheet("No se ha podido conectar. Prueba otra vez.", true);
   if (joinRemote === null) return syncSheet("No hay ningún jardín con esa clave.", true);
   const names = joinRemote.plants.map(plantLabel);
   const local = state.data.plants.length;
-  openSheet(`<div class="sheet-head"><h2>Unirte a un jardín</h2><button class="btn small secondary" data-action="close">Cancelar</button></div>
+  const shared = joinVia === "email" ? "de tu email" : "compartido";
+  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cancelar</button></div>
     <section class="card"><b>Jardín con ${names.length === 1 ? "1 planta" : `${names.length} plantas`}</b><p class="muted small">${esc(names.slice(0, 6).join(", "))}${names.length > 6 ? "…" : ""}${joinRemote.updatedAt ? ` · actualizado ${ago(joinRemote.updatedAt)}` : ""}</p></section>
     ${local ? `<p>Este móvil ya tiene ${local === 1 ? "1 planta" : `${local} plantas`}. ¿Qué hacemos con ${local === 1 ? "ella" : "ellas"}?</p>
-      <label class="join-opt"><input type="radio" name="joinMode" checked /><span><b>${local === 1 ? "Juntarla" : "Juntarlas"} con el jardín</b><small>${local === 1 ? "Se añade" : "Se añaden"} al jardín compartido.</small></span></label>
-      <label class="join-opt"><input type="radio" name="joinMode" id="joinReplace" /><span><b>Usar solo el jardín compartido</b><small>${local === 1 ? "Se quita la" : "Se quitan las"} de este móvil (antes se guarda una copia).</small></span></label>` : ""}
-    <div class="sheet-actions"><button class="btn block" data-action="sync-join" data-key="${key}">Unirme</button></div>`);
+      <label class="join-opt"><input type="radio" name="joinMode" checked /><span><b>${local === 1 ? "Juntarla" : "Juntarlas"} con el jardín</b><small>${local === 1 ? "Se añade" : "Se añaden"} al jardín ${shared}.</small></span></label>
+      <label class="join-opt"><input type="radio" name="joinMode" id="joinReplace" /><span><b>Usar solo el jardín ${shared}</b><small>${local === 1 ? "Se quita la" : "Se quitan las"} de este móvil (antes se guarda una copia).</small></span></label>` : ""}
+    <div class="sheet-actions"><button class="btn block" data-action="sync-join" data-key="${key}">${joinVia === "email" ? "Continuar" : "Unirme"}</button></div>`, joinVia === "email" ? "email" : "");
 }
 
 // ---------- Daily push («Aviso diario», sent by the Worker at 08:00 from the synced garden) ----------
@@ -1002,6 +1158,7 @@ function moreView() {
     <div class="group-title">General</div>
     <section class="card list-card settings">
       ${row("open-place", "pin", "#3b82f6", "Ubicación", esc(loc.name))}
+      ${emailMode !== "off" || myEmail() ? row("email-open", "mail", "#2f8f4e", "Tu email", myEmail() ? `<span class="l-email">${esc(myEmail())}</span>` : me?.email ? `<span class="ok">${ICONS.circleCheck}Guardado</span>` : "Sin poner") : ""}
       ${row("open-sync", "sync", "#0a84ff", "Sincronizar", syncKey() ? `<span class="ok">${ICONS.circleCheck}Activada</span>` : "Desactivada")}
       ${row("open-share", "share", "#0a84ff", "Compartir mi jardín", "Solo ver")}
       ${row("delete-server", "x", "#c93b30", "Borrar mis datos del servidor", "", true)}
@@ -1027,7 +1184,7 @@ function moreView() {
       ${row("export-json", "download", "#6e6e73", "Exportar copia")}
       ${row("import-json", "upload", "#6e6e73", "Importar copia")}
     </section>
-    <p class="group-foot">Tus plantas se guardan solo en este móvil. Exporta una copia de vez en cuando.${usageCode ? ` Código de uso: <b>${usageCode}</b>.` : ""}</p>
+    <p class="group-foot">${syncKey() ? "Tus plantas se guardan en este móvil y en el servidor de Florvia." : "Tus plantas se guardan solo en este móvil."} Exporta una copia de vez en cuando.${usageCode ? ` Código de uso: <b>${usageCode}</b>.` : ""}</p>
     ${versionRow(row)}
     <input type="file" id="importFile" accept="application/json" hidden />`;
 }
@@ -1431,6 +1588,7 @@ function funnelCard() {
     ${row("Fotos para reconocer una planta", f.scans.n, `${f.scans.people} ${f.scans.people === 1 ? "persona" : "personas"}`)}
     ${row("Añadidas solas tras «Sí, es esta»", f.auto.added, f.auto.undone ? `${f.auto.undone} deshechas` : "")}
     ${row("Dejadas a medio añadir", f.drafts.saved, `${f.drafts.resumed} retomadas · ${f.drafts.discarded} descartadas`)}
+    ${f.email?.asked ? row("Se les pidió el email al guardar", f.email.asked, `${f.email.done} lo pusieron${f.email.later ? ` · ${f.email.later} para otro día` : ""}`) : ""}
     ${row("Llegadas desde el explorador o el blog", f.fromLink)}
     <p class="muted small">«Empezaron» cuenta abrir «Nueva planta» (también desde el explorador); «Vieron su ficha», que la IA la preparó.</p></section>
     <section class="card"><div class="sec">Cómo usan la app <span class="meta">${known} ${known === 1 ? "persona" : "personas"}</span></div>
@@ -1617,7 +1775,7 @@ function usageSheet() {
   const row = (icon, label, n, small = "") => `<div class="u-row">${ICONS[icon]}<span>${label}</span><b>${n}${small ? `<small>${small}</small>` : ""}</b></div>`;
   const t = usage.tests;
   const buckets = Object.entries(t.byBucket).map(([k, n]) => `${n} ${BUCKET_LABEL[k] ?? k}`).join(" · ");
-  const nameOf = (p, i) => esc(p.label || `${p.kind === "garden" ? "Jardín" : p.kind === "device" ? "Móvil" : "Sin identificar"} ${p.code}`);
+  const nameOf = (p, i) => esc(p.label || p.email || `${p.kind === "garden" ? "Jardín" : p.kind === "device" ? "Móvil" : "Sin identificar"} ${p.code}`);
   openSheet(`${head}
     <p class="ai-status ok">Solo uso real desde el ${fmtDate(usage.cleanStart)}. Tus pruebas y tus dispositivos se cuentan aparte.</p>
     <div class="group-title">Cómo llega la gente</div>
@@ -1678,7 +1836,7 @@ function usageSheet() {
       <p class="muted small">${buckets ? `Fuera de las cifras: ${esc(buckets)}.` : "Nada fuera de las cifras por ahora."}</p>
       <button type="button" class="btn block secondary" data-action="usage-mine" data-on="${usage.me.internal ? "0" : "1"}">${usage.me.internal ? "Este dispositivo está marcado como tuyo · quitar la marca" : "Marcar este dispositivo como mío"}</button></section>
     <section class="card"><div class="sec">Cómo se cuenta</div>
-      <p class="muted small">Una <b>persona</b> es un jardín sincronizado (con clave o Google, aunque tenga varios móviles) o, si no sincroniza, un móvil: si cambia de móvil o reinstala sin sincronizar, cuenta como otra. Las <b>aperturas</b> son veces que se abre la app. Solo se cuenta lo que llega de florvia.app (y de la dirección antigua), no de localhost ni de scripts, y tampoco lo de dispositivos marcados como tuyos.</p></section>
+      <p class="muted small">Una <b>persona</b> es un jardín sincronizado (con email, clave o Google, aunque tenga varios móviles) o, si no sincroniza, un móvil: si cambia de móvil o reinstala sin sincronizar, cuenta como otra. Las <b>aperturas</b> son veces que se abre la app. Solo se cuenta lo que llega de florvia.app (y de la dirección antigua), no de localhost ni de scripts, y tampoco lo de dispositivos marcados como tuyos.</p></section>
     <p class="group-foot">Los recuentos son anónimos: sin notas, ubicación ni datos personales. Los avisos por correo de actividad sí llevan el nombre de la planta y un código de la persona (nunca fotos ni correos). Los nombres que pones a las personas solo los ves tú.</p>`, "usage");
 }
 // Tap or hover a bar to read its day.
@@ -1894,6 +2052,16 @@ function closeSheet() { sheet.close(); }
 let formDirty = false;
 const hasUnsaved = () => formDirty || Boolean(wiz && ($("wizStep2") || $("wizName")?.elements.name.value.trim()));
 function confirmDiscard() {
+  // Leaving the email sheet with a plant waiting to be saved: it stays in «Hoy» as «a medio añadir», or the person is asked.
+  if (mail) {
+    const m = mail;
+    if (m.why === "save" && !m.draft && !confirm("La planta no se guardará. ¿Salir?")) return false;
+    mail = null;
+    if (m.draft) { m.draft(); setTimeout(() => { render(); if (state.tab === "today") toast("La dejo a medio añadir en Hoy"); }, 0); }
+    return true;
+  }
+  if (joinEmail?.resume && wiz) { saveDraft(wiz); wiz = null; joinEmail = null; setTimeout(render, 0); return true; }
+  joinEmail = null;
   // A new plant whose sheet is already made isn't lost: it waits in «Hoy» as «a medio añadir».
   if (wiz && !formDirty && wiz.step === 2 && wiz.ai === "done" && wiz.care) {
     saveDraft(wiz);
@@ -2786,7 +2954,7 @@ async function refreshUsageId() {
   if (typeof loadMe === "function") loadMe();
 }
 let usageCode = "";
-fetch(`${API}/health`).then((r) => r.json()).then((h) => { aiOpen = h.code === false; render(); }).catch(() => {});
+fetch(`${API}/health`).then((r) => r.json()).then((h) => { aiOpen = h.code === false; emailMode = h.email ?? "off"; store.set("mj_email_mode", emailMode); render(); }).catch(() => {});
 
 // Resolves to the care sheet, or throws an Error whose message is a key of AI_ERRORS
 // ("code", "limit") or "timeout" / "network" / "ai".
@@ -2933,6 +3101,7 @@ const ICONS = {
   droplet: svg('<path d="M7.5 19.4a7.2 7.2 0 0 0 9 0 6.5 6.5 0 0 0 1.6-8.5l-4.9-7.3a1.4 1.4 0 0 0-2.4 0l-4.9 7.3a6.5 6.5 0 0 0 1.6 8.5z"/>'),
   flask: svg('<path d="M9 3h6M10 9h4M10 3v6l-4 11a.7.7 0 0 0 .5 1h11a.7.7 0 0 0 .5-1l-4-11V3"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7.5l8 5.5 8-5.5"/>'),
   circleCheck: svg('<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>'),
   pin: svg('<circle cx="12" cy="11" r="3"/><path d="M17.7 16.7l-4.3 4.2a2 2 0 0 1-2.8 0l-4.3-4.2a8 8 0 1 1 11.4 0z"/>'),
   cloud: svg('<path d="M7 18a4.6 4.4 0 0 1 0-9 5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7H7z"/>'),
@@ -3475,6 +3644,14 @@ let justAdded = null;
 let installAskFor = null;
 function wizSave(auto = false) {
   if (wiz.ai === "loading") return;
+  wiz.nick = $("wizNick")?.value ?? wiz.nick;
+  wiz.zone = $("wizZone")?.value ?? wiz.zone;
+  const current = wiz;
+  if (askEmail(wiz.name, () => {
+    wiz = current;
+    if (plantLimitHit()) { saveDraft(wiz); wiz = null; render(); return premiumSheet("plants"); } // the garden that came back was full
+    wizSave(auto);
+  }, () => { saveDraft(current); wiz = null; })) return;
   track(`${wiz.ai === "done" ? "plant_add_ai" : "plant_add_manual"}|${String(wiz.name ?? "").slice(0, 60).replace(/\|/g, " ")}`);
   const zone = wiz.zone.trim();
   const plant = {
@@ -3564,11 +3741,15 @@ const actions = {
     const copy = structuredClone(src);
     Object.assign(copy, { id: uid(), created: localToday(), nick: $("dupNick").value.trim(), zone: $("dupZone").value.trim() });
     if (!$("dupPhoto").checked) delete copy.photo;
-    state.data.plants.push(copy);
-    track("plant_duplicate");
-    save();
-    render();
-    plantSheet(copy.id);
+    const add = () => {
+      if (plantLimitHit()) return premiumSheet("plants");
+      state.data.plants.push(copy);
+      track("plant_duplicate");
+      save();
+      render();
+      plantSheet(copy.id);
+    };
+    if (!askEmail(plantLabel(copy), add)) add();
   },
   "wiz-zone": (d) => { wiz.zone = d.zone; wiz.newZone = false; renderWizard(); },
   "wiz-new-zone": () => { wiz.newZone = true; wiz.zone = ""; renderWizard(); },
@@ -3776,7 +3957,25 @@ const actions = {
     render();
     plantSheet(p.id);
   },
-  "open-sync": () => syncSheet(),
+  "open-sync": () => { mail = null; syncSheet(); },
+  "garden-back": () => (emailMode === "off" ? syncSheet() : openEmail("back")),
+  "email-open": () => (myEmail() ? emailInfoSheet() : openEmail("add")),
+  "email-new": () => openEmail("add"),
+  "email-card-off": () => { store.set("mj_email_off", Date.now()); render(); },
+  "email-again": () => (mail ? sendCode(mail.email) : undefined),
+  "email-change": () => { if (mail) { Object.assign(mail, { step: "email", error: "" }); mailSheet(); } },
+  "email-skip": () => { const m = mail; if (!m) return; store.set("mj_email_skip", true); mail = null; m.resume?.(); },
+  "email-join": (d) => joinSheet(d.key),
+  "email-link": async (d) => {
+    openSheet(`<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Abriendo tu jardín…</div>`, "email");
+    try { await emailProven(await mailPost("/email/verify", { token: d.token, key: syncKey() ?? newKey() }), { why: "back" }); }
+    catch (err) {
+      if (!err.message.startsWith("api:")) { linkSheet(d.token); return toast(NO_NET); }
+      openEmail("back");
+      mail.error = "Ese enlace ya no vale: dura 10 minutos y sirve una vez. Pide un código nuevo.";
+      mailSheet();
+    }
+  },
   "open-push": () => pushSheet(),
   "push-on": async () => {
     pushSheet("Activando…");
@@ -3849,11 +4048,11 @@ const actions = {
     await pushNow();
     syncSheet();
   },
-  "sync-have-key": () => syncSheet(null, true),
+  "sync-have-key": () => { mail = null; syncSheet(null, true); },
   "sync-enter-key": () => {
     const key = parseKey($("syncKeyInput")?.value);
     if (!key) return syncSheet("Esa clave no es válida: son 16 letras y números.", true);
-    joinViaGoogle = false;
+    joinVia = "key";
     joinSheet(key);
   },
   "sync-copy": async () => { await navigator.clipboard?.writeText(formatKey(syncKey())).catch(() => {}); syncSheet("Clave copiada."); },
@@ -3872,8 +4071,10 @@ const actions = {
   "sync-join": async (d) => {
     const remote = joinRemote;
     if (!remote) return;
-    store.set("mj_sync", { key: d.key, ...(joinViaGoogle ? { google: true } : {}) });
-    joinViaGoogle = false;
+    const from = syncKey();
+    const byEmail = joinVia === "email" ? joinEmail : null;
+    store.set("mj_sync", { key: d.key, ...(joinVia === "google" ? { google: true } : {}) });
+    joinVia = "key";
     await refreshUsageId();
     if ($("joinReplace")?.checked) {
       store.set("mj_backup_before_join", state.data);
@@ -3885,9 +4086,16 @@ const actions = {
       for (const item of [...state.data.plants, ...state.data.log]) item._at ??= Date.now();
       applyRemote(remote);
     }
-    closeSheet();
+    if (byEmail) {
+      store.set("mj_email", byEmail.email);
+      if (from && from !== d.key) { store.set("mj_move", { from, to: d.key }); movePlan(); } // what was paid in the garden this phone leaves comes along
+      joinEmail = null;
+    }
+    if (store.get("mj_push", false)) (isNative ? subscribeApns() : subscribePush()).catch(() => {}); // the daily reminder is about this garden now
+    if (!byEmail?.resume) closeSheet(); // with a plant waiting, its sheet opens next
     render();
-    await pushNow();
+    pushNow();
+    if (byEmail) { const n = state.data.plants.length; emailDone(byEmail, n ? `Aquí tienes tu jardín: ${n === 1 ? "1 planta" : `${n} plantas`}` : "Email guardado"); }
   },
   "add-menu": () => openSheet(`<div class="sheet-head"><h2>Añadir</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
     <button type="button" class="menu-row" data-action="new-plant"><span class="menu-ic add">${ICONS.plus}</span><span><b>Añadir planta</b><small>Guardarla en tu jardín</small></span></button>
@@ -3911,7 +4119,7 @@ const actions = {
     // What was paid for is kept on purpose (Privacidad): it isn't lost, but it is tied to the garden key, which this phone forgets.
     const paid = !me?.paid ? "" : isNative && me.paid.source === "apple" ? "\n\nTu plan Premium no se cancela ni se borra. Para volver a usarlo en este iPhone: Ajustes → Florvia Premium → Restaurar compras."
       : `\n\nTu plan Premium no se cancela ni se borra, pero va unido a la clave de tu jardín. Apúntala antes para poder recuperarlo: ${formatKey(syncKey() ?? "")}`;
-    if (!confirm(`Se borrará de nuestro servidor tu jardín sincronizado, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
+    if (!confirm(`Se borrará de nuestro servidor tu email, tu jardín sincronizado, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
     toast("Borrando…");
     const calls = [fetch(`${API}/usage/delete`, { method: "POST", headers: aiHeaders() })]; // the usage counts tied to this phone and garden
     const key = syncKey();
@@ -3926,7 +4134,7 @@ const actions = {
     for (const sh of store.get("mj_shares", [])) calls.push(fetch(`${API}/share/${sh.id}`, { method: "DELETE" }));
     const results = await Promise.allSettled(calls);
     if (results.some((r) => r.status === "rejected" || !r.value.ok)) return toast("No se ha podido borrar todo. Prueba otra vez.");
-    for (const k of ["mj_sync", "mj_shares", "mj_buy_key"]) localStorage.removeItem(k);
+    for (const k of ["mj_sync", "mj_shares", "mj_buy_key", "mj_email", "mj_email_later", "mj_email_skip", "mj_move"]) localStorage.removeItem(k);
     store.set("mj_device", crypto.randomUUID()); // a new anonymous id from the next time the app opens
     store.set("mj_events", []);
     store.set("mj_push", false);
@@ -4163,6 +4371,12 @@ document.addEventListener("change", async (e) => {
 });
 
 document.addEventListener("submit", (e) => {
+  if (e.target.id === "mailForm" || e.target.id === "codeForm") {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    if (e.target.id === "mailForm") sendCode(String(f.get("email") ?? "")); else checkCode(f.get("code") ?? "");
+    return;
+  }
   if (e.target.id === "zoneForm") {
     e.preventDefault();
     saveZoneInfo(e.target);
@@ -4275,10 +4489,16 @@ loadFeedback();
   if (ref && /^[a-z0-9-]{1,60}$/.test(ref) && !store.get("mj_ref", "")) store.set("mj_ref", ref);
   const hash = new URLSearchParams(location.hash.slice(1));
   const linked = parseKey(hash.get("jardin"));
+  const entry = /^[a-f0-9]{48}$/.test(hash.get("entrar") ?? "") ? hash.get("entrar") : ""; // the link in the email with the code
   const sharedId = hash.get("ver") ?? hash.get("planta");
   const caseLink = /^[A-Za-z0-9]{6,20}$/.test(hash.get("caso") ?? "") ? hash.get("caso") : "";
   const demoSlug = /^[a-z0-9-]{2,30}$/.test(hash.get("ejemplo") ?? "") ? hash.get("ejemplo") : "";
   const addName = hash.get("anadir");
+  if (entry) {
+    history.replaceState(null, "", location.pathname + location.search);
+    pullNow();
+    linkSheet(entry);
+  } else
   if (demoSlug && !(sharedId || linked)) {
     history.replaceState(null, "", location.pathname + location.search);
     pullNow();
@@ -4322,6 +4542,7 @@ if (new URLSearchParams(location.search).get("premium") === "ok") {
   setTimeout(() => { loadMe(); premiumSheet("", true); }, 800);
   [4000, 9000, 18000].forEach((ms) => setTimeout(loadMe, ms));
 }
+movePlan();
 loadWeather();
 if (isNative) {
   setTimeout(appleCheck, 3000);

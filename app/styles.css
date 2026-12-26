@@ -991,3 +991,17 @@ html, body { touch-action: pan-x pan-y; }
 /* Cuatro opciones (sol que recibe): más compactas, y sin iconos si el móvil es estrecho */
 .wiz-place .seg:has(> :nth-child(4)) button { font-size: 13px; gap: 3px; padding: 9px 2px; }
 @media (max-width: 400px) { .wiz-place .seg:has(> :nth-child(4)) button svg { display: none; } }
+
+/* The person's email (Hoy card, sheets with the address and the code) */
+.email-card { border-color: var(--accent); }
+.email-card .kc-ico { background: var(--accent-soft); color: var(--accent); }
+.mail-form { display: grid; gap: 14px; }
+.mail-form p { margin: 0; }
+.mail-form .big-input { font-size: 18px; margin: 0; }
+.mail-form .code-digits { font-size: 28px; font-weight: 600; letter-spacing: .18em; text-align: center; font-variant-numeric: tabular-nums; }
+/* links inside the note */
+.mail-form p a { color: var(--accent); }
+.mail-to { overflow-wrap: anywhere; }
+.l-value .l-email { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-person .u-garden { flex: 1 1 50%; min-width: 0; overflow-wrap: anywhere; }
+.u-person b { flex: 0 1 50%; }

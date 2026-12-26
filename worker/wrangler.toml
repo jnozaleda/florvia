@@ -56,6 +56,12 @@ POLAR_PRODUCT_YEARLY = "0a4fbf96-e1bd-49c6-9a02-109d3184fd75"
 POLAR_PRODUCT_LIFETIME = "68116820-5360-4dcf-bab1-07ab1426e4e1"
 # Purchases in the iPhone app (src/apple.js). Empty = closed: the app doesn't let anyone buy.
 APPLE_BUNDLE_ID = "app.florvia"
+# The person's email (src/email.js). "required" = asked before saving the first plant; "optional" = can be skipped; "off" = not asked.
+# Needs the secret RESEND_API_KEY and the florvia.app domain verified in Resend: without the secret it stays off. The limit is codes per day,
+# everybody together (Resend's free plan sends 100).
+EMAIL_MODE = "required"
+EMAIL_FROM = "Florvia <hola@florvia.app>"
+EMAIL_DAILY_LIMIT = "80"
 # THINKING = "on" turns on the model's reasoning; in tests it was slower and no better.
 
-# Secrets, set once each with `npx wrangler secret put NAME` (local dev: .dev.vars): ACCESS_CODE, ANTHROPIC_API_KEY (Claude).
+# Secrets, set once each with `npx wrangler secret put NAME` (local dev: .dev.vars): ACCESS_CODE, ANTHROPIC_API_KEY (Claude), RESEND_API_KEY (codes by email).
