@@ -55,6 +55,10 @@ jobs:
         if: always()
         shell: bash
         run: node tools/test-polar.mjs 2>&1 | tee -a blog-check.log; exit "${PIPESTATUS[0]}"
+      - name: Probar las compras de Apple (firma, avisos y planes)
+        if: always()
+        shell: bash
+        run: node tools/test-apple.mjs 2>&1 | tee -a blog-check.log; exit "${PIPESTATUS[0]}"
       - name: Probar los planes y el mes gratis (/me)
         if: always()
         shell: bash
