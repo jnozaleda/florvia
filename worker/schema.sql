@@ -138,3 +138,11 @@ CREATE TABLE IF NOT EXISTS apple_purchases (
   revoked INTEGER NOT NULL DEFAULT 0, renews INTEGER NOT NULL DEFAULT 1, sandbox INTEGER NOT NULL DEFAULT 0, signed INTEGER NOT NULL, renew_signed INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_apple_garden ON apple_purchases(garden);
+-- The person's email (src/email.js, which also creates the tables). emails: which garden each address opens. email_codes: the code just sent (as a hash,
+-- 10 minutes). email_sends: what was sent, to apply the limits (hashes only, 2 days). garden_moves: a garden joined to another, for Polar's notices.
+CREATE TABLE IF NOT EXISTS emails (email TEXT PRIMARY KEY, garden TEXT NOT NULL, key TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_emails_garden ON emails(garden);
+CREATE TABLE IF NOT EXISTS email_codes (email TEXT PRIMARY KEY, code TEXT NOT NULL, token TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS email_sends (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, day TEXT NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_email_sends_day ON email_sends(day);
+CREATE TABLE IF NOT EXISTS garden_moves (old TEXT PRIMARY KEY, new TEXT NOT NULL, ts INTEGER NOT NULL);

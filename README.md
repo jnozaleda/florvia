@@ -73,6 +73,8 @@ Cloudflare Worker en https://api.florvia.app (la dirección antigua `my-garden-a
 | `POST /internal` · `POST /usage/label` · `POST /usage/delete` | Marcar este móvil como tuyo (`{ on }`, no cuenta como uso real), poner un nombre a una persona del uso (`{ id, label }`), y «Borrar mis datos del servidor» (quita sus filas de uso, comentarios, errores, nombres y marcas). Los dos primeros exigen el código de acceso |
 | `POST /push/admin` | Activa o desactiva el aviso de comentarios nuevos en este dispositivo (`{ sub, on }`, código de acceso) |
 | `POST /auth/google` | Entrar con Google en Sincronizar: `{ credential, key }` → `{ key, existing }`; verifica el token con `GOOGLE_CLIENT_ID` y enlaza la cuenta con la clave del jardín (si ya había una, devuelve esa) |
+| `POST /email/start` · `POST /email/verify` | Email de la persona (`worker/src/email.js`). `start`: `{ email }` → envía un código de 6 cifras (Resend); `{ error: later }` si hoy no se puede enviar y `wait` si esa dirección ya ha pedido varios. `verify`: `{ email, code, key }` o `{ token, key }` (el enlace del correo) → `{ key, existing, email }`: la clave del jardín de ese email, o la enviada si no tenía. Vale 10 minutos, una vez y 5 intentos |
+| `POST /garden/move` | `{ from, to }` (dos claves): al juntar dos jardines, el plan pagado en el primero pasa al segundo |
 | `DELETE /garden/:clave` · `DELETE /share/:id` | Borrar la copia sincronizada (y sus avisos y enlaces de Google) o una copia compartida |
 
 - **Proveedor de IA:** `PROVIDER` en `wrangler.toml` es una lista: responde el primero que pueda. Hoy: Claude Sonnet 5.6 (de pago), dos modelos de Gemini (gratis) y Workers AI (`MODEL`, gratis, sin fotos). Claude necesita el secreto `ANTHROPIC_API_KEY`; sin él se salta y todo funciona con Gemini. `CLAUDE_DAILY_LIMIT` (50) es el máximo de consultas a Claude al día entre todas las personas (tabla `claude_calls`): al llegar, avisa a Noza y responde Gemini hasta mañana (día UTC). `0` lo apaga. `CLAUDE_EFFORT` (`low`) es cuánto piensa antes de responder. Prueba: `node tools/test-claude.mjs`.
@@ -86,6 +88,7 @@ npm install
 npx wrangler deploy                       # publicar
 npx wrangler secret put ACCESS_CODE       # cambiar el código de acceso
 npx wrangler secret put ANTHROPIC_API_KEY # clave de Claude (platform.claude.com)
+npx wrangler secret put RESEND_API_KEY    # envío de los códigos por correo (resend.com); sin ella la app no pide el email
 npx wrangler secret put CI_ALERT_TOKEN    # clave del aviso por correo del blog (el mismo valor va en el secreto de GitHub CI_ALERT_TOKEN)
 echo 'ACCESS_CODE=local-test' > .dev.vars && npx wrangler dev --port 8788   # probar en local
 ```
