@@ -1095,14 +1095,15 @@ function premiumSheet(reason = "", keep = false) {
       ${!isNative && me.payments && String(me.source).startsWith("internal") ? `<section class="card"><div class="sec">Probar el pago${me.sandbox ? " (modo de prueba)" : ""}</div>
         <p class="muted small">Solo lo ves en tus dispositivos. Tarjeta de prueba de Polar: 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.</p>
         <button type="button" class="btn block secondary" data-action="premium-buy" data-c="monthly">Mensual · ${PRICES.monthly}</button>
-        <button type="button" class="btn block secondary" style="margin-top:8px" data-action="premium-buy" data-c="yearly">Anual · ${PRICES.yearly}</button>
-        <button type="button" class="btn block secondary" style="margin-top:8px" data-action="premium-buy" data-c="lifetime">De por vida · ${PRICES.lifetime}</button>
+        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="yearly">Anual · ${PRICES.yearly}</button>
+        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="lifetime">De por vida · ${PRICES.lifetime}</button>
         ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}`, "premium");
   }
   const sent = premiumUi.sent;
   const plan = (key, name, price, extra = "", best = false) => `<div class="pm-plan ${best ? "best" : ""}"><div><b>${name}</b><span>${price}</span>${extra ? `<small>${extra}</small>` : ""}</div>
     <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="${me.payments ? "premium-buy" : "premium-intent"}" data-c="${key}" ${sent ? "disabled" : ""}>${me.payments ? "Elegir" : "Quiero esto"}</button></div>`;
   const F = me.freeLimits ?? L;
+  const versus = (t, a, b, monthly = false) => `<tr><th scope="row">${t}${monthly ? "<small>al mes</small>" : ""}</th><td>${a}</td><td>${b}</td></tr>`;
   const trial = me.plan === "trial";
   const trialOver = !me.premium && me.trialEnds && me.trialEnds < localToday();
   openSheet(`${head}
@@ -1112,9 +1113,11 @@ function premiumSheet(reason = "", keep = false) {
     ${trialOver ? `<section class="card"><b>Tu mes de Premium gratis terminó</b><p class="muted small">Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan.</p></section>` : ""}
     ${premiumUi.reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[premiumUi.reason] ?? "")}</p>` : ""}
     ${premiumUi.thanks ? `<p class="ai-status ok">¡Gracias! Estamos activando tu plan: puede tardar unos segundos.</p>` : ""}
-    <section class="card"><div class="sec">${trial ? "Después de la prueba" : me.enforced ? "Gratis" : "Cómo será"}</div>
-      <p class="muted small">${me.enforced || trial ? "" : `A partir del ${fmtDate(me.start)} habrá un plan gratuito y un plan Premium. Todas las personas tienen un mes de Premium gratis al empezar.`}</p>
-      ${row("Plantas", `${F.plants} (Premium: ilimitadas)`)}${row("Qué planto aquí", `${F.suggest} al mes (Premium: ${PLAN_PREMIUM.suggest})`)}${row("Identificar por foto", `${F.identify} al mes (Premium: ${PLAN_PREMIUM.identify})`)}${row("¿Qué le pasa?", `${F.diagnose} al mes (Premium: ${PLAN_PREMIUM.diagnose})`)}
+    <section class="card"><div class="sec">${trial ? "Después de la prueba" : me.enforced ? "Gratis y Premium" : "Cómo será"}</div>
+      ${me.enforced || trial ? "" : `<p class="muted small">A partir del ${fmtDate(me.start)} habrá un plan gratuito y un plan Premium. Todas las personas tienen un mes de Premium gratis al empezar.</p>`}
+      <table class="pm-table"><thead><tr><td></td><th scope="col">Gratis</th><th scope="col">Premium</th></tr></thead><tbody>
+        ${versus("Plantas", F.plants, "Sin límite")}${versus("Qué planto aquí", F.suggest, PLAN_PREMIUM.suggest, true)}${versus("Identificar por foto", F.identify, PLAN_PREMIUM.identify, true)}${versus("¿Qué le pasa?", F.diagnose, PLAN_PREMIUM.diagnose, true)}
+      </tbody></table>
       <p class="muted small">Siempre gratis: ficha de cada planta, Explorar, «¿Dónde está mejor?», compartir, sincronizar y el aviso diario.</p></section>
     <section class="card"><div class="sec">Premium</div>
       ${isNative ? applePlans() : `${plan("yearly", "Anual", PRICES.yearly, "La mejor opción", true)}${plan("monthly", "Mensual", PRICES.monthly)}${plan("lifetime", "De por vida", PRICES.lifetime, me.lifetimeLeft ? `Solo para las primeras personas · quedan ${me.lifetimeLeft}` : "Agotado")}
@@ -1122,7 +1125,7 @@ function premiumSheet(reason = "", keep = false) {
       <input id="pmEmail" type="email" class="big-input" inputmode="email" autocomplete="off" maxlength="80" placeholder="nombre@correo.com" value="${esc(premiumUi.email)}" />
       ${sent ? `<p class="ai-status ok">¡Apuntado! Todavía no se puede pagar: te avisamos en cuanto esté abierto.</p>` : ""}
       ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}
-      <p class="muted small">${me.payments ? "" : "Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés."}</p>`}</section>`, "premium");
+      ${me.payments ? "" : `<p class="muted small">Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés.</p>`}`}</section>`, "premium");
 }
 
 // Where a plan is managed: each shop looks after its own (Polar on the web, Apple on the iPhone).
@@ -1147,8 +1150,8 @@ async function loadStore(retry = false) {
   if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
 }
 function applePlans() {
-  const legal = `<p class="muted small"><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Condiciones de uso</a> · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`;
-  if (!me.applePayments || shop.state === "error") return `<p class="ai-status warn">Ahora mismo no se puede conectar con la App Store.</p>${me.applePayments ? `<button type="button" class="btn small secondary" data-action="apple-retry">Reintentar</button>` : ""}${legal}`;
+  const legal = `<p class="muted small pm-legal"><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Condiciones de uso</a> · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`;
+  if (!me.applePayments || shop.state === "error") return `<p class="ai-status warn">Ahora mismo no se puede conectar con la App Store.</p>${me.applePayments ? `<button type="button" class="btn block secondary" data-action="apple-retry">Reintentar</button>` : ""}${legal}`;
   if (shop.state !== "ready") return `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando precios…</div>`;
   const P = shop.prices;
   const plan = (key, name, per, extra = "", best = false) => (P[key] ? `<div class="pm-plan ${best ? "best" : ""}"><div><b>${name}</b><span>${esc(P[key])}${per}</span>${extra ? `<small>${extra}</small>` : ""}</div>
