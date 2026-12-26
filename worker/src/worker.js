@@ -875,6 +875,7 @@ const usageId = (request) => { const v = request.headers.get("X-Usage") ?? ""; r
 const originSrc = (request) => {
   const o = request.headers.get("Origin") ?? "";
   if (o === "https://florvia.app" || o === "https://www.florvia.app") return "prod";
+  if (o === "capacitor://localhost") return "prod"; // the iPhone app: its pages load from inside the app, not from florvia.app
   if (o === "https://jnozaleda.github.io") return "old";
   if (/^http:\/\/localhost(:\d+)?$/.test(o)) return "dev";
   return "none"; // curl, scripts, anything without an Origin

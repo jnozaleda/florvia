@@ -119,6 +119,17 @@ await test("pruebas desde localhost o sin origen no avisan", async () => {
   await event(["plant_add_ai|Olivo"], { origin: "https://evil.example" });
   assert.equal(emails.length, 0);
 });
+await test("la app de iPhone cuenta como uso real: avisa y sale en «Uso de la app»", async () => {
+  sqlite.prepare("INSERT INTO meta (k, v) VALUES ('clean_start', '2020-01-01')").run();
+  const origin = "capacitor://localhost";
+  await event(["app_open", "open_installed_ios"], { origin, device: "iphone-app" });
+  await event(["plant_add_ai|Olivo"], { origin, device: "iphone-app" });
+  assert.deepEqual(subjects(), ["Florvia · App instalada: iPhone o iPad", "Florvia · Nueva planta: Olivo"]);
+  const s = await admin("/stats2?days=1");
+  assert.equal(s.people.length, 1);
+  assert.equal(s.days[0].opens, 1);
+  assert.equal(s.tests.events, 0);
+});
 await test("interruptores: se apagan por tipo, y el informe los devuelve", async () => {
   assert.deepEqual((await admin("/stats2?days=1")).notify, { install: true, plant: true, identify: true, diagnose: true, rating_up: true, rating_down: true });
   const r = await admin("/notify", { kind: "plant", on: false });
