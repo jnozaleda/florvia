@@ -64,7 +64,7 @@ Product → Archive → Distribute App → App Store Connect. En cada subida nue
 > Condiciones: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 > Privacidad: https://florvia.app/privacidad/
 >
-> Sin publicidad y sin crear cuenta. La inteligencia artificial es opcional y sus respuestas son orientativas.
+> Sin publicidad y sin contraseñas: para guardar tus plantas basta con tu email. La inteligencia artificial es opcional y sus respuestas son orientativas.
 
 **Capturas (6,9", 1320 × 2868 o 1290 × 2796):** Hoy, ficha de una planta, identificar por foto, aviso de helada, ideas de plantas.
 
@@ -77,7 +77,7 @@ Propuesta según la política publicada; revisarla antes de enviarla. Nada se us
 | Ubicación aproximada | Funcionamiento | Sí (con aviso diario o sincronización) |
 | Fotos | Funcionamiento y analítica (se guardan con la consulta de IA) | Sí |
 | Otro contenido del usuario (plantas, notas, comentarios) | Funcionamiento | Sí (si sincroniza) |
-| Correo (solo si lo escribe en un comentario) | Atención al usuario | Sí |
+| Correo (al guardar la primera planta; también si lo escribe en un comentario) | Funcionamiento (guardar y recuperar el jardín), analítica (saber quién usa la app) y atención al usuario | Sí |
 | ID de dispositivo | Funcionamiento y analítica | Sí |
 | Interacción con el producto | Analítica | Sí |
 | Historial de compras | Funcionamiento | Sí |
@@ -85,9 +85,11 @@ Propuesta según la política publicada; revisarla antes de enviarla. Nada se us
 
 ## 6. Notas para el revisor
 
-> Florvia works without an account or login. All features can be tested directly.
+> Florvia has no passwords. Exploring plants, viewing care sheets, identifying a plant by photo, plant ideas and buying Premium work without giving any data.
 >
-> To test: open the app, allow AI, tap "Hacer una foto" or "Escribir su nombre" (for example "lavanda") and save the plant. The "Hoy" tab then shows its care tasks and weather alerts.
+> When the user saves their first plant, the app asks for an email and sends a 6-digit code. The email is needed for this feature: it stores the garden on our server and is the way to recover it on another device. Any email address you can read works; if the code does not arrive, check the spam folder. The email and all server data can be deleted in the app: Ajustes > Borrar mis datos del servidor.
+>
+> To test: open the app, allow AI, tap "Hacer una foto" or "Escribir su nombre" (for example "lavanda") and save the plant (enter your email and the code). The "Hoy" tab then shows its care tasks and weather alerts.
 >
 > Native features: daily push notification (Ajustes > Aviso diario, with a test button), system camera, location, share sheet, export to Files and Calendar.
 >

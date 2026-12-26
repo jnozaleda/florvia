@@ -22,7 +22,7 @@ Dos reglas de Apple mandan:
 
 - Xcode 26.5, Node 25 y Capacitor 8 instalados; ya hay un proyecto Capacitor iOS (Nupcial).
 - Certificado de desarrollo de Apple presente (`Apple Development: Juan Nozaleda`).
-- La app es local-first: funciona sin cuenta, así que el revisor puede usarla entera.
+- La app es local-first: se explora sin dar datos. Para guardar la primera planta pide un email con código (ver las notas para el revisor en `APPSTORE-ENVIO.md`).
 - Política de privacidad y página de borrado de datos ya publicadas.
 - Iconos, manifest y diseño móvil ya resueltos.
 

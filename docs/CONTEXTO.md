@@ -46,6 +46,15 @@ App web (PWA) para cuidar plantas. Todo en `jnozaleda/florvia`.
 ## Pagos y acceso
 - Polar (`POLAR_ENV=production`), un mes de Premium gratis para todos. En la app de iPhone, los mismos planes con compra de Apple, sin intermediarios (`docs/APPSTORE-PAGOS.md`). Los códigos de «amigos y familia» se quitaron en diciembre de 2026; quien ya tenía acceso lo conserva.
 
+## Email de la persona
+- Decisión de Noza (2026-12-26): email obligatorio y comprobado con un código al guardar la primera planta, no al abrir la app. Objetivo: saber quién usa Florvia y que cada persona recupere su jardín. Sin contraseña.
+- Reglas en `worker/src/email.js` (tablas `emails`, `email_codes`, `email_sends`, `garden_moves`); pantallas en `app/app.js` («The person's email»). Prueba: `node tools/test-email.mjs`.
+- Interruptor: `EMAIL_MODE` en `wrangler.toml` (`required`, `optional`, `off`). La app lo lee de `/health`, así que se cambia publicando solo el Worker. Sin el secreto `RESEND_API_KEY` está apagado.
+- Límites: 3 códigos por hora y 8 al día por dirección, 10 al día por conexión, 80 al día en total (`EMAIL_DAILY_LIMIT`; Resend gratis da 100). Si no se puede enviar, la planta se guarda en el móvil y el email se pide otro día; a Noza le llega un aviso.
+- Quien ya tenía plantas no pierde nada: ve una tarjeta en Hoy y solo lo necesita para añadir más.
+- El panel (`/panel/` → Personas) muestra el email de cada jardín (solo con el código de acceso).
+- El plan Premium pasa al jardín que se queda al juntar dos por email (`/garden/move`). No pasa al unirse con clave o con Google.
+
 ## Métricas
 - Visitas a la web: `track.js` → `POST /hit` → tablas `pv_*`; se ven en la app (Ajustes → visitas) vía `GET /stats/web`. Clasifica persona/buscador/IA/vista previa/robot.
 - Uso de la IA: `GET /stats2` (tope diario, cuota, otros fallos, «no era una planta», consumo de hoy).

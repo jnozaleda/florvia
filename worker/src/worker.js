@@ -1,6 +1,7 @@
 import { dueTasks, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
 import { verifyGoogleToken } from "./google.js";
-import { appleOpen, appleSync, appleNotice, appleRenews } from "./apple.js";
+import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./apple.js";
+import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -824,7 +825,8 @@ const EVENTS = ["app_open", "plant_add_ai", "plant_add_manual", "water_done", "w
   // How each opening happens (installed app or browser tab, and the system), and the alta funnel (#68).
   "open_installed_ios", "open_installed_android", "open_installed_other", "open_browser_ios", "open_browser_android", "open_browser_other",
   "add_start", "add_sheet", "add_draft", "add_draft_resume", "add_draft_discard", "add_auto", "add_undo", "add_from_link", "first_photo",
-  "install_view", "install_later", "install_handoff", "install_claimed", "keep_view", "keep_dismiss"];
+  "install_view", "install_later", "install_handoff", "install_claimed", "keep_view", "keep_dismiss",
+  "email_view", "email_sent", "email_ok", "email_later"]; // the email asked when the first plant is saved
 // The alta funnel and the install split in «Uso de la app»: distinct real people who did each step in the period.
 const FUNNEL = [["app_open", "Abrieron la app"], ["add_start", "Empezaron a añadir una planta"], ["add_sheet", "Vieron su ficha"], ["plant_add", "Añadieron una planta"]];
 function funnelReport(people) {
@@ -851,6 +853,7 @@ function funnelReport(people) {
     drafts: { saved: sum("add_draft"), resumed: sum("add_draft_resume"), discarded: sum("add_draft_discard") },
     auto: { added: sum("add_auto"), undone: sum("add_undo") }, fromLink: sum("add_from_link"), firstPhoto: sum("first_photo"),
     install: { views: sum("install_view"), later: sum("install_later"), handoff: sum("install_handoff"), claimed: sum("install_claimed"), keepViews: sum("keep_view"), keepDismiss: sum("keep_dismiss") },
+    email: { asked: count("email_view"), sent: count("email_sent"), done: count("email_ok"), later: count("email_later") },
     modes,
   };
 }
@@ -1385,7 +1388,8 @@ async function handleStats2(request, env, headers) {
   }
   retention.cohorts = Object.entries(retention.cohorts).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([week, b]) => ({ week, ...b }));
   const kindOf = (id) => (id === "anon" ? "anon" : id.length === 16 ? "garden" : "device");
-  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls }))
+  const emails = await emailsByGarden(env);
+  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls }))
     .sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : b.activeDays - a.activeDays));
   // The last 24 hours (UTC hour starts, the app shows them in local time): opens and distinct people, real use only.
   const hourStart = Math.floor(Date.now() / 3600000) * 3600000 - 23 * 3600000;
@@ -1723,7 +1727,7 @@ async function handleMe(request, env, headers) {
   const paid = p.garden ? await env.DB.prepare("SELECT plan, source, until, note FROM entitlements WHERE garden = ? AND source <> 'invite'").bind(p.garden).first() : null;
   return json({
     plan: p.plan, source: p.source, premium: p.premium, enforced: p.live, start: p.start,
-    limits: publicLimits(p.limits), used: { suggest, identify, diagnose }, synced: Boolean(p.garden), lifetimeLeft,
+    limits: publicLimits(p.limits), used: { suggest, identify, diagnose }, synced: Boolean(p.garden), lifetimeLeft, email: await hasEmail(env, p.garden),
     payments: await paymentsOpen(env, p), sandbox: env.POLAR_ENV !== "production", applePayments: appleOpen(env),
     trialEnds: p.plan === "trial" ? p.trialEnds : (p.trialEnds || null), freeLimits: publicLimits(PLAN_LIMITS.free), accessUntil: p.accessUntil,
     paid: paid ? { plan: paid.plan, source: paid.source, until: appleRenews(paid) ? null : paid.until } : null,
@@ -1770,6 +1774,7 @@ async function handlePolarCheckout(request, env, headers) {
       success_url: "https://florvia.app/app/?premium=ok", return_url: "https://florvia.app/app/",
       metadata: { garden: p.garden, choice },
     });
+    await unlinkMove(env, p.garden); // if this garden was joined to another one, what is bought in it now is its own
     return json({ url: out.url }, 200, headers);
   } catch (err) {
     console.error("polar checkout", err?.message);
@@ -1783,8 +1788,12 @@ async function handlePolarPortal(request, env, headers) {
   const e = await env.DB.prepare("SELECT source FROM entitlements WHERE garden = ?").bind(garden).first();
   if (!e || e.source !== "polar") return json({ error: "none" }, 404, headers);
   try {
-    const out = await polarCall(env, "/customer-sessions/", { external_customer_id: garden, return_url: "https://florvia.app/app/" });
-    return json({ url: out.customer_portal_url }, 200, headers);
+    // A plan that came from another garden (email.js) belongs to that garden's customer in Polar.
+    const ids = await polarGardens(env, garden);
+    for (const [i, id] of ids.entries()) {
+      try { return json({ url: (await polarCall(env, "/customer-sessions/", { external_customer_id: id, return_url: "https://florvia.app/app/" })).customer_portal_url }, 200, headers); }
+      catch (err) { if (i === ids.length - 1) throw err; }
+    }
   } catch (err) {
     console.error("polar portal", err?.message);
     return json({ error: "ai" }, 502, headers);
@@ -1814,7 +1823,7 @@ async function handlePolarWebhook(request, env, headers) {
   try { ev = JSON.parse(raw); } catch { return json({ error: "input" }, 400, headers); }
   const type = String(ev.type ?? "");
   const d = ev.data ?? {};
-  const garden = String(d.customer?.external_id ?? d.external_customer_id ?? d.metadata?.garden ?? d.checkout?.metadata?.garden ?? "");
+  const garden = await movedGarden(env, String(d.customer?.external_id ?? d.external_customer_id ?? d.metadata?.garden ?? d.checkout?.metadata?.garden ?? ""));
   const productId = d.product_id ?? d.product?.id ?? d.subscription?.product_id ?? "";
   const kind = polarPlanOfProduct(env, productId);
   const now = Date.now();
@@ -2215,6 +2224,7 @@ async function gardenKey(key) {
 // «Borrar mis datos del servidor»: the garden copy, the daily-push subscriptions tied to its key.
 async function handleGardenDelete(env, headers, key) {
   if (!KEY_RE.test(key)) return json({ error: "key" }, 400, headers);
+  await forgetEmails(env, key);
   await env.CACHE.delete(await gardenKey(key));
   const gk = `gk:${(await sha(`gk:${key}`)).slice(0, 40)}`;
   for (const gid of (await env.CACHE.get(gk, "json")) ?? []) if ((await env.CACHE.get(gid)) === key) await env.CACHE.delete(gid);
@@ -2291,6 +2301,22 @@ async function handleGoogleAuth(request, env, headers) {
   const list = (await env.CACHE.get(gk, "json")) ?? [];
   if (!list.includes(gid) && list.length < 20) await env.CACHE.put(gk, JSON.stringify([...list, gid]));
   return json({ key: body.key, existing: false }, 200, headers);
+}
+
+// ---------- The person's email (the rules are in email.js) ----------
+async function handleEmail(request, env, headers, ctx, what) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
+  if (!body || typeof body !== "object") return json({ error: "input" }, 400, headers);
+  try {
+    const r = what === "start" ? await emailStart(env, { email: body.email, ip: request.headers.get("CF-Connecting-IP") }, (kind, subject, text) => alertOnce(env, ctx, kind, subject, text))
+      : what === "verify" ? await emailVerify(env, body)
+      : await gardenMove(env, body, appleMove);
+    return json(r.body, r.status, headers);
+  } catch (err) {
+    console.error("email", what, err?.message);
+    return json({ error: what === "start" ? "later" : "db" }, 503, headers);
+  }
 }
 
 // ---------- Daily push («Aviso diario») ----------
@@ -2777,6 +2803,7 @@ export default {
     if (env.DB) ctx.waitUntil(env.DB.batch([env.DB.prepare("DELETE FROM events WHERE day < date('now', '-400 days')"), env.DB.prepare("DELETE FROM errors WHERE day < date('now', '-90 days')"), env.DB.prepare("DELETE FROM pv_seen WHERE day < date('now', '-2 days')"), env.DB.prepare("DELETE FROM pv_seen_day WHERE day < date('now', '-2 days')"), env.DB.prepare("DELETE FROM pv_page WHERE day < date('now', '-400 days')"), env.DB.prepare("DELETE FROM pv_site WHERE day < date('now', '-400 days')"), env.DB.prepare("DELETE FROM topics WHERE day < date('now', '-400 days')")]).catch(() => {}));
     if (env.DB) ctx.waitUntil(ensureCases(env).then(() => env.DB.prepare("DELETE FROM ai_cases WHERE day < date('now', CASE WHEN rating >= 0 THEN '-180 days' ELSE '-60 days' END)").run()).catch(() => {}));
     if (env.DB) ctx.waitUntil(ensureSpecies(env).then(() => env.DB.batch([env.DB.prepare("DELETE FROM species_child WHERE created_at < ? AND json_extract(data, '$.curatedZone') IS NULL").bind(Date.now() - CACHE_TTL * 1000), env.DB.prepare("DELETE FROM species_parent WHERE locked = 0 AND created_at < ?").bind(Date.now() - PARENT_TTL * 1000), env.DB.prepare("DELETE FROM species_alias WHERE ts < ?").bind(Date.now() - CACHE_TTL * 1000)])).catch(() => {}));
+    if (env.DB) ctx.waitUntil(cleanEmails(env).catch(() => {}));
     ctx.waitUntil(sendRatingSummary(env).catch((err) => console.error("rating summary", err?.message)));
     console.log("daily push sent:", await sendDaily(env));
   },
@@ -2784,7 +2811,7 @@ export default {
     const headers = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const { pathname } = new URL(request.url);
-    if (pathname === "/health") return json({ ok: true, provider: env.PROVIDER, code: codeRequired(env) }, 200, headers);
+    if (pathname === "/health") return json({ ok: true, provider: env.PROVIDER, code: codeRequired(env), email: emailMode(env) }, 200, headers);
     if (pathname === "/check") return json({ ok: authorized(request, env) }, authorized(request, env) ? 200 : 401, headers);
     if (pathname === "/care" && request.method === "POST") return handleCare(request, env, headers, ctx);
     if (pathname === "/explore" && request.method === "GET") return handleExplore(request, env, headers, ctx);
@@ -2830,6 +2857,9 @@ export default {
       return json({ ok: true }, 200, headers);
     }
     if (pathname === "/auth/google" && request.method === "POST") return handleGoogleAuth(request, env, headers);
+    if (pathname === "/email/start" && request.method === "POST") return handleEmail(request, env, headers, ctx, "start");
+    if (pathname === "/email/verify" && request.method === "POST") return handleEmail(request, env, headers, ctx, "verify");
+    if (pathname === "/garden/move" && request.method === "POST") return handleEmail(request, env, headers, ctx, "move");
     const push = pathname.match(/^\/push\/(subscribe|unsubscribe|test)$/);
     if (push && request.method === "POST") return handlePush(request, env, headers, push[1]);
     const apns = pathname.match(/^\/push\/apns(?:\/(unsubscribe|test))?$/);

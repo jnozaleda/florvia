@@ -2,7 +2,7 @@
 // Está fuera de app/, así que no viaja en la app de iPhone. Esta página no contiene datos: los pide al Worker,
 // que solo los da con el código de acceso (cabecera X-Access-Code; sin él responde 401).
 import { SEASONS, SEASON_LABEL } from "/app/rules.js?v=20261017c";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, CASE_KIND, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "/app/shared.js?v=20261226m";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, CASE_KIND, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "/app/shared.js?v=20261227a";
 
 const API = "https://api.florvia.app";
 const VAPID_PUBLIC = "BAgS8ly6V2km_DtMyicFWaAQ9gGQyJdX9OP-oiXx9i9OB98Lr2H5gOkqYP9RUsYPq9333c5NPpKZgLijFUlz3ZE";
@@ -34,7 +34,7 @@ async function login(value) {
   try {
     // Not /check: that one accepts anything while the AI is open to everyone (REQUIRE_CODE off).
     const res = await fetch(`${API}/stats/web?days=1`, { headers: { "X-Access-Code": value } });
-    if (!res.ok) return loginView(res.status === 401 ? "Código incorrecto. Revisa que esté completo." : "No se ha podido comprobar el código. Prueba dentro de un rato.");
+    if (!res.ok) return loginView(res.status === 401 ? "Código incorrecto. Revisa que esté completo. Si has fallado muchas veces seguidas, espera una hora: hasta entonces puede no valer ni el bueno." : "No se ha podido comprobar el código. Prueba dentro de un rato.");
   } catch { return loginView("Sin conexión. Prueba otra vez."); }
   store.set("mj_ai_code", value);
   start();
@@ -398,7 +398,7 @@ function usageView() {
       <p class="muted small">${buckets ? `Fuera de las cifras: ${esc(buckets)}.` : "Nada fuera de las cifras por ahora."}</p>
       ${deviceId ? `<button type="button" class="btn block secondary" data-action="usage-mine" data-on="${usage.me.internal ? "0" : "1"}">${usage.me.internal ? "Este dispositivo está marcado como tuyo · quitar la marca" : "Marcar este dispositivo como mío"}</button>` : `<p class="muted small">Para marcar un dispositivo como tuyo, abre el panel en el mismo navegador donde usas Florvia.</p>`}</section>
     <section class="card"><div class="sec">Cómo se cuenta</div>
-      <p class="muted small">Una <b>persona</b> es un jardín sincronizado (con clave o Google, aunque tenga varios móviles) o, si no sincroniza, un móvil: si cambia de móvil o reinstala sin sincronizar, cuenta como otra. Las <b>aperturas</b> son veces que se abre la app. Solo se cuenta lo que llega de florvia.app (y de la dirección antigua), no de localhost ni de scripts, y tampoco lo de dispositivos marcados como tuyos.</p></section>
+      <p class="muted small">Una <b>persona</b> es un jardín sincronizado (con email, clave o Google, aunque tenga varios móviles) o, si no sincroniza, un móvil: si cambia de móvil o reinstala sin sincronizar, cuenta como otra. Las <b>aperturas</b> son veces que se abre la app. Solo se cuenta lo que llega de florvia.app (y de la dirección antigua), no de localhost ni de scripts, y tampoco lo de dispositivos marcados como tuyos.</p></section>
     <p class="group-foot">Los recuentos no llevan notas ni ubicación. Si alguien ha puesto su email en Florvia, aparece en «Personas». Los avisos por correo de actividad sí llevan el nombre de la planta y un código de la persona (nunca fotos ni correos). Los nombres que pones a las personas solo los ves tú.</p>
     <button type="button" class="btn block secondary" data-action="logout">Salir y olvidar el código en este dispositivo</button>`);
 }

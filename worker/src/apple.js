@@ -146,3 +146,9 @@ export async function appleNotice(env, signedPayload) {
   if (data.signedRenewalInfo) await saveRenewal(env, await appleVerify(data.signedRenewalInfo));
   for (const g of gardens) await applyGarden(env, g);
 }
+// Two gardens become one (email.js): the purchases of the first go to the second.
+export async function appleMove(env, from, to) {
+  await ensureTable(env);
+  const moved = await env.DB.prepare("UPDATE apple_purchases SET garden = ? WHERE garden = ?").bind(to, from).run();
+  if (moved.meta?.changes) for (const g of [from, to]) await applyGarden(env, g);
+}
