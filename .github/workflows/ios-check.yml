@@ -60,12 +60,12 @@ jobs:
             | tee ios-logs/simulador.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
           exit "${PIPESTATUS[0]}"
       - name: Abrir la app y llamar al módulo de compras
-        timeout-minutes: 12
+        timeout-minutes: 22
         run: |
-          # Cada paso del simulador tiene un tope en segundos: a veces se queda esperando para siempre.
+          # Tope en segundos para cada paso. El primer arranque del iPhone simulado puede tardar unos 8 minutos.
           sim() { local max=$1; shift; echo "$(date +%T) simctl $1"; perl -e 'alarm shift; exec @ARGV' "$max" xcrun simctl "$@"; }
           device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')
-          sim 420 bootstatus "$device" -b | tail -n 3
+          sim 900 bootstatus "$device" -b | tail -n 3
           sim 120 install "$device" build/ios/Build/Products/Debug-iphonesimulator/App.app
           perl -e 'alarm shift; exec @ARGV' 150 xcrun simctl launch --console-pty "$device" app.florvia > ios-logs/app.log 2>&1 < /dev/null &
           for _ in $(seq 60); do grep -q "PRUEBA fin" ios-logs/app.log && break; sleep 2; done
