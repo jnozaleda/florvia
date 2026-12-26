@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative } from "./native.js?v=20261225a";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative } from "./native.js?v=20261226a";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -282,9 +282,11 @@ function trialNudge() {
   if (!me || me.plan !== "trial" || !me.enforced || trialDaysLeft() > 5) return "";
   const n = trialDaysLeft();
   const F = me.freeLimits ?? {};
+  if (isNative) return `<section class="card trial-nudge"><b>${n === 0 ? "Mañana" : n === 1 ? "En 2 días" : `En ${n + 1} días`} cambian tus límites de uso</b>
+    <p class="muted small">Podrás tener ${F.plants ?? 8} plantas y hacer ${F.suggest ?? 5} consultas al mes de cada función de IA.</p></section>`;
   return `<section class="card trial-nudge"><b>${n === 0 ? "Hoy termina tu mes de Premium gratis" : `Tu mes de Premium gratis termina ${n === 1 ? "mañana" : `en ${n} días`}`}</b>
-    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. ${isNative ? "" : "Si quieres seguir con todo, elige un plan o pide un código de uso gratuito."}</p>
-    <button type="button" class="btn small" data-action="open-premium">${isNative ? "Ver mi plan" : "Ver opciones"}</button></section>`;
+    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan o pide un código de uso gratuito.</p>
+    <button type="button" class="btn small" data-action="open-premium">Ver opciones</button></section>`;
 }
 function todayView() {
   const today = localToday();
@@ -1008,8 +1010,8 @@ function moreView() {
       ${row("open-ai", "sparkle", "#7a56d6", "Asistente IA", aiOff() ? "Apagada" : aiOn ? `<span class="ok">${ICONS.circleCheck}Activado</span>` : "Sin activar")}
       ${pending || upgrade ? row("open-upgrades", "refresh", "#c7771a", "Fichas por actualizar", pending ? `<span class="dot"></span>${pending}` : "Al día") : ""}
     </section>
-    <div class="group-title">Florvia Premium</div>
-    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", "Plan", esc(planLabel()))}</section>
+    <div class="group-title">${isNative ? "Uso" : "Florvia Premium"}</div>
+    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", isNative ? "Uso de este mes" : "Plan", isNative ? "" : esc(planLabel()))}</section>
     ${zoneDetailsCard()}
     <div class="group-title">Avisos y calendario</div>
     <section class="card list-card settings">
@@ -1070,7 +1072,7 @@ const accessDaysLeft = () => (me?.accessUntil ? Math.max(0, Math.ceil((me.access
 const trialDaysLeft = () => (me?.plan === "trial" && me.trialEnds ? Math.max(0, daysBetween(localToday(), me.trialEnds)) : 0);
 const planLabel = () => (!me ? "" : me.source === "invite" ? `Premium · amigos y familia${me.accessUntil ? ` · ${accessDaysLeft()} d` : ""}` : me.plan === "lifetime" ? "Premium · de por vida" : me.plan === "trial" ? `Prueba gratuita · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}` : me.premium ? "Premium" : me.enforced ? "Gratis" : "Próximamente");
 function premiumSheet(reason = "", keep = false) {
-  const head = `<div class="sheet-head"><h2>Florvia Premium</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>${isNative ? "Uso de este mes" : "Florvia Premium"}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
   if (!keep) { premiumUi = { reason, sent: "", email: premiumUi.email, error: "", thanks: false }; track("paywall_view"); }
   if (!me) { loadMe(); return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "premium"); }
   if (isNative) return nativePremiumSheet(head, reason);
@@ -1127,33 +1129,28 @@ function premiumSheet(reason = "", keep = false) {
     <button type="button" class="btn block secondary" data-action="invite-open">Ya tengo un código</button>`, "premium");
 }
 
-// En la app de iOS no hay precios, botones ni enlaces de compra (regla 3.1.1 de Apple, ver docs/APPSTORE.md).
+// En la app de iOS no hay precios, botones ni enlaces de compra, ni se nombra Premium (regla 3.1.1 de Apple, ver docs/APPSTORE.md).
 function nativePremiumSheet(head, reason) {
   const L = me.limits ?? {};
   const used = me.used ?? {};
   const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
-  const premium = me.premium && me.plan !== "trial";
   const F = me.freeLimits ?? L;
   const REASON = {
-    plants: `Con el plan gratuito puedes tener ${F.plants} plantas.`,
+    plants: `Puedes tener hasta ${F.plants} plantas.`,
     suggest: `Has usado tus ${F.suggest} búsquedas de «Qué planto aquí» de este mes.`,
     identify: `Has usado tus ${F.identify} identificaciones por foto de este mes.`,
     diagnose: `Has usado tus ${F.diagnose} diagnósticos de este mes.`,
   };
   const mailto = `mailto:hello@florvia.app?subject=${encodeURIComponent("Florvia en el iPhone")}`;
-  const status = premium
-    ? `<b>Tienes ${esc(planLabel())}</b><p class="muted small">Gracias por apoyar Florvia. Tu plan sigue activo en todos tus móviles: usa la misma clave en Ajustes → Sincronizar.</p>`
-    : `<b>Estás en el plan gratuito</b><p class="muted small">Puedes seguir así sin límite de tiempo. Si ya usas Florvia en otro móvil, activa Ajustes → Sincronizar con la misma clave y tendrás aquí el mismo jardín y el mismo plan.</p>`;
   const usage = L.suggest
     ? `<section class="card"><div class="sec">Este mes</div>
-        ${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row("Plantas", "ilimitadas")}
+        ${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${row("Plantas", L.plants ? `${state.data.plants.length} de ${L.plants}` : "sin límite")}
         <p class="muted small">El contador se reinicia el día 1.</p></section>`
     : "";
   openSheet(`${head}
     ${reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[reason] ?? "")}</p>` : ""}
-    <section class="card">${status}</section>
     ${usage}
-    <section class="card"><div class="sec">Siempre gratis</div>
+    <section class="card"><div class="sec">Sin límite</div>
       <p class="muted small">La ficha de cada planta con sus cuidados, Explorar, «¿Dónde está mejor?», el calendario y sincronizar tus móviles.</p></section>
     <p class="muted small">¿Alguna duda? <a href="${mailto}">Escríbenos a hello@florvia.app</a>.</p>`, "premium");
 }
@@ -1925,7 +1922,7 @@ function render() {
     : state.tab === "plants" ? (n === 1 ? "1 planta" : `${n} plantas`) : "Florvia";
   // Plan mark next to the title: Premium (paid, invited or Noza's), or the days left of the free month; nothing for the free plan.
   const pill = $("planPill");
-  const pillText = !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
+  const pillText = isNative || !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
   pill.hidden = !pillText;
   pill.innerHTML = pillText ? `✦ ${pillText}` : "";
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
@@ -2309,7 +2306,7 @@ function diagSheet() {
     <p class="muted small">No escribas datos personales: el texto y la foto se envían a la IA.</p>
     ${dg.state === "error" ? `<p class="ai-status warn">${esc(dg.error)}</p>` : ""}
     <button type="button" class="btn block" data-action="dg-go" ${aiOff() ? "disabled" : ""}>✦ Diagnosticar</button>
-    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : `Te quedan ${left} de ${me.limits.diagnose} este mes en el plan gratuito.`}</p>` : ""}`, "diag");
+    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : `Te quedan ${left} de ${me.limits.diagnose} este mes${isNative ? "" : " en el plan gratuito"}.`}</p>` : ""}`, "diag");
 }
 async function diagGo() {
   diagRead();
