@@ -1656,7 +1656,7 @@ function usageSheet() {
       ${row("alert", "Cuota de la IA agotada", ai.quota, lastAiDay("quota"))}
       ${row("alert", "Otros fallos de la IA", ai.errors, lastAiDay("errors"))}
       ${row("check", "No era una planta", ai.notPlant, "no cuenta como consulta")}
-      <p class="muted small">«Tope diario» es el límite propio de la app (se avisa por correo al 80 % y al 100 %). «Cuota» es que Google o Cloudflare se han quedado sin consultas gratis. «Otros fallos» son errores del modelo o de la conexión.</p></section>
+      <p class="muted small">«Tope diario» es el límite propio de la app (se avisa por correo al 80 % y al 100 %). «Cuota» es que ninguna IA ha podido responder por falta de saldo o de consultas gratis. «Otros fallos» son errores del modelo o de la conexión.</p></section>
     ${analysesCard()}
     ${qualityCard()}
     ${tokensCard()}
@@ -2269,7 +2269,7 @@ async function diagGo() {
     const plant = { name: p.name, species: p.species ?? "", zone: p.zone ?? "", pot: typeof p.inPot === "boolean" ? p.inPot : null, sun: zoneSun()[p.zone] ?? p.sun ?? "", waterEvery: intervalFor(p, "water", season) ?? 0, lastWatered: since("water"), lastFed: since("feed"), minTemp: p.minTemp ?? null, frostSensitive: Boolean(p.frostSensitive) };
     let res;
     try {
-      res = await fetch(`${API}/diagnose`, { method: "POST", signal: AbortSignal.timeout(55000), headers: aiHeaders(), body: JSON.stringify({ plant, symptoms: dg.symptoms, note: dg.note.trim(), image: dg.photo ? dg.photo.split(",")[1] : undefined, place: here().name }) });
+      res = await fetch(`${API}/diagnose`, { method: "POST", signal: AbortSignal.timeout(85000), headers: aiHeaders(), body: JSON.stringify({ plant, symptoms: dg.symptoms, note: dg.note.trim(), image: dg.photo ? dg.photo.split(",")[1] : undefined, place: here().name }) });
     } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
     const body = await res.json().catch(() => ({}));
     if (res.status === 402) { loadMe(); throw new Error("paywall"); }
@@ -2361,7 +2361,7 @@ async function suggestGo() {
     const owned = [...new Set(state.data.plants.map((p) => p.species || p.name).filter(Boolean))];
     let res;
     try {
-      res = await fetch(`${API}/suggest`, { method: "POST", signal: AbortSignal.timeout(50000), headers: aiHeaders(), body: JSON.stringify({ site, prefs: sg.prefs, note: sg.note.trim(), owned, place: loc.name, lat: loc.lat, lon: loc.lon }) });
+      res = await fetch(`${API}/suggest`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ site, prefs: sg.prefs, note: sg.note.trim(), owned, place: loc.name, lat: loc.lat, lon: loc.lon }) });
     } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
     const body = await res.json().catch(() => ({}));
     if (res.status === 402) throw Object.assign(new Error("paywall"), { feature: body.feature || "suggest" });
@@ -2390,7 +2390,7 @@ async function requestPlace({ name, species, needs, current }) {
   const loc = here();
   let res;
   try {
-    res = await fetch(`${API}/place`, { method: "POST", signal: AbortSignal.timeout(50000), headers: aiHeaders(), body: JSON.stringify({ name, species, needs, current, zones: zonePayload(), place: loc.name, lat: loc.lat, lon: loc.lon }) });
+    res = await fetch(`${API}/place`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ name, species, needs, current, zones: zonePayload(), place: loc.name, lat: loc.lat, lon: loc.lon }) });
   } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error in AI_ERRORS ? body.error : "ai");
@@ -2757,10 +2757,10 @@ const aiNeedsOk = () => isNative && store.get("mj_ai_ok", false) !== true;
 const aiOff = () => aiNeedsOk() || store.get("mj_ai_off", false) === true;
 function aiConsentSheet() {
   openSheet(`<div class="sheet-head"><h2>¿Usamos la IA?</h2></div>
-    <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Google Gemini</b> (o a Cloudflare, si Gemini no responde).</p>
+    <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Claude, de Anthropic</b>. Si Claude no está disponible, los envía a <b>Google Gemini</b> o a Cloudflare.</p>
     <section class="card"><div class="sec">Qué se envía, solo cuando la usas</div>
       <p class="muted small">El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.</p>
-      <p class="muted small">Google puede usar esas consultas para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
+      <p class="muted small">Google puede usar las consultas que recibe para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
     <p class="muted small">Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
     <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">Permitir</button><button type="button" class="btn block secondary" data-action="ai-decline">Ahora no</button></div>`, "ai-consent");
 }
@@ -2795,7 +2795,7 @@ async function requestCare(name, src = "") {
   try {
     res = await fetch(`${API}/care`, {
       method: "POST",
-      signal: AbortSignal.timeout(50000),
+      signal: AbortSignal.timeout(75000), // Claude (up to 40 s) and, if it fails, Gemini
       headers: aiHeaders(),
       body: JSON.stringify({ name, lat: loc.lat, lon: loc.lon, place: loc.name, src }),
     });
@@ -3066,7 +3066,7 @@ function dupSheet(id) {
     <div class="sheet-actions"><button class="btn block" data-action="dup-save" data-id="${p.id}">Crear copia</button></div>`);
 }
 
-// ---------- Identify a plant from a photo (Worker /identify, Gemini vision) ----------
+// ---------- Identify a plant from a photo (Worker /identify) ----------
 // Step 1 of the alta: «¿No sabes cómo se llama?» → photo (camera or gallery, via the file input) →
 // the AI proposes up to 3 species with their confidence → picking one fills the name and goes to step 2
 // with the photo kept as the plant's own.
@@ -3105,7 +3105,7 @@ function identifyBlock() {
 // The /identify call: resolves to { isPlant, candidates }, or throws an Error with a message key.
 async function callIdentify(photo) {
   const res = await fetch(`${API}/identify`, {
-    method: "POST", headers: aiHeaders(), signal: AbortSignal.timeout(45000),
+    method: "POST", headers: aiHeaders(), signal: AbortSignal.timeout(70000),
     body: JSON.stringify({ image: photo.split(",")[1], place: here().name }),
   });
   const body = await res.json().catch(() => ({}));

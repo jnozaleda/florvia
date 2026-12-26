@@ -91,7 +91,7 @@ Propuesta según la política publicada; revisarla antes de enviarla. Nada se us
 >
 > Native features: daily push notification (Ajustes > Aviso diario, with a test button), system camera, location, share sheet, export to Files and Calendar.
 >
-> AI: before any data is sent to a third-party AI (Google Gemini), the app explains what is sent and asks for permission. It can be turned off in Ajustes > Asistente IA.
+> AI: before any data is sent to a third-party AI (Anthropic Claude, or Google Gemini / Cloudflare as fallback), the app explains what is sent and asks for permission. It can be turned off in Ajustes > Asistente IA.
 >
 > Data deletion: Ajustes > Borrar mis datos del servidor.
 >

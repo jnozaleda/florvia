@@ -198,8 +198,88 @@ function careMessages({ name, place, lat, lon, reference = "", group = "" }) {
 }
 
 // ---------- Providers ----------
-// Each returns the parsed care object (or throws). Add "claude" here when moving to paid.
+// Claude (Anthropic API; key in the ANTHROPIC_API_KEY secret, paid by use). Called over plain HTTP like the others, so the Worker needs no packages.
+// It has its own daily cap (CLAUDE_DAILY_LIMIT): past it, or without a key, credit or a good answer, the next provider in the chain takes over.
+const CLAUDE_MODEL = "claude-sonnet-5-6";
+// Claude rejects number ranges and list lengths in a schema, and wants every object closed. The ranges go to the description so the model still
+// knows them; the sanitize functions enforce them anyway.
+function claudeSchema(s) {
+  if (!s || typeof s !== "object") return s;
+  const { minimum, maximum, maxItems, ...out } = s;
+  const hints = [minimum !== undefined || maximum !== undefined ? `entre ${minimum} y ${maximum}` : "", maxItems !== undefined ? `como mucho ${maxItems} elementos` : ""].filter(Boolean);
+  if (hints.length) out.description = [out.description, `(${hints.join("; ")})`].filter(Boolean).join(" ");
+  if (out.items) out.items = claudeSchema(out.items);
+  if (out.properties) {
+    out.properties = Object.fromEntries(Object.entries(out.properties).map(([k, v]) => [k, claudeSchema(v)]));
+    out.additionalProperties = false;
+  }
+  return out;
+}
+// Takes one of today's Claude calls. Counted in D1 in a single statement (not in KV, whose reads can be a minute old), because each one costs
+// money: if it can't be counted, Claude isn't called.
+let claudeReady = false;
+async function takeClaude(env) {
+  const limit = Number(env.CLAUDE_DAILY_LIMIT) || 0;
+  if (!env.DB || limit <= 0) return false;
+  if (!claudeReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS claude_calls (day TEXT PRIMARY KEY, n INTEGER NOT NULL)").run(); claudeReady = true; }
+  const row = await env.DB.prepare("INSERT INTO claude_calls (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(new Date().toISOString().slice(0, 10), limit).first();
+  if (!row) return false; // already at the cap: nothing was added
+  if (row.n >= limit) await alertOnce(env, null, "claude-cap", "Florvia · Claude ha llegado a su tope de hoy", `Hoy ya se han hecho las ${limit} consultas a Claude permitidas (CLAUDE_DAILY_LIMIT).\nHasta mañana responde el siguiente de la lista (Gemini). La app sigue funcionando.\nPara cambiar el tope: CLAUDE_DAILY_LIMIT en worker/wrangler.toml y «npx wrangler deploy». Aviso único por día.`);
+  return true;
+}
+async function askClaude(env, { system = "", prompt, image = "", schema, model = CLAUDE_MODEL, maxTokens = 8000, timeout = 40000 }, meta = {}) {
+  if (!env.ANTHROPIC_API_KEY) throw new Error("no ANTHROPIC_API_KEY");
+  if (!(await takeClaude(env))) throw new Error("claude: tope diario propio");
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(), "anthropic-version": "2026-10-21" },
+    body: JSON.stringify({
+      model, max_tokens: maxTokens, // includes what the model thinks before answering
+      ...(system && { system }),
+      messages: [{ role: "user", content: [...(image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }] : []), { type: "text", text: prompt }] }],
+      output_config: { effort: env.CLAUDE_EFFORT || "low", format: { type: "json_schema", schema: claudeSchema(schema) } },
+    }),
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!res.ok) throw new Error(`claude ${res.status}: ${(await res.text()).slice(0, 1500)}`);
+  const out = await res.json();
+  meta.tin = Number(out?.usage?.input_tokens) || 0;
+  meta.tout = Number(out?.usage?.output_tokens) || 0;
+  // Anything but a normal end (cut short, declined, not matching the schema) is not a usable answer.
+  if (out?.stop_reason !== "end_turn") throw new Error(`claude stop: ${out?.stop_reason}`);
+  const text = (out.content ?? []).filter((b) => b.type === "text").at(-1)?.text;
+  try { return JSON.parse(text); } catch { throw new Error(`unparseable output: ${JSON.stringify(out).slice(0, 300)}`); }
+}
+// One question to a model that can see photos (Claude or Gemini; the photo is optional). Returns { parsed, usage } or throws.
+const photoChain = (env) => chain(env).filter((p) => ["claude", "gemini"].includes(p.split(":")[0]));
+async function askPhoto(env, spec, { image, prompt, schema, temperature, maxTokens, claudeTimeout, geminiTimeout }) {
+  const [kind, model] = spec.split(":");
+  if (kind === "claude") {
+    const usage = {};
+    const parsed = await askClaude(env, { prompt, image, schema, model: model || undefined, maxTokens: 4000, timeout: claudeTimeout }, usage);
+    return { parsed, usage };
+  }
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model || env.GEMINI_MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": (env.GEMINI_API_KEY ?? "").trim() },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [...(image ? [{ inline_data: { mime_type: "image/jpeg", data: image } }] : []), { text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, temperature, maxOutputTokens: maxTokens },
+    }),
+    signal: AbortSignal.timeout(geminiTimeout),
+  });
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const out = await res.json();
+  const parsed = JSON.parse(out?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(""));
+  return { parsed, usage: { tin: Number(out?.usageMetadata?.promptTokenCount) || 0, tout: (Number(out?.usageMetadata?.candidatesTokenCount) || 0) + (Number(out?.usageMetadata?.thoughtsTokenCount) || 0) } };
+}
+
+// Each returns the parsed care object (or throws).
 const providers = {
+  async claude(env, messages, schema = CARE_SCHEMA, _name, model, meta = {}) {
+    const text = (role) => messages.filter((m) => m.role === role).map((m) => m.content).join("\n\n");
+    return askClaude(env, { system: text("system"), prompt: text("user"), schema, model }, meta);
+  },
   async "workers-ai"(env, messages, schema = CARE_SCHEMA, name = "ficha_cuidados", _model, meta = {}) {
     const out = await env.AI.run(env.MODEL, {
       messages,
@@ -244,7 +324,7 @@ const providers = {
   },
 };
 
-// PROVIDER is a comma-separated chain ("gemini:gemini-flash-latest,workers-ai"): the first that
+// PROVIDER is a comma-separated chain ("claude:claude-sonnet-5-6,gemini:gemini-flash-latest,workers-ai"): the first that
 // answers wins, so a quota or outage at one falls through to the next. "name:model" picks the model
 // (each Gemini model has its own free daily quota, only 20 for Flash on 2026-10-02).
 const chain = (env) => String(env.PROVIDER).split(",").map((p) => p.trim()).filter((p) => providers[p.split(":")[0]]);
@@ -256,7 +336,7 @@ async function askAI(env, messages, schema, name) {
     const usage = {};
     try { return { from: p, out: await providers[kind](env, messages, schema, name, model || undefined, usage), usage, quotaHit }; } catch (err) {
       console.error("provider failed", p, err?.message);
-      if (isQuotaError(err)) quotaHit.push(p);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(p);
       last = err;
     }
   }
@@ -386,7 +466,7 @@ function withLegacy(care, month, lat) {
 }
 
 // REQUIRE_CODE = "off" opens the AI without the access code (sharing with family); the per-IP
-// and global daily limits below still apply. Turn it back on before moving to a paid provider.
+// and global daily limits below still apply, and paid calls have their own cap (CLAUDE_DAILY_LIMIT).
 const codeRequired = (env) => env.REQUIRE_CODE !== "off";
 const authorized = (request, env) => !codeRequired(env) || (Boolean(env.ACCESS_CODE) && request.headers.get("X-Access-Code") === env.ACCESS_CODE);
 
@@ -826,6 +906,8 @@ const recordAi = (env, ctx, what, ms = 0, request = null, kind = "", usage = nul
 // «quota» = a provider's free allowance is used up (Gemini 429 / RESOURCE_EXHAUSTED, Workers AI «daily free allocation»); anything else is «ai».
 // «limit» is our own daily cap (DAILY_LIMIT). Failures are counted apart in «Uso de la app», and Noza gets an email + push, once per kind and day.
 const isQuotaError = (err) => /\b429\b|RESOURCE_EXHAUSTED|quota|rate.?limit|too many requests|daily free allocation|neurons|\b4006\b/i.test(String(err?.message ?? ""));
+// Claude says no because of the account, not the question: no credit, the spending limit set in the Console, or a wrong key.
+const isClaudeAccountError = (err) => /^claude (401|402|403)\b|^claude 400: .*(credit balance|usage limits)/is.test(String(err?.message ?? ""));
 async function alertOnce(env, ctx, kind, subject, text) {
   if (!env.CACHE) return;
   const key = `alert:${kind}:${new Date().toISOString().slice(0, 10)}`;
@@ -837,7 +919,7 @@ async function alertOnce(env, ctx, kind, subject, text) {
     .then((rs) => rs.forEach((r) => r.status === "rejected" && console.error("alert", kind, r.reason?.message)));
   if (ctx) ctx.waitUntil(job); else await job;
 }
-const QUOTA_HELP = "Revisa la cuota en Google AI Studio (Gemini) y en el panel de Cloudflare (Workers AI).";
+const QUOTA_HELP = "Revisa el saldo y la clave en platform.claude.com (Claude), y la cuota en Google AI Studio (Gemini) y en el panel de Cloudflare (Workers AI).";
 // Every provider failed: record why, alert if it was the quota, and answer with the right error (503 quota / 502 anything else).
 function aiFail(env, ctx, request, kind, err, headers, quotaHit = err?.quotaHit ?? []) {
   const quota = quotaHit.length > 0 || isQuotaError(err);
@@ -847,7 +929,7 @@ function aiFail(env, ctx, request, kind, err, headers, quotaHit = err?.quotaHit 
 }
 // A call worked, but only after a model ran out of quota: the next one in the list answered (maybe worse, or without photos).
 function noteQuota(env, ctx, quotaHit = []) {
-  for (const model of quotaHit) ctx.waitUntil(alertOnce(env, null, `quota-model:${model}`, "Florvia · Un modelo de IA ha agotado su cuota", `El modelo ${model} ha dado error de cuota. La app sigue funcionando con el siguiente de la lista, que puede dar peores resultados o no admitir fotos.\n${QUOTA_HELP}\nAviso único por modelo y día.`));
+  for (const model of quotaHit) ctx.waitUntil(alertOnce(env, null, `quota-model:${model}`, model.startsWith("claude") ? "Florvia · Claude no responde: saldo, límite o clave" : "Florvia · Un modelo de IA ha agotado su cuota", `El modelo ${model} ha dado error de ${model.startsWith("claude") ? "saldo, límite o clave" : "cuota"}. La app sigue funcionando con el siguiente de la lista, que puede dar peores resultados o no admitir fotos.\n${QUOTA_HELP}\nAviso único por modelo y día.`));
 }
 // «What is asked for»: anonymous counts of plants, symptoms and preferences (table topics). Called with ctx so it never slows an answer.
 const TOPIC_KINDS = ["web_search", "web_miss", "care", "explore", "identify", "added", "diagnose", "symptom", "place", "suggest_pref", "suggest_pick"];
@@ -2408,7 +2490,7 @@ async function handlePush(request, env, headers, action) {
   return json({ ok: true }, 200, headers);
 }
 
-// ---------- Identify a plant from a photo (Gemini vision) ----------
+// ---------- Identify a plant from a photo (Claude or Gemini) ----------
 const IDENTIFY_SCHEMA = {
   type: "object",
   properties: {
@@ -2445,37 +2527,25 @@ async function handleIdentify(request, env, headers, ctx) {
   const t0 = Date.now();
   const quotaHit = [];
   let lastErr;
-  for (const spec of chain(env).filter((c) => c.startsWith("gemini"))) {
-    const model = spec.split(":")[1] || env.GEMINI_MODEL;
+  for (const spec of photoChain(env)) {
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ inline_data: { mime_type: "image/jpeg", data: image } }, { text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", responseJsonSchema: IDENTIFY_SCHEMA, temperature: 0.1, maxOutputTokens: 800 },
-        }),
-        signal: AbortSignal.timeout(40000),
-      });
-      if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const out = await res.json();
-      const parsed = JSON.parse(out?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(""));
+      const { parsed, usage } = await askPhoto(env, spec, { image, prompt, schema: IDENTIFY_SCHEMA, temperature: 0.1, maxTokens: 800, claudeTimeout: 25000, geminiTimeout: 40000 });
       const candidates = (parsed.candidates ?? []).slice(0, 3).map((c) => ({
         commonName: String(c.commonName ?? "").slice(0, 60),
         species: String(c.species ?? "").slice(0, 80),
         confidence: ["alta", "media", "baja"].includes(c.confidence) ? c.confidence : "baja",
       })).filter((c) => c.commonName && c.species);
-      recordAi(env, ctx, "call", Date.now() - t0, request, "identify", { tin: Number(out?.usageMetadata?.promptTokenCount) || 0, tout: (Number(out?.usageMetadata?.candidatesTokenCount) || 0) + (Number(out?.usageMetadata?.thoughtsTokenCount) || 0) });
+      recordAi(env, ctx, "call", Date.now() - t0, request, "identify", usage);
       noteQuota(env, ctx, quotaHit);
       console.log("identify ok", spec, Date.now() - t0, "ms");
       if (candidates.length && parsed.isPlant !== false) recordTopics(env, ctx, request, "identify", candidates[0].commonName);
       if (candidates.length && parsed.isPlant !== false) notifyActivity(env, ctx, request, "identify", { what: candidates[0].commonName, extra: `${candidates[0].species} · confianza ${candidates[0].confidence}` });
       const idOut = { isPlant: parsed.isPlant !== false && candidates.length > 0, candidates };
-      return json({ ...idOut, caseId: saveCase(env, ctx, request, { kind: "identify", name: candidates[0]?.commonName ?? "", input: { place: String(body.place ?? "").slice(0, 60) }, output: idOut, photo: image ? `data:image/jpeg;base64,${image}` : "" }) }, 200, headers);
+      return json({ ...idOut, caseId: saveCase(env, ctx, request, { kind: "identify", name: candidates[0]?.commonName ?? "", input: { place: String(body.place ?? "").slice(0, 60) }, output: { ...idOut, provider: spec }, photo: image ? `data:image/jpeg;base64,${image}` : "" }) }, 200, headers);
     } catch (err) {
       console.error("identify failed", spec, err?.message);
       lastErr = err;
-      if (isQuotaError(err)) quotaHit.push(spec);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
     }
   }
   return aiFail(env, ctx, request, "identify", lastErr, headers, quotaHit);
@@ -2565,25 +2635,14 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
   const t0 = Date.now();
   const quotaHit = [];
   let lastErr;
-  for (const spec of chain(env).filter((c) => c.startsWith("gemini"))) {
-    const model = spec.split(":")[1] || env.GEMINI_MODEL;
+  for (const spec of photoChain(env)) {
     try {
-      const parts = [...(image ? [{ inline_data: { mime_type: "image/jpeg", data: image } }] : []), { text: prompt }];
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
-        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: DIAGNOSE_SCHEMA, temperature: 0.3, maxOutputTokens: 1800 } }),
-        signal: AbortSignal.timeout(45000),
-      });
-      if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const out = await res.json();
-      const parsed = JSON.parse(out?.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join(""));
+      const { parsed, usage: tokens } = await askPhoto(env, spec, { image, prompt, schema: DIAGNOSE_SCHEMA, temperature: 0.3, maxTokens: 1800, claudeTimeout: 35000, geminiTimeout: 45000 });
       const causes = (Array.isArray(parsed.causes) ? parsed.causes : []).slice(0, 3).map((c) => ({
         title: clip(c.title, 80), likelihood: ["alta", "media", "baja"].includes(c.likelihood) ? c.likelihood : "media",
         why: clip(c.why, 400), check: clip(c.check, 300), action: clip(c.action, 500),
       })).filter((c) => c.title && c.action);
       noteQuota(env, ctx, quotaHit);
-      const tokens = { tin: Number(out?.usageMetadata?.promptTokenCount) || 0, tout: (Number(out?.usageMetadata?.candidatesTokenCount) || 0) + (Number(out?.usageMetadata?.thoughtsTokenCount) || 0) };
       const photo = !image ? "sin_foto" : PHOTO_KINDS.includes(parsed.photo) ? parsed.photo : "coincide";
       const photoSeen = image ? clip(parsed.photoSeen, 80) : "";
       // A photo of something else is not diagnosed (it would give another plant's advice) and doesn't use up one of the person's diagnoses.
@@ -2592,7 +2651,7 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
         recordAi(env, ctx, "not_plant", Date.now() - t0, request, "diagnose", tokens);
         console.log("diagnose photo", wrong, spec, Date.now() - t0, "ms");
         const wrongOut = { isPlant: wrong !== "no_es_planta", photo: wrong, photoSeen, urgency: "baja", summary: "", causes: [], watch: "", needMore: "" };
-        return json({ ...wrongOut, caseId: diagCase(wrongOut) }, 200, headers);
+        return json({ ...wrongOut, caseId: diagCase({ ...wrongOut, provider: spec }) }, 200, headers);
       }
       recordAi(env, ctx, "call", Date.now() - t0, request, "diagnose", tokens);
       console.log("diagnose ok", spec, Date.now() - t0, "ms");
@@ -2601,11 +2660,11 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
         isPlant: true, photo, photoSeen, urgency: ["baja", "media", "alta"].includes(parsed.urgency) ? parsed.urgency : "media",
         summary: clip(parsed.summary, 400), causes, watch: clip(parsed.watch, 400), needMore: clip(parsed.needMore, 300),
       };
-      return json({ ...diagOut, caseId: diagCase(diagOut) }, 200, headers);
+      return json({ ...diagOut, caseId: diagCase({ ...diagOut, provider: spec }) }, 200, headers);
     } catch (err) {
       console.error("diagnose failed", spec, err?.message);
       lastErr = err;
-      if (isQuotaError(err)) quotaHit.push(spec);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
     }
   }
   return aiFail(env, ctx, request, "diagnose", lastErr, headers, quotaHit);
