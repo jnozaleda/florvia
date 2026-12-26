@@ -77,100 +77,18 @@ await test("el plan gratuito se ofrece también como freeLimits a quien está en
   assert.deepEqual({ ...m.freeLimits }, { plants: 8, suggest: 5, identify: 5, diagnose: 5 });
 });
 
-// ---- códigos de amigos y familia
-const call = async (path, body, { device = "d-x", key, admin = false, method = "POST" } = {}) => {
-  const headers = { Origin: "https://florvia.app", "Content-Type": "application/json", "X-Device": device };
-  if (key) headers["X-Key"] = key;
-  if (admin) headers["X-Access-Code"] = "adm";
-  const r = await worker.fetch(new Request(`https://api.florvia.app${path}`, { method, headers, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) }), env, ctx);
-  return { status: r.status, body: await r.json() };
-};
-let CODE = "";
-await test("sin el código de acceso no se pueden crear ni listar códigos", async () => {
-  assert.equal((await call("/invites", { label: "x" })).status, 401);
-  assert.equal((await call("/invites", null, { method: "GET" })).status, 401);
+// ---- los códigos de amigos y familia ya no existen, pero el acceso dado se respeta
+await test("las rutas de códigos ya no existen", async () => {
+  for (const path of ["/invite/redeem", "/invites"]) {
+    const r = await worker.fetch(new Request(`https://api.florvia.app${path}`, { method: "POST", headers: { Origin: "https://florvia.app", "Content-Type": "application/json", "X-Access-Code": "adm" }, body: "{}" }), env, ctx);
+    assert.equal(r.status, 404);
+  }
 });
-await test("se crea un código de 8 letras para 1 persona", async () => {
-  const r = await call("/invites", { label: "Ana", maxUses: 1 }, { admin: true });
-  assert.equal(r.status, 200); CODE = r.body.code; assert.match(CODE, /^[A-Z2-9]{8}$/);
-});
-await test("canjear necesita un email válido y un código que exista", async () => {
-  assert.equal((await call("/invite/redeem", { code: CODE, email: "no-es-email" }, { device: "amiga" })).status, 400);
-  assert.equal((await call("/invite/redeem", { code: "ZZZZZZZZ", email: "ana@example.com" }, { device: "amiga" })).status, 404);
-});
-await test("canjear da Premium sin pagar y guarda el email", async () => {
-  seen("amiga", 90);
-  const r = await call("/invite/redeem", { code: CODE.toLowerCase(), email: "Ana@Example.com" }, { device: "amiga" });
-  assert.equal(r.status, 200);
-  const m = await me("amiga");
-  assert.equal(m.plan, "premium"); assert.equal(m.source, "invite");
-  assert.equal(sqlite.prepare("SELECT email FROM invite_uses WHERE code = ?").get(CODE).email, "ana@example.com");
-});
-await test("canjear dos veces en el mismo dispositivo no gasta otro uso", async () => {
-  assert.equal((await call("/invite/redeem", { code: CODE, email: "ana@example.com" }, { device: "amiga" })).status, 200);
-  assert.equal(sqlite.prepare("SELECT uses FROM invites WHERE code = ?").get(CODE).uses, 1);
-});
-await test("un código de 1 uso no sirve a otra persona", async () => {
-  assert.equal((await call("/invite/redeem", { code: CODE, email: "otro@example.com" }, { device: "otra" })).status, 409);
-});
-await test("si luego sincroniza el jardín, sigue siendo Premium", async () => {
-  const m = await me("amiga", "QRSTUVWXYZABCDEF");
-  assert.equal(m.plan, "premium");
-});
-await test("el listado enseña el código y quién lo usó", async () => {
-  const r = await call("/invites", null, { admin: true, method: "GET" });
-  assert.equal(r.body.codes[0].code, CODE); assert.equal(r.body.uses[0].email, "ana@example.com");
-});
-await test("retirar el acceso de una persona la devuelve a gratis (tras la prueba)", async () => {
-  const r = await call("/invites/revoke", { code: CODE, email: "ana@example.com" }, { admin: true });
-  assert.equal(r.body.removed, 1);
-  assert.equal((await me("amiga")).plan, "free");
-});
-await test("retirar un código lo apaga: ya no se puede canjear", async () => {
-  const r2 = await call("/invites", { label: "Grupo", maxUses: 5 }, { admin: true });
-  const c2 = r2.body.code;
-  await call("/invite/redeem", { code: c2, email: "b@example.com" }, { device: "b" });
-  await call("/invite/redeem", { code: c2, email: "c@example.com" }, { device: "c" });
-  assert.equal((await call("/invites/revoke", { code: c2 }, { admin: true })).body.removed, 2);
-  assert.equal((await call("/invite/redeem", { code: c2, email: "d@example.com" }, { device: "d" })).status, 404);
-});
-await test("un código con duración limitada da Premium hasta esa fecha", async () => {
-  const c = (await call("/invites", { label: "Mes", maxUses: 1, accessDays: 30 }, { admin: true })).body.code;
-  seen("temporal", 90);
-  const r = await call("/invite/redeem", { code: c, email: "t@example.com" }, { device: "temporal" });
-  assert.ok(r.body.until > Date.now() && r.body.until < Date.now() + 31 * 86400000);
-  const m = await me("temporal");
-  assert.equal(m.plan, "premium"); assert.equal(m.source, "invite");
-  assert.ok(m.accessUntil > Date.now() && m.accessUntil <= Date.now() + 30 * 86400000);
-});
-await test("la persona puede dejar el código: vuelve a gratis y el código recupera su uso", async () => {
-  const c = (await call("/invites", { label: "Salir", maxUses: 1 }, { admin: true })).body.code;
-  seen("saliente", 90);
-  assert.equal((await call("/invite/redeem", { code: c, email: "s@example.com" }, { device: "saliente" })).status, 200);
-  assert.equal((await me("saliente")).plan, "premium");
-  assert.equal((await call("/invite/leave", {}, { device: "saliente" })).body.left, 1);
-  assert.equal((await me("saliente")).plan, "free");
-  assert.equal(sqlite.prepare("SELECT uses FROM invites WHERE code = ?").get(c).uses, 0);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM invite_uses WHERE code = ?").get(c).n, 0);
-  assert.equal((await call("/invite/redeem", { code: c, email: "otra@example.com" }, { device: "otro-movil" })).status, 200);
-});
-await test("el dueño edita un código: nombre, usos, duración (también a quien ya lo usa) y apagado", async () => {
-  const c = (await call("/invites", { label: "Editable", maxUses: 2, accessDays: 30 }, { admin: true })).body.code;
-  seen("editado", 90);
-  await call("/invite/redeem", { code: c, email: "e@example.com" }, { device: "editado" });
-  const until0 = sqlite.prepare("SELECT until FROM entitlements WHERE note = ?").get(`invite:${c}`).until;
-  assert.equal((await call("/invites/update", { code: c, label: "Nuevo", accessDays: 100 })).status, 401);
-  assert.equal((await call("/invites/update", { code: c, label: "Nuevo", maxUses: 5, accessDays: 100 }, { admin: true })).status, 200);
-  const row = sqlite.prepare("SELECT label, max_uses, access_days FROM invites WHERE code = ?").get(c);
-  assert.deepEqual({ ...row }, { label: "Nuevo", max_uses: 5, access_days: 100 });
-  assert.ok(sqlite.prepare("SELECT until FROM entitlements WHERE note = ?").get(`invite:${c}`).until > until0 + 60 * 86400000);
-  assert.equal((await call("/invites/update", { code: c, accessDays: null }, { admin: true })).status, 200);
-  assert.equal(sqlite.prepare("SELECT until FROM entitlements WHERE note = ?").get(`invite:${c}`).until, null);
-  assert.equal((await call("/invites/update", { code: c, active: false }, { admin: true })).status, 200);
-  assert.equal((await call("/invite/redeem", { code: c, email: "x@example.com" }, { device: "otro-x" })).status, 404);
-  assert.equal((await call("/invites/update", { code: c, active: true }, { admin: true })).status, 200);
-  assert.equal((await call("/invite/redeem", { code: c, email: "x@example.com" }, { device: "otro-x" })).status, 200);
-  assert.equal((await call("/invites/update", { code: c, maxUses: 1 }, { admin: true })).status, 400); // ya lo usan 2
+await test("quien ya tenía acceso con un código lo conserva hasta su fecha", async () => {
+  const add = (id, until) => { seen(id, 90); sqlite.prepare("INSERT INTO entitlements (garden, plan, source, since, until, note) VALUES (?, 'premium', 'invite', ?, ?, 'invite:X')").run(deviceHash(id), Date.now(), until); };
+  add("amiga", null); add("vencida", Date.now() - 1000);
+  const m = await me("amiga"); assert.equal(m.plan, "premium"); assert.equal(m.source, "gift");
+  assert.equal((await me("vencida")).plan, "free");
 });
 
 // ---- tope total de IA al mes (uso razonable): gratis 40, prueba 150, Premium 300; no se anuncia ni sale en /me

@@ -1,6 +1,7 @@
 name = "my-garden-api"
 main = "src/worker.js"
 compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]  # node:crypto reads Apple's certificates (src/apple.js)
 
 # api.florvia.app: own address for the app (the workers.dev one keeps answering for installed copies).
 routes = [{ pattern = "api.florvia.app", custom_domain = true }]
@@ -50,6 +51,8 @@ POLAR_ENV = "production"
 POLAR_PRODUCT_MONTHLY = "f4594869-5f0c-4bfe-b9c8-18bf3ce84d64"
 POLAR_PRODUCT_YEARLY = "0a4fbf96-e1bd-49c6-9a02-109d3184fd75"
 POLAR_PRODUCT_LIFETIME = "68116820-5360-4dcf-bab1-07ab1426e4e1"
+# Purchases in the iPhone app (src/apple.js). Empty = closed: the app doesn't let anyone buy.
+APPLE_BUNDLE_ID = "app.florvia"
 # THINKING = "on" turns on the model's reasoning; in tests it was slower and no better.
 
 # Secret, set once with `npx wrangler secret put ACCESS_CODE` (local dev: .dev.vars).
