@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS internal (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);
 -- Names Noza gave to people (person id = garden hash, or device hash when not synced).
 CREATE TABLE IF NOT EXISTS labels (id TEXT PRIMARY KEY, label TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+-- Calls to Claude per day (UTC), for its cap CLAUDE_DAILY_LIMIT. The Worker creates this table by itself.
+CREATE TABLE IF NOT EXISTS claude_calls (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
 
 -- Comments sent from the app (Ajustes → Enviar comentario) and technical errors reported by the app.
 CREATE TABLE IF NOT EXISTS feedback (
