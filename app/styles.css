@@ -766,6 +766,22 @@ label.link-btn { cursor: pointer; }
 }
 
 /* Premium */
+/* The gap spaces everything inside a card, so no button, notice or text ends up touching the next one. */
+#sheet[data-view="premium"] .card { display: flex; flex-direction: column; gap: 12px; }
+#sheet[data-view="premium"] .card > * { margin: 0; }
+#sheet[data-view="premium"] .card > .u-row + .u-row, #sheet[data-view="premium"] .card > .pm-plan + .pm-plan { margin-top: -12px; }
+#sheet[data-view="premium"] .card > .btn { min-height: 44px; }
+#sheet[data-view="premium"] .pm-plan .btn { min-height: 44px; padding: 0 18px; flex: none; }
+.pm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pm-table th, .pm-table td { padding: 9px 0; text-align: center; font-weight: 400; }
+.pm-table tbody tr { border-top: 0.5px solid var(--hairline); }
+.pm-table tbody th { text-align: left; } .pm-table small { display: block; font-size: 12px; color: var(--text-2); }
+.pm-table thead th { padding-top: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.pm-table th:nth-child(2), .pm-table td:nth-child(2) { width: 64px; }
+.pm-table th:nth-child(3), .pm-table td:nth-child(3) { width: 88px; font-weight: 600; color: var(--accent); }
+.pm-legal { text-align: center; }
+.pm-legal a { display: inline-block; padding: 12px 6px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+#sheet[data-view="premium"] .card > .pm-legal { margin: -6px 0 -12px; }
 .pm-plan { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 0.5px solid var(--hairline); }
 .pm-plan:first-of-type { border-top: 0; }
 .pm-plan b { display: block; } .pm-plan span { display: block; font-size: 14px; color: var(--text-2); } .pm-plan small { display: block; font-size: 12px; color: var(--accent); font-weight: 600; }
