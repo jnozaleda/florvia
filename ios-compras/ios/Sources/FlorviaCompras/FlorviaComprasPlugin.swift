@@ -52,7 +52,8 @@ public class FlorviaComprasPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.reject("products")
                     return
                 }
-                switch try await product.purchase(options: [.appAccountToken(token)]) {
+                let outcome = try await product.purchase(options: [.appAccountToken(token)])
+                switch outcome {
                 case .success(let result):
                     if case .verified(let transaction) = result { await transaction.finish() }
                     call.resolve(["status": "ok", "signed": [result.jwsRepresentation]])
