@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts INTEGER NOT NULL,
   day TEXT NOT NULL,            -- UTC YYYY-MM-DD
-  src TEXT NOT NULL,            -- prod | old | dev | none (from the Origin header)
+  src TEXT NOT NULL,            -- prod (the web app and the iPhone app) | old | dev | none (from the Origin header)
   kind TEXT NOT NULL,           -- event | ai
   name TEXT NOT NULL,           -- app_open, plant_add_ai… | care, care_hit, calendar, place, error, limit…
   device TEXT NOT NULL DEFAULT '',
