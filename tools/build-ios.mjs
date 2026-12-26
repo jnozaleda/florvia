@@ -33,6 +33,12 @@ const sandbox = process.argv.includes("--sandbox");
 const nativePath = join(DIST, "native.js");
 writeFileSync(nativePath, readFileSync(nativePath, "utf8").replace("__APNS_ENV__", sandbox ? "sandbox" : "production"));
 
+// Sin la clave de RevenueCat la app abre, pero nadie puede comprar: no debe llegar así a la App Store.
+if (!/const STORE_KEY = "appl_/.test(readFileSync(nativePath, "utf8"))) {
+  console.error("AVISO: falta STORE_KEY en app/native.js: las compras no funcionarán (docs/APPSTORE-PAGOS.md).");
+  if (process.argv.includes("--release")) process.exit(1);
+}
+
 // Comprobación rápida: nada de rutas absolutas que no existan en dist/.
 const refs = new Set([...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]));
 let missing = 0;

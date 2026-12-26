@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS pv_hour (day TEXT NOT NULL, hr INTEGER NOT NULL, n IN
 -- place («¿Dónde está mejor?», plant), suggest_pref and suggest_pick («Qué planto aquí»). internal = 1 when it came from a device marked as Noza's.
 CREATE TABLE IF NOT EXISTS topics (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, src TEXT NOT NULL, internal INTEGER NOT NULL DEFAULT 0, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind, key, src, internal));
 
+-- NO LONGER USED (Dec 2026): the codes were removed from the app and the Worker. The tables stay because of the access already given.
 -- Friends-and-family access: codes Noza creates (invites) and who used them (invite_uses, with the email they gave).
 -- A use grants an entitlement (source = 'invite', note = 'invite:CODE'); revoking a code removes those entitlements.
 CREATE TABLE IF NOT EXISTS invites (

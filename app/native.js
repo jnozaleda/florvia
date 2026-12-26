@@ -154,6 +154,46 @@ export async function saveFileNative(name, text) {
   return true;
 }
 
+// ---------- Compras de la App Store (RevenueCat) ----------
+// Clave pública de RevenueCat para iOS (empieza por «appl_»). No es un secreto. Sin ella no se puede comprar (docs/APPSTORE-PAGOS.md).
+const STORE_KEY = "";
+// Los mismos identificadores que en App Store Connect, RevenueCat y worker/src/apple.js.
+const PRODUCTS = { monthly: "florvia_premium_monthly", yearly: "florvia_premium_yearly", lifetime: "florvia_premium_lifetime" };
+let storeUser = null; // null = sin configurar · "" = sin jardín todavía · hash del jardín
+async function storeReady(garden = "") {
+  const P = plugin("Purchases");
+  if (!isNative || !P || !STORE_KEY) throw new Error("store");
+  if (storeUser === null) {
+    await P.configure({ apiKey: STORE_KEY, ...(garden ? { appUserID: garden } : {}) });
+    storeUser = garden;
+  } else if (garden && garden !== storeUser) {
+    await P.logIn({ appUserID: garden });
+    storeUser = garden;
+  }
+  return P;
+}
+const hasPremium = (info) => Boolean(info?.entitlements?.active?.premium);
+export async function storePrices() {
+  const P = await storeReady();
+  const { products = [] } = await P.getProducts({ productIdentifiers: Object.values(PRODUCTS) });
+  const out = {};
+  for (const [key, id] of Object.entries(PRODUCTS)) { const p = products.find((x) => x.identifier === id); if (p) out[key] = p.priceString; }
+  if (!Object.keys(out).length) throw new Error("products");
+  return out;
+}
+// «ok», «cancelled» (la persona ha cerrado la hoja de Apple) o «pending» (falta que la apruebe la familia o el banco).
+export async function storeBuy(key, garden) {
+  const P = await storeReady(garden);
+  try { await P.purchaseStoreProduct({ product: { identifier: PRODUCTS[key] } }); return "ok"; }
+  catch (err) {
+    if (String(err?.code) === "1" || err?.data?.userCancelled) return "cancelled";
+    if (String(err?.code) === "20") return "pending";
+    throw err;
+  }
+}
+export async function storeRestore(garden) { return hasPremium((await (await storeReady(garden)).restorePurchases()).customerInfo); }
+export async function storeActive(garden) { return hasPremium((await (await storeReady(garden)).getCustomerInfo()).customerInfo); }
+
 // ---------- Aviso diario en iOS (APNs) ----------
 // En la web se usa Web Push y el service worker; aquí no hay service worker, así que el token del
 // dispositivo se guarda en el servidor y el Worker envía el mismo mensaje de las 08:00 por APNs.

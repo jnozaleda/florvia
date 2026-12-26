@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative } from "./native.js?v=20261226a";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226c";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -171,7 +171,7 @@ function firstPlantCard() {
     <p class="muted">${ai ? `Hazle una foto: la reconozco y preparo su riego y abono para ${esc(here().name)}.` : "Dime cuál es y te diré cuándo regarla y abonarla."}</p>
     ${ai ? `<label class="btn block">${ICONS.camera}Hacer una foto<input type="file" id="firstPhotoInput" accept="image/*" hidden /></label>` : ""}
     <div class="two-btns"><button type="button" class="btn ${ai ? "secondary" : ""}" data-action="new-plant">Escribir su nombre</button><button type="button" class="btn secondary" data-action="explore-open">Ver ideas</button></div>
-    <div class="fp-links"><button type="button" class="link-btn" data-action="open-sync">Ya tengo un jardín</button>${isNative || (me?.premium && me.plan !== "trial") ? "" : `<button type="button" class="link-btn" data-action="invite-open">Tengo un código</button>`}</div>
+    <div class="fp-links"><button type="button" class="link-btn" data-action="open-sync">Ya tengo un jardín</button></div>
   </section>`;
 }
 
@@ -282,10 +282,8 @@ function trialNudge() {
   if (!me || me.plan !== "trial" || !me.enforced || trialDaysLeft() > 5) return "";
   const n = trialDaysLeft();
   const F = me.freeLimits ?? {};
-  if (isNative) return `<section class="card trial-nudge"><b>${n === 0 ? "Mañana" : n === 1 ? "En 2 días" : `En ${n + 1} días`} cambian tus límites de uso</b>
-    <p class="muted small">Podrás tener ${F.plants ?? 8} plantas y hacer ${F.suggest ?? 5} consultas al mes de cada función de IA.</p></section>`;
   return `<section class="card trial-nudge"><b>${n === 0 ? "Hoy termina tu mes de Premium gratis" : `Tu mes de Premium gratis termina ${n === 1 ? "mañana" : `en ${n} días`}`}</b>
-    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan o pide un código de uso gratuito.</p>
+    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan.</p>
     <button type="button" class="btn small" data-action="open-premium">Ver opciones</button></section>`;
 }
 function todayView() {
@@ -1010,8 +1008,8 @@ function moreView() {
       ${row("open-ai", "sparkle", "#7a56d6", "Asistente IA", aiOff() ? "Apagada" : aiOn ? `<span class="ok">${ICONS.circleCheck}Activado</span>` : "Sin activar")}
       ${pending || upgrade ? row("open-upgrades", "refresh", "#c7771a", "Fichas por actualizar", pending ? `<span class="dot"></span>${pending}` : "Al día") : ""}
     </section>
-    <div class="group-title">${isNative ? "Uso" : "Florvia Premium"}</div>
-    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", isNative ? "Uso de este mes" : "Plan", isNative ? "" : esc(planLabel()))}</section>
+    <div class="group-title">Florvia Premium</div>
+    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", "Plan", esc(planLabel()))}</section>
     ${zoneDetailsCard()}
     <div class="group-title">Avisos y calendario</div>
     <section class="card list-card settings">
@@ -1070,12 +1068,12 @@ async function loadMe() {
 const plantLimitHit = () => Boolean(me && me.enforced && !me.premium && me.limits?.plants && state.data.plants.length >= me.limits.plants);
 const accessDaysLeft = () => (me?.accessUntil ? Math.max(0, Math.ceil((me.accessUntil - Date.now()) / 86400000)) : 0);
 const trialDaysLeft = () => (me?.plan === "trial" && me.trialEnds ? Math.max(0, daysBetween(localToday(), me.trialEnds)) : 0);
-const planLabel = () => (!me ? "" : me.source === "invite" ? `Premium · amigos y familia${me.accessUntil ? ` · ${accessDaysLeft()} d` : ""}` : me.plan === "lifetime" ? "Premium · de por vida" : me.plan === "trial" ? `Prueba gratuita · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}` : me.premium ? "Premium" : me.enforced ? "Gratis" : "Próximamente");
+const planLabel = () => (!me ? "" : me.plan === "lifetime" ? "Premium · de por vida" : me.plan === "trial" ? `Prueba gratuita · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}` : me.premium ? "Premium" : me.enforced ? "Gratis" : "Próximamente");
 function premiumSheet(reason = "", keep = false) {
-  const head = `<div class="sheet-head"><h2>${isNative ? "Uso de este mes" : "Florvia Premium"}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>Florvia Premium</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
   if (!keep) { premiumUi = { reason, sent: "", email: premiumUi.email, error: "", thanks: false }; track("paywall_view"); }
   if (!me) { loadMe(); return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "premium"); }
-  if (isNative) return nativePremiumSheet(head, reason);
+  if (isNative) loadStore();
   const L = me.limits;
   const used = me.used ?? {};
   const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
@@ -1087,13 +1085,14 @@ function premiumSheet(reason = "", keep = false) {
   };
   if (me.premium && me.plan !== "trial") {
     return openSheet(`${head}
-      <section class="card"><b>Tienes Premium${me.plan === "lifetime" ? " · de por vida" : me.source === "invite" ? " · amigos y familia" : ""}</b>
-        <p class="muted">${me.source === "invite" ? `Gracias por probar Florvia: tienes todo incluido, sin pagar${me.accessUntil ? `, hasta el ${fmtDate(new Date(me.accessUntil).toISOString().slice(0, 10))} (${accessDaysLeft()} días)` : ""}.` : "Gracias por apoyar Florvia."}</p>${me.source === "invite" ? `<button type="button" class="link-btn" data-action="invite-leave">Dejar de usar este código</button>` : ""}</section>
+      <section class="card"><b>Tienes Premium${me.plan === "lifetime" ? " · de por vida" : ""}</b>
+        <p class="muted">Gracias por apoyar Florvia.${me.source === "gift" && me.accessUntil ? ` Lo tienes hasta el ${fmtDate(new Date(me.accessUntil).toISOString().slice(0, 10))}.` : ""}</p></section>
       <section class="card"><div class="sec">Este mes</div>${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row("Plantas", "ilimitadas")}</section>
       <p class="muted small">Las consultas guardadas en memoria no cuentan. El contador se reinicia el día 1.</p>
       ${me.paid ? `<section class="card"><div class="sec">Tu suscripción</div><p class="muted small">${me.paid.plan === "lifetime" ? "Pago único «de por vida»." : me.paid.until ? `Cancelada: sigue activa hasta el ${fmtDate(new Date(me.paid.until).toISOString().slice(0, 10))}.` : "Activa."}</p>
-        <button type="button" class="btn block secondary" data-action="premium-portal">Ver recibos${me.paid.plan === "lifetime" ? "" : " o cancelar"}</button>${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}
-      ${me.payments && String(me.source).startsWith("internal") ? `<section class="card"><div class="sec">Probar el pago${me.sandbox ? " (modo de prueba)" : ""}</div>
+        ${manageHtml()}${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}
+      ${isNative && String(me.source).startsWith("internal") && me.paid?.source !== "apple" ? `<section class="card"><div class="sec">Probar la compra de Apple</div>${applePlans()}</section>` : ""}
+      ${!isNative && me.payments && String(me.source).startsWith("internal") ? `<section class="card"><div class="sec">Probar el pago${me.sandbox ? " (modo de prueba)" : ""}</div>
         <p class="muted small">Solo lo ves en tus dispositivos. Tarjeta de prueba de Polar: 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.</p>
         <button type="button" class="btn block secondary" data-action="premium-buy" data-c="monthly">Mensual · ${PRICES.monthly}</button>
         <button type="button" class="btn block secondary" style="margin-top:8px" data-action="premium-buy" data-c="yearly">Anual · ${PRICES.yearly}</button>
@@ -1106,12 +1105,11 @@ function premiumSheet(reason = "", keep = false) {
   const F = me.freeLimits ?? L;
   const trial = me.plan === "trial";
   const trialOver = !me.premium && me.trialEnds && me.trialEnds < localToday();
-  const mailto = `mailto:hello@florvia.app?subject=${encodeURIComponent("Código de uso gratuito de Florvia")}&body=${encodeURIComponent("Hola, me gustaría pedir un código de uso gratuito de Florvia.\n\nMe llamo: \nMotivo: \n")}`;
   openSheet(`${head}
     ${trial ? `<section class="card"><b>Tienes Premium gratis · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}</b>
       <p class="muted small">Todo Florvia sin límites hasta el ${fmtDate(me.trialEnds)}. Después pasas al plan gratuito, salvo que elijas un plan.</p>
       ${row("Qué planto aquí este mes", `${me.used?.suggest ?? 0}`)}${row("Identificaciones este mes", `${me.used?.identify ?? 0}`)}${row("Diagnósticos este mes", `${me.used?.diagnose ?? 0}`)}</section>` : ""}
-    ${trialOver ? `<section class="card"><b>Tu mes de Premium gratis terminó</b><p class="muted small">Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan o <a href="${mailto}">escríbenos a hello@florvia.app</a> y pídenos un código de uso gratuito.</p></section>` : ""}
+    ${trialOver ? `<section class="card"><b>Tu mes de Premium gratis terminó</b><p class="muted small">Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan.</p></section>` : ""}
     ${premiumUi.reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[premiumUi.reason] ?? "")}</p>` : ""}
     ${premiumUi.thanks ? `<p class="ai-status ok">¡Gracias! Estamos activando tu plan: puede tardar unos segundos.</p>` : ""}
     <section class="card"><div class="sec">${trial ? "Después de la prueba" : me.enforced ? "Gratis" : "Cómo será"}</div>
@@ -1119,169 +1117,103 @@ function premiumSheet(reason = "", keep = false) {
       ${row("Plantas", `${F.plants} (Premium: ilimitadas)`)}${row("Qué planto aquí", `${F.suggest} al mes (Premium: ${PLAN_PREMIUM.suggest})`)}${row("Identificar por foto", `${F.identify} al mes (Premium: ${PLAN_PREMIUM.identify})`)}${row("¿Qué le pasa?", `${F.diagnose} al mes (Premium: ${PLAN_PREMIUM.diagnose})`)}
       <p class="muted small">Siempre gratis: ficha de cada planta, Explorar, «¿Dónde está mejor?», compartir, sincronizar y el aviso diario.</p></section>
     <section class="card"><div class="sec">Premium</div>
-      ${plan("yearly", "Anual", PRICES.yearly, "La mejor opción", true)}${plan("monthly", "Mensual", PRICES.monthly)}${plan("lifetime", "De por vida", PRICES.lifetime, me.lifetimeLeft ? `Solo para las primeras personas · quedan ${me.lifetimeLeft}` : "Agotado")}
-      <label class="seg-label" for="pmEmail">Tu correo, para avisarte cuando abramos los pagos (opcional)</label>
+      ${isNative ? applePlans() : `${plan("yearly", "Anual", PRICES.yearly, "La mejor opción", true)}${plan("monthly", "Mensual", PRICES.monthly)}${plan("lifetime", "De por vida", PRICES.lifetime, me.lifetimeLeft ? `Solo para las primeras personas · quedan ${me.lifetimeLeft}` : "Agotado")}
+      <label class="seg-label" for="pmEmail">${me.payments ? "Tu correo (opcional)" : "Tu correo, para avisarte cuando abramos los pagos (opcional)"}</label>
       <input id="pmEmail" type="email" class="big-input" inputmode="email" autocomplete="off" maxlength="80" placeholder="nombre@correo.com" value="${esc(premiumUi.email)}" />
       ${sent ? `<p class="ai-status ok">¡Apuntado! Todavía no se puede pagar: te avisamos en cuanto esté abierto.</p>` : ""}
       ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}
-      <p class="muted small">${me.payments ? "" : "Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés."}</p></section>
-    <p class="muted small">¿Probando Florvia o eres de amigos y familia? <a href="${mailto}">Escríbenos a hello@florvia.app</a> y pídenos un código de uso gratuito.</p>
-    <button type="button" class="btn block secondary" data-action="invite-open">Ya tengo un código</button>`, "premium");
+      <p class="muted small">${me.payments ? "" : "Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés."}</p>`}</section>`, "premium");
 }
 
-// En la app de iOS no hay precios, botones ni enlaces de compra, ni se nombra Premium (regla 3.1.1 de Apple, ver docs/APPSTORE.md).
-function nativePremiumSheet(head, reason) {
-  const L = me.limits ?? {};
-  const used = me.used ?? {};
-  const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
-  const F = me.freeLimits ?? L;
-  const REASON = {
-    plants: `Puedes tener hasta ${F.plants} plantas.`,
-    suggest: `Has usado tus ${F.suggest} búsquedas de «Qué planto aquí» de este mes.`,
-    identify: `Has usado tus ${F.identify} identificaciones por foto de este mes.`,
-    diagnose: `Has usado tus ${F.diagnose} diagnósticos de este mes.`,
-  };
-  const mailto = `mailto:hello@florvia.app?subject=${encodeURIComponent("Florvia en el iPhone")}`;
-  const usage = L.suggest
-    ? `<section class="card"><div class="sec">Este mes</div>
-        ${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${row("Plantas", L.plants ? `${state.data.plants.length} de ${L.plants}` : "sin límite")}
-        <p class="muted small">El contador se reinicia el día 1.</p></section>`
-    : "";
-  openSheet(`${head}
-    ${reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[reason] ?? "")}</p>` : ""}
-    ${usage}
-    <section class="card"><div class="sec">Sin límite</div>
-      <p class="muted small">La ficha de cada planta con sus cuidados, Explorar, «¿Dónde está mejor?», el calendario y sincronizar tus móviles.</p></section>
-    <p class="muted small">¿Alguna duda? <a href="${mailto}">Escríbenos a hello@florvia.app</a>.</p>`, "premium");
+// Where a plan is managed: each shop looks after its own (Polar on the web, Apple on the iPhone).
+function manageHtml() {
+  if (me.paid.source === "apple") return me.paid.plan === "lifetime" ? "" : isNative
+    ? `<button type="button" class="btn block secondary" data-action="apple-manage">Gestionar o cancelar</button>`
+    : `<p class="muted small">La contrataste en la app de iPhone. Para cancelarla: Ajustes del iPhone → tu nombre → Suscripciones.</p>`;
+  if (me.paid.source !== "polar") return "";
+  if (isNative) return `<p class="muted small">La contrataste en la web y se gestiona allí.</p>`;
+  return `<button type="button" class="btn block secondary" data-action="premium-portal">Ver recibos${me.paid.plan === "lifetime" ? "" : " o cancelar"}</button>`;
+}
+
+// ---------- Premium in the iPhone app (App Store) ----------
+// Same plans as the web, charged by Apple. The prices always come from the App Store (each country has its own). The plan is tied to the
+// garden key, like on the web, and the Worker turns it on after checking the purchase itself (POST /apple/sync).
+let shop = { state: "idle", prices: {} }; // state: idle | loading | ready | error
+let shopBusy = "";
+async function loadStore(retry = false) {
+  if (!me?.applePayments || shop.state === "loading" || shop.state === "ready" || (shop.state === "error" && !retry)) return;
+  shop = { state: "loading", prices: {} };
+  try { shop = { state: "ready", prices: await storePrices() }; } catch { shop = { state: "error", prices: {} }; }
+  if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
+}
+function applePlans() {
+  const legal = `<p class="muted small"><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Condiciones de uso</a> · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`;
+  if (!me.applePayments || shop.state === "error") return `<p class="ai-status warn">Ahora mismo no se puede conectar con la App Store.</p>${me.applePayments ? `<button type="button" class="btn small secondary" data-action="apple-retry">Reintentar</button>` : ""}${legal}`;
+  if (shop.state !== "ready") return `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando precios…</div>`;
+  const P = shop.prices;
+  const plan = (key, name, per, extra = "", best = false) => (P[key] ? `<div class="pm-plan ${best ? "best" : ""}"><div><b>${name}</b><span>${esc(P[key])}${per}</span>${extra ? `<small>${extra}</small>` : ""}</div>
+    <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="apple-buy" data-c="${key}" ${shopBusy ? "disabled" : ""}>${shopBusy === key ? "Un momento…" : "Elegir"}</button></div>` : "");
+  return `${plan("yearly", "Anual", " al año", "La mejor opción", true)}${plan("monthly", "Mensual", " al mes")}${me.lifetimeLeft ? plan("lifetime", "De por vida", ", pago único", `Solo para las primeras personas · quedan ${me.lifetimeLeft}`) : ""}
+    ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}
+    <p class="muted small">El pago se carga en tu cuenta de Apple. Los planes mensual y anual se renuevan solos salvo que los canceles al menos 24 horas antes, en Ajustes del iPhone → tu nombre → Suscripciones.${syncKey() ? "" : " Al comprar se activa la sincronización, para que tu plan te siga a otros móviles y a la web."}</p>
+    <button type="button" class="btn block secondary" data-action="apple-restore" ${shopBusy ? "disabled" : ""}>${shopBusy === "restore" ? "Buscando…" : "Restaurar compras"}</button>${legal}`;
+}
+// The plan needs a garden key; the id Apple's purchase is tied to is its hash (the Worker works out the same one from X-Key).
+async function shopGarden() {
+  if (!syncKey()) { activateSync(newKey()); await pushNow(); }
+  await refreshUsageId();
+  if (!usageId?.startsWith("g:")) throw new Error("garden");
+  return usageId.slice(2);
+}
+async function appleSync() {
+  const res = await fetch(`${API}/apple/sync`, { method: "POST", headers: aiHeaders(), body: "{}" });
+  if (!res.ok) throw new Error("sync");
+  return (await res.json()).active === true;
+}
+// Apple has already charged: insist a few times, because the notice can take a moment to arrive.
+async function appleActivate() {
+  for (const wait of [0, 2000, 4000, 8000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    if (await appleSync().catch(() => false)) { await loadMe(); return true; }
+  }
+  return false;
+}
+async function appleRun(what) {
+  if (shopBusy) return;
+  shopBusy = what;
+  premiumUi.error = "";
+  premiumSheet(premiumUi.reason, true);
+  try {
+    const garden = await shopGarden();
+    if (what === "restore") {
+      if (!(await storeRestore(garden))) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
+      else if (await appleActivate()) toast("Compra restaurada");
+      else premiumUi.error = "Hemos encontrado tu compra, pero no se ha podido activar todavía. Prueba otra vez en un minuto.";
+    } else {
+      const r = await storeBuy(what, garden);
+      if (r === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
+      else if (r === "ok") {
+        if (await appleActivate()) toast("¡Gracias! Ya tienes Premium");
+        else premiumUi.error = "Apple ha confirmado el pago, pero Premium tarda en activarse. No vuelvas a pagar: pulsa «Restaurar compras» en un minuto.";
+      }
+    }
+  } catch { premiumUi.error = "No se ha podido completar. No hemos activado nada; prueba otra vez."; }
+  shopBusy = "";
+  if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
+}
+// On opening the app: a purchase approved later, a renewal or a cancellation that the server doesn't know yet.
+async function appleCheck() {
+  if (!syncKey()) return;
+  try {
+    await refreshUsageId();
+    if (!me) await loadMe();
+    if (!me?.applePayments || !usageId?.startsWith("g:")) return;
+    if (me.paid?.source === "apple" || (!me.paid && (await storeActive(usageId.slice(2))))) { await appleSync(); await loadMe(); }
+  } catch {}
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };
-// Friends and family: a code + an email gives Premium without paying (Worker /invite/redeem); the email is kept so Noza knows who uses it.
-let inviteUi = { code: "", email: "", error: "", done: false, busy: false };
-const INVITE_ERRORS = { email: "Escribe un correo válido.", code: "Ese código no es válido o ya no está activo.", used: "Ese código ya se ha usado todas las veces posibles.", limit: "Demasiados intentos hoy. Prueba mañana o escribe a hello@florvia.app." };
-function inviteSheet() {
-  const head = `<div class="sheet-head"><h2>Código de amigos y familia</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
-  if (inviteUi.done) return openSheet(`${head}<p class="ai-status ok">¡Listo! Ya tienes Premium con todo incluido. Gracias por probar Florvia.</p><button type="button" class="btn block" data-action="close">Cerrar</button>`, "invite");
-  openSheet(`${head}
-    <p class="muted small">Si alguien te ha dado un código para probar Florvia, escríbelo aquí junto con tu correo. Tendrás Premium sin pagar.</p>
-    <label class="seg-label" for="invCode">Código</label>
-    <input id="invCode" class="big-input" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="ABCD2345" value="${esc(inviteUi.code)}" />
-    <label class="seg-label" for="invEmail">Tu correo</label>
-    <input id="invEmail" type="email" class="big-input" inputmode="email" autocomplete="email" maxlength="80" placeholder="nombre@correo.com" value="${esc(inviteUi.email)}" />
-    <p class="muted small">Guardamos tu correo para saber quién usa este acceso. Solo lo vemos nosotros y lo borramos si lo pides en hello@florvia.app o desde Ajustes → «Borrar mis datos del servidor».</p>
-    ${inviteUi.error ? `<p class="ai-status warn">${esc(inviteUi.error)}</p>` : ""}
-    <button type="button" class="btn block" data-action="invite-go" ${inviteUi.busy ? "disabled" : ""}>${inviteUi.busy ? "Comprobando…" : "Activar Premium"}</button>`, "invite");
-}
-async function inviteGo() {
-  inviteUi.code = $("invCode")?.value.trim() ?? inviteUi.code;
-  inviteUi.email = $("invEmail")?.value.trim() ?? inviteUi.email;
-  inviteUi.error = "";
-  inviteUi.busy = true;
-  inviteSheet();
-  try {
-    const res = await fetch(`${API}/invite/redeem`, { method: "POST", headers: aiHeaders(), body: JSON.stringify({ code: inviteUi.code, email: inviteUi.email }) });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error in INVITE_ERRORS ? body.error : "x");
-    inviteUi.done = true;
-    me = null;
-    loadMe();
-  } catch (err) { inviteUi.error = INVITE_ERRORS[err.message] ?? "No se ha podido comprobar el código. Prueba otra vez."; }
-  inviteUi.busy = false;
-  inviteSheet();
-}
-async function inviteLeave() {
-  if (!confirm("¿Dejar de usar este código? Perderás el Premium que te da y borraremos tu correo del acceso. Podrás volver a usarlo si te lo permiten.")) return;
-  try {
-    const res = await fetch(`${API}/invite/leave`, { method: "POST", headers: aiHeaders(), body: "{}" });
-    if (!res.ok) throw new Error("x");
-    me = null;
-    loadMe();
-    premiumSheet("", false);
-  } catch { alert("No se ha podido quitar el código. Prueba otra vez."); }
-}
-// «Amigos y familia» for Noza (Uso de la app): create codes, see who used them, take access away.
-let usageInvites = null; // { codes, uses } from /invites
-function invitesCard() {
-  if (!usageInvites) return "";
-  const { codes, uses } = usageInvites;
-  const live = uses.filter((u) => !u.revoked).length;
-  const day = (ms) => fmtDate(new Date(ms).toISOString().slice(0, 10), { day: "numeric", month: "short", year: "numeric" });
-  const block = (c) => {
-    const people = uses.filter((u) => u.code === c.code);
-    const rows = people.length ? people.map((u) => `<div class="inv-use ${u.revoked ? "off" : ""}"><span><b>${esc(u.email)}</b><small>${u.revoked ? "Retirado" : `Activado el ${day(u.ts)}${c.access_days ? ` · hasta el ${day(u.ts + c.access_days * 86400000)}` : " · sin fecha de fin"}`}</small></span>${u.revoked ? "" : `<button type="button" class="link-btn" data-action="invite-revoke" data-code="${esc(c.code)}" data-email="${esc(u.email)}">Retirar</button>`}</div>`).join("")
-      : `<div class="inv-use"><span><small>${c.active ? "Sin usar todavía" : "Apagado"}</small></span></div>`;
-    return `<div class="inv ${c.active ? "" : "off"}"><div class="inv-head"><span><b>${esc(c.label || "Sin nombre")}</b><small><span class="code">${esc(c.code)}</span> · ${c.uses} de ${c.max_uses} ${c.max_uses === 1 ? "uso" : "usos"} · ${c.access_days ? `${c.access_days} días` : "sin fin"}</small></span><span class="inv-acts"><button type="button" class="link-btn" data-action="invite-edit" data-code="${esc(c.code)}">Editar</button>${c.active ? `<button type="button" class="link-btn" data-action="invite-revoke" data-code="${esc(c.code)}" data-email="">Apagar</button>` : ""}</span></div>${rows}</div>`;
-  };
-  return `<section class="card"><div class="sec">Amigos y familia <span class="meta">${live} ${live === 1 ? "persona" : "personas"}</span></div>
-    ${codes.length ? codes.map(block).join("") : `<p class="muted small">Aún no hay códigos.</p>`}
-    <div style="margin-top:10px"><button type="button" class="btn small secondary" data-action="invite-new">Crear código</button></div></section>`;
-}
-async function inviteAdmin(path, body) {
-  const res = await fetch(`${API}${path}`, { method: "POST", headers: aiHeaders(), body: JSON.stringify(body) });
-  if (!res.ok) throw new Error("x");
-  return res.json();
-}
-// Edit a code (Uso de la app → Amigos y familia → Editar).
-let inviteEdit = null; // { code, label, maxUses, days, active, uses, error, busy }
-function inviteEditSheet() {
-  const e = inviteEdit;
-  const head = `<div class="sheet-head"><h2>Editar código</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
-  openSheet(`${head}
-    <p class="muted small">Código <b style="font-family:ui-monospace,Menlo,monospace">${esc(e.code)}</b> · lo usan ${e.uses} ${e.uses === 1 ? "persona" : "personas"}.</p>
-    <label class="seg-label" for="ieLabel">Nombre (para quién es)</label>
-    <input id="ieLabel" class="big-input" maxlength="60" value="${esc(e.label)}" />
-    <label class="seg-label" for="ieMax">Cuántas personas pueden usarlo</label>
-    <input id="ieMax" class="big-input" type="number" inputmode="numeric" min="${Math.max(1, e.uses)}" max="500" value="${esc(e.maxUses)}" />
-    <label class="seg-label" for="ieDays">Días de Premium (vacío = sin fecha de fin)</label>
-    <input id="ieDays" class="big-input" type="number" inputmode="numeric" min="1" max="3650" placeholder="Sin fin" value="${esc(e.days)}" />
-    <p class="muted small">Si cambias los días, se aplica también a quien ya lo usa, contando desde el día que lo activó.</p>
-    <div class="seg" role="radiogroup" aria-label="Estado del código"><button type="button" role="radio" aria-checked="${e.active}" data-action="invite-edit-active" data-on="1">Activo</button><button type="button" role="radio" aria-checked="${!e.active}" data-action="invite-edit-active" data-on="0">Apagado</button></div>
-    ${e.error ? `<p class="ai-status warn">${esc(e.error)}</p>` : ""}
-    <button type="button" class="btn block" data-action="invite-edit-save" ${e.busy ? "disabled" : ""}>${e.busy ? "Guardando…" : "Guardar"}</button>`, "inviteEdit");
-}
-function inviteEditRead() {
-  if (!inviteEdit) return;
-  inviteEdit.label = $("ieLabel")?.value ?? inviteEdit.label;
-  inviteEdit.maxUses = $("ieMax")?.value ?? inviteEdit.maxUses;
-  inviteEdit.days = $("ieDays")?.value ?? inviteEdit.days;
-}
-async function inviteEditSave() {
-  inviteEditRead();
-  const e = inviteEdit;
-  e.error = "";
-  e.busy = true;
-  inviteEditSheet();
-  try {
-    await inviteAdmin("/invites/update", { code: e.code, label: e.label.trim(), maxUses: Number(e.maxUses), accessDays: String(e.days).trim() === "" ? null : Number(e.days), active: e.active });
-    usageInvites = await fetch(`${API}/invites`, { headers: aiHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    inviteEdit = null;
-    usageSheet();
-    return;
-  } catch { e.error = `No se ha podido guardar. Los usos máximos no pueden ser menos de los que ya hay (${e.uses}).`; }
-  e.busy = false;
-  inviteEditSheet();
-}
-async function inviteNew() {
-  const label = prompt("¿Para quién es? (por ejemplo, el nombre)", "");
-  if (label === null) return;
-  const max = Number(prompt("¿Cuántas personas pueden usarlo?", "1"));
-  if (!Number.isFinite(max) || max < 1) return;
-  const days = prompt("¿Cuántos días de Premium da? (vacío = hasta que lo retires)", "");
-  if (days === null) return;
-  try {
-    const out = await inviteAdmin("/invites", { label, maxUses: max, accessDays: days.trim() || null });
-    prompt("Código creado. Cópialo y pásaselo:", out.code);
-  } catch { alert("No se ha podido crear el código."); }
-  usageInvites = await fetch(`${API}/invites`, { headers: aiHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (sheet.open && sheet.dataset.view === "usage") usageSheet();
-}
-async function inviteRevoke(code, email) {
-  if (!confirm(email ? `¿Retirar el acceso de ${email}?` : `¿Apagar el código ${code} y retirar el acceso a todos los que lo usaron?`)) return;
-  try { await inviteAdmin("/invites/revoke", { code, email }); } catch { alert("No se ha podido retirar."); }
-  usageInvites = await fetch(`${API}/invites`, { headers: aiHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (sheet.open && sheet.dataset.view === "usage") usageSheet();
-}
 // Polar checkout / customer portal: the Worker makes the session, the person pays on Polar's page and comes back to ?premium=ok.
-const PAY_ERRORS = { sync: "Para pagar, activa antes la sincronización (Ajustes → Sincronizar): tu plan te sigue así a todos tus móviles.", soldout: "Las plazas «de por vida» se han agotado. Elige otro plan.", closed: "Los pagos aún no están abiertos.", none: "No hay ninguna suscripción que gestionar." };
+const PAY_ERRORS = { sync: "Para pagar, activa antes la sincronización (Ajustes → Sincronizar): tu plan te sigue así a todos tus móviles.", soldout: "Las plazas «de por vida» se han agotado. Elige otro plan.", closed: "Los pagos aún no están abiertos.", none: "No hay ninguna suscripción que gestionar.", already: "Ya tienes Premium: no hace falta pagar otra vez." };
 async function polarGo(path, body) {
   premiumUi.error = "";
   try {
@@ -1637,7 +1569,6 @@ async function loadUsage() {
     const [res, webRes] = await Promise.all([fetch(`${API}/stats2?days=30`, { headers: aiHeaders() }), fetch(`${API}/stats/web?days=30`, { headers: aiHeaders() }).catch(() => null), pageTitles ? null : fetch("pages.json").then((r) => r.ok ? r.json() : null).then((t) => { pageTitles = t; }).catch(() => {})]);
     usage = res.ok ? await res.json() : { error: res.status === 401 ? "code" : "ai" };
     usageWeb = webRes?.ok ? await webRes.json() : { error: webRes?.status === 404 ? "missing" : "ai" };
-    usageInvites = await fetch(`${API}/invites`, { headers: aiHeaders() }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   } catch { usage = { error: "network" }; }
   if (sheet.open && sheet.dataset.view === "usage") usageSheet();
   loadAnalyses(true);
@@ -1701,7 +1632,6 @@ function usageSheet() {
     ${topicsCard()}
     <div class="group-title">Premium y acceso</div>
     ${intentCard()}
-    ${invitesCard()}
     <div class="group-title">Inteligencia artificial</div>
     <section class="card"><div class="sec">Inteligencia artificial <span class="meta ai-mark">✦ 30 días</span></div>
       ${todayWarn ? `<p class="ai-status warn">${esc(todayWarn)}</p>` : ""}
@@ -1920,9 +1850,9 @@ function render() {
   $("subtitle").textContent = state.tab === "today"
     ? `${fmtDate(localToday(), { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · ${SEASON_LABEL[season]}`
     : state.tab === "plants" ? (n === 1 ? "1 planta" : `${n} plantas`) : "Florvia";
-  // Plan mark next to the title: Premium (paid, invited or Noza's), or the days left of the free month; nothing for the free plan.
+  // Plan mark next to the title: Premium (paid, given or Noza's), or the days left of the free month; nothing for the free plan.
   const pill = $("planPill");
-  const pillText = isNative || !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
+  const pillText = !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
   pill.hidden = !pillText;
   pill.innerHTML = pillText ? `✦ ${pillText}` : "";
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
@@ -2306,7 +2236,7 @@ function diagSheet() {
     <p class="muted small">No escribas datos personales: el texto y la foto se envían a la IA.</p>
     ${dg.state === "error" ? `<p class="ai-status warn">${esc(dg.error)}</p>` : ""}
     <button type="button" class="btn block" data-action="dg-go" ${aiOff() ? "disabled" : ""}>✦ Diagnosticar</button>
-    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : `Te quedan ${left} de ${me.limits.diagnose} este mes${isNative ? "" : " en el plan gratuito"}.`}</p>` : ""}`, "diag");
+    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : `Te quedan ${left} de ${me.limits.diagnose} este mes en el plan gratuito.`}</p>` : ""}`, "diag");
 }
 async function diagGo() {
   diagRead();
@@ -2789,7 +2719,7 @@ function download(name, text, type) {
 // Asks the backend for this plant's care sheet (for the current place and month) and fills the
 // form. Nothing is saved until the user reviews it and taps Guardar.
 const AI_ERRORS = {
-  paywall: `Has llegado al límite gratuito de este mes. ${isNative ? "Se renueva el día 1." : "Con Premium tienes más."}`,
+  paywall: `Has llegado al límite gratuito de este mes. Con Premium tienes más.`,
   fair_use: "Has llegado al uso razonable de este mes. Se renueva el día 1.",
   off: "La IA está apagada. Puedes volver a encenderla en Ajustes → Asistente IA.",
   code: "Código de acceso incorrecto o sin poner: revísalo en Ajustes.",
@@ -2817,7 +2747,7 @@ function aiConsentSheet() {
     <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Google Gemini</b> (o a Cloudflare, si Gemini no responde).</p>
     <section class="card"><div class="sec">Qué se envía, solo cuando la usas</div>
       <p class="muted small">El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.</p>
-      <p class="muted small">Google puede usar esas consultas para mejorar sus productos. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
+      <p class="muted small">Google puede usar esas consultas para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
     <p class="muted small">Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
     <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">Permitir</button><button type="button" class="btn block secondary" data-action="ai-decline">Ahora no</button></div>`, "ai-consent");
 }
@@ -3639,15 +3569,11 @@ const actions = {
   "open-premium": () => premiumSheet(""),
   "premium-intent": (d) => premiumIntent(d.c),
   "premium-buy": (d) => premiumBuy(d.c),
-  "invite-open": () => { inviteUi = { code: "", email: premiumUi.email || "", error: "", done: false, busy: false }; inviteSheet(); },
-  "invite-go": () => inviteGo(),
-  "invite-leave": () => inviteLeave(),
-  "invite-edit": (d) => { const c = usageInvites?.codes.find((x) => x.code === d.code); if (!c) return; inviteEdit = { code: c.code, label: c.label, maxUses: c.max_uses, days: c.access_days ?? "", active: Boolean(c.active), uses: c.uses, error: "", busy: false }; inviteEditSheet(); },
-  "invite-edit-active": (d) => { inviteEditRead(); inviteEdit.active = d.on === "1"; inviteEditSheet(); },
-  "invite-edit-save": () => inviteEditSave(),
-  "invite-new": () => inviteNew(),
-  "invite-revoke": (d) => inviteRevoke(d.code, d.email),
   "premium-portal": () => premiumPortal(),
+  "apple-buy": (d) => appleRun(d.c),
+  "apple-restore": () => appleRun("restore"),
+  "apple-retry": () => loadStore(true),
+  "apple-manage": () => { location.href = "https://apps.apple.com/account/subscriptions"; }, // iOS opens it in the App Store
   "open-feedback": () => { fb = null; feedbackSheet(); },
   "admin-push": async (d) => {
     const on = d.on === "1";
@@ -4378,6 +4304,7 @@ if (new URLSearchParams(location.search).get("premium") === "ok") {
 }
 loadWeather();
 if (isNative) {
+  setTimeout(appleCheck, 3000);
   if (store.get("mj_push", false)) nativePushResume(() => { if (syncKey()) subscribeApns().catch(() => {}); });
   if (aiNeedsOk() && !store.get("mj_ai_asked", false)) aiConsentSheet();
 }

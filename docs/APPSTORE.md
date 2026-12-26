@@ -42,6 +42,8 @@ Dos reglas de Apple mandan:
 
 ## Pagos: tres caminos
 
+**Decidido (2026-12-26): opción B desde la primera versión.** Pasos en `APPSTORE-PAGOS.md`. Lo de abajo es el análisis de entonces.
+
 | Opción | Comisión | Trabajo | Cuándo |
 |---|---|---|---|
 | **A. App gratis, sin compras ni enlaces** (recomendada para v1) | 0 % dentro de iOS | Ocultar la pantalla Premium y "recibos" cuando corre nativo | Primera versión, mientras se prueba retención |
