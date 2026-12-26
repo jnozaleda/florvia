@@ -43,7 +43,7 @@ App web (PWA) para cuidar plantas. Todo en `jnozaleda/florvia`.
 - Valoración «¿Te sirvió?»: cada respuesta se guarda como caso en D1 (`ai_cases`, 180 días; foto en KV `case-photo:ID`). A Noza le llega un correo con enlace al caso y un resumen diario. Rutas: `POST /rating`, `GET /cases`, `POST /case/status`, `POST /ratings/summary`.
 
 ## Pagos y acceso
-- Polar (`POLAR_ENV=production`), un mes de Premium gratis para todos, y códigos de «amigos y familia» propios (sin tarjeta).
+- Polar (`POLAR_ENV=production`), un mes de Premium gratis para todos. En la app de iPhone, los mismos planes con compra de Apple, sin intermediarios (`docs/APPSTORE-PAGOS.md`). Los códigos de «amigos y familia» se quitaron en diciembre de 2026; quien ya tenía acceso lo conserva.
 
 ## Métricas
 - Visitas a la web: `track.js` → `POST /hit` → tablas `pv_*`; se ven en la app (Ajustes → visitas) vía `GET /stats/web`. Clasifica persona/buscador/IA/vista previa/robot.

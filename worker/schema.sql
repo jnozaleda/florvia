@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS pv_hour (day TEXT NOT NULL, hr INTEGER NOT NULL, n IN
 -- place («¿Dónde está mejor?», plant), suggest_pref and suggest_pick («Qué planto aquí»). internal = 1 when it came from a device marked as Noza's.
 CREATE TABLE IF NOT EXISTS topics (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, src TEXT NOT NULL, internal INTEGER NOT NULL DEFAULT 0, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind, key, src, internal));
 
+-- NO LONGER USED (Dec 2026): the codes were removed from the app and the Worker. The tables stay because of the access already given.
 -- Friends-and-family access: codes Noza creates (invites) and who used them (invite_uses, with the email they gave).
 -- A use grants an entitlement (source = 'invite', note = 'invite:CODE'); revoking a code removes those entitlements.
 CREATE TABLE IF NOT EXISTS invites (
@@ -131,3 +132,9 @@ CREATE INDEX IF NOT EXISTS idx_species_alias_species ON species_alias(species);
 -- Fichas retiradas por quejas (👎 o «Malo»): el padre y sus zonas tal como estaban, para revisarlas o recuperarlas (tools/ficha-admin.mjs).
 CREATE TABLE IF NOT EXISTS species_retired (id INTEGER PRIMARY KEY AUTOINCREMENT, species TEXT NOT NULL, ts INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, case_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', parent TEXT NOT NULL, children TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS idx_species_retired_species ON species_retired(species, ts);
+-- Purchases of the iPhone app, as Apple signed them (src/apple.js, which also creates the table). id = Apple's original transaction id.
+CREATE TABLE IF NOT EXISTS apple_purchases (
+  id TEXT PRIMARY KEY, garden TEXT NOT NULL, product TEXT NOT NULL, bought INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, grace INTEGER NOT NULL DEFAULT 0,
+  revoked INTEGER NOT NULL DEFAULT 0, renews INTEGER NOT NULL DEFAULT 1, sandbox INTEGER NOT NULL DEFAULT 0, signed INTEGER NOT NULL, renew_signed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_apple_garden ON apple_purchases(garden);

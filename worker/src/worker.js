@@ -1,5 +1,6 @@
 import { dueTasks, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
 import { verifyGoogleToken } from "./google.js";
+import { appleOpen, appleSync, appleNotice, appleRenews } from "./apple.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -1674,14 +1675,15 @@ async function planOf(env, request) {
   let plan = "free";
   let source = "";
   let trialEnds = "";
-  let accessUntil = null; // when a paid or invited plan ends (ms), null = no end
+  let accessUntil = null; // when a paid or gifted plan ends (ms), null = no end or it renews
   if (env.DB && ids.length) {
     const internal = await env.DB.prepare(`SELECT 1 AS x FROM internal WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).first();
     if (internal) { plan = "premium"; source = "internal"; }
     if (plan === "free") {
-      // entitlements.garden holds a garden hash (16 hex, paid) or a device hash (12 hex, an invite redeemed on a phone that isn't synced)
-      const e = await env.DB.prepare(`SELECT plan, until, source FROM entitlements WHERE garden IN (${["?", "?"].join(",")})`).bind(garden || "-", device || "-").first();
-      if (e && (!e.until || e.until > Date.now())) { plan = e.plan === "lifetime" ? "lifetime" : "premium"; source = e.source === "invite" ? "invite" : "paid"; accessUntil = e.until ?? null; }
+      // entitlements.garden holds a garden hash (16 hex, paid) or a device hash (12 hex, a free access given with the old invite codes:
+      // the codes are gone, but whoever has that access keeps it until its date). A paid row still in force goes first.
+      const e = await env.DB.prepare("SELECT plan, until, source, note FROM entitlements WHERE garden IN (?, ?) AND (until IS NULL OR until > ?) ORDER BY source = 'invite' LIMIT 1").bind(garden || "-", device || "-", Date.now()).first();
+      if (e) { plan = e.plan === "lifetime" ? "lifetime" : "premium"; source = e.source === "invite" ? "gift" : "paid"; accessUntil = appleRenews(e) ? null : e.until ?? null; }
     }
     if (plan === "free") {
       const first = await env.DB.prepare("SELECT MIN(day) AS d FROM events WHERE (garden <> '' AND garden = ?) OR (device <> '' AND device = ?)").bind(garden || "-", device || "-").first();
@@ -1717,13 +1719,13 @@ async function handleMe(request, env, headers) {
   const p = await planOf(env, request);
   const [suggest, identify, diagnose] = await Promise.all([monthlyUse(env, p, ["suggest"]), monthlyUse(env, p, ["identify"]), monthlyUse(env, p, ["diagnose"])]);
   const lifetimeLeft = Math.max(0, 25 - ((await env.DB.prepare("SELECT COUNT(*) AS n FROM entitlements WHERE plan = 'lifetime'").first())?.n ?? 0));
-  const paid = p.garden ? await env.DB.prepare("SELECT plan, source, until FROM entitlements WHERE garden = ?").bind(p.garden).first() : null;
+  const paid = p.garden ? await env.DB.prepare("SELECT plan, source, until, note FROM entitlements WHERE garden = ? AND source <> 'invite'").bind(p.garden).first() : null;
   return json({
     plan: p.plan, source: p.source, premium: p.premium, enforced: p.live, start: p.start,
     limits: publicLimits(p.limits), used: { suggest, identify, diagnose }, synced: Boolean(p.garden), lifetimeLeft,
-    payments: await paymentsOpen(env, p), sandbox: env.POLAR_ENV !== "production",
+    payments: await paymentsOpen(env, p), sandbox: env.POLAR_ENV !== "production", applePayments: appleOpen(env),
     trialEnds: p.plan === "trial" ? p.trialEnds : (p.trialEnds || null), freeLimits: publicLimits(PLAN_LIMITS.free), accessUntil: p.accessUntil,
-    paid: paid ? { plan: paid.plan, source: paid.source, until: paid.until } : null,
+    paid: paid ? { plan: paid.plan, source: paid.source, until: appleRenews(paid) ? null : paid.until } : null,
   }, 200, headers);
 }
 
@@ -1756,6 +1758,7 @@ async function handlePolarCheckout(request, env, headers) {
   const p = await planOf(env, request);
   if (!(await paymentsOpen(env, p))) return json({ error: "closed" }, 403, headers);
   if (!p.garden) return json({ error: "sync" }, 400, headers); // the plan is tied to the synced garden
+  if (p.source === "paid") return json({ error: "already" }, 409, headers); // e.g. bought in the iPhone app: never charge twice
   if (choice === "lifetime" && !(await lifetimeLeft(env))) return json({ error: "soldout" }, 409, headers);
   const productId = polarProducts(env)[choice];
   if (!productId) return json({ error: "closed" }, 403, headers);
@@ -1834,118 +1837,36 @@ async function handlePolarWebhook(request, env, headers) {
   return json({ ok: true }, 200, headers);
 }
 
-// ---------- Friends and family: invite codes ----------
-// Noza creates codes (POST /invites, access code) and gives them out; whoever types one plus an email gets Premium without paying.
-// The email is kept (invite_uses) so Noza knows who uses the access; revoking a code (POST /invites/revoke) removes the plans it gave.
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const newInviteCode = () => { const b = crypto.getRandomValues(new Uint8Array(8)); return [...b].map((x) => CODE_ALPHABET[x % CODE_ALPHABET.length]).join(""); };
-async function handleInviteRedeem(request, env, headers, ctx) {
+// ---------- Payments in the iPhone app (App Store; the rules are in apple.js) ----------
+// The app sends its purchases (/apple/sync, with the garden key) and Apple says when something changes (/apple/webhook). Both bring them
+// signed by Apple, and that signature is all that counts.
+async function handleAppleSync(request, env, headers) {
   if (!env.DB) return json({ error: "db" }, 500, headers);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-  const email = clean(body.email, 80).toLowerCase();
-  if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)) return json({ error: "email" }, 400, headers);
-  if (code.length < 6) return json({ error: "code" }, 400, headers);
-  // Guessing codes: at most 15 tries per connection and day.
+  if (!appleOpen(env)) return json({ error: "closed" }, 403, headers);
+  const garden = await keyGarden(request);
+  if (!garden) return json({ error: "sync" }, 400, headers);
   if (env.CACHE) {
-    const k = `invtry:${await hashId(request.headers.get("CF-Connecting-IP") ?? "unknown")}:${new Date().toISOString().slice(0, 10)}`;
+    const k = `applesync:${await hashId(request.headers.get("CF-Connecting-IP") ?? "unknown")}:${new Date().toISOString().slice(0, 10)}`;
     const n = Number(await env.CACHE.get(k)) || 0;
-    if (n >= 15) return json({ error: "limit" }, 429, headers);
+    if (n >= 60) return json({ error: "limit" }, 429, headers);
     await env.CACHE.put(k, String(n + 1), { expirationTtl: 172800 });
   }
-  const who = await usageWho(request);
-  const garden = (await keyGarden(request)) || "";
-  const id = garden || who.device;
-  if (!id) return json({ error: "input" }, 400, headers);
-  const inv = await env.DB.prepare("SELECT code, label, max_uses, uses, access_days, expires, active FROM invites WHERE code = ?").bind(code).first();
-  if (!inv || !inv.active || (inv.expires && inv.expires < Date.now())) return json({ error: "code" }, 404, headers);
-  const already = await env.DB.prepare("SELECT id FROM invite_uses WHERE code = ? AND who = ? AND revoked = 0").bind(code, id).first();
-  if (!already) {
-    if (inv.uses >= inv.max_uses) return json({ error: "used" }, 409, headers);
-    const now = Date.now();
-    const until = inv.access_days ? now + inv.access_days * 86400000 : null;
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO invite_uses (ts, code, email, who) VALUES (?, ?, ?, ?)").bind(now, code, email, id),
-      env.DB.prepare("UPDATE invites SET uses = uses + 1 WHERE code = ?").bind(code),
-      env.DB.prepare("INSERT INTO entitlements (garden, plan, source, since, until, note) VALUES (?, 'premium', 'invite', ?, ?, ?) ON CONFLICT (garden) DO UPDATE SET plan = CASE WHEN entitlements.plan = 'lifetime' THEN 'lifetime' ELSE 'premium' END, source = CASE WHEN entitlements.plan = 'lifetime' THEN entitlements.source ELSE 'invite' END, until = CASE WHEN entitlements.plan = 'lifetime' THEN entitlements.until ELSE excluded.until END, note = excluded.note").bind(id, now, until, `invite:${code}`),
-    ]);
-    ctx.waitUntil(sendAdminEmail(env, "Florvia · Nuevo acceso de amigos y familia", `${email} ha usado el código ${code}${inv.label ? ` (${inv.label})` : ""}.\nUsos: ${inv.uses + 1} de ${inv.max_uses}.`, email).catch(() => {}));
-  }
-  return json({ ok: true, until: inv.access_days ? Date.now() + inv.access_days * 86400000 : null }, 200, headers);
-}
-// The person gives the invite up (Premium sheet): their use is removed, the code gets that use back and the plan it gave ends.
-async function handleInviteLeave(request, env, headers) {
-  if (!env.DB) return json({ error: "db" }, 500, headers);
-  const who = await usageWho(request);
-  const ids = [(await keyGarden(request)) || "", who.device].filter(Boolean);
-  if (!ids.length) return json({ error: "input" }, 400, headers);
-  const marks = ids.map(() => "?").join(",");
-  const used = (await env.DB.prepare(`SELECT code, who FROM invite_uses WHERE revoked = 0 AND who IN (${marks})`).bind(...ids).all()).results ?? [];
-  const batch = used.flatMap((u) => [
-    env.DB.prepare("UPDATE invites SET uses = MAX(0, uses - 1) WHERE code = ?").bind(u.code),
-    env.DB.prepare("DELETE FROM invite_uses WHERE code = ? AND who = ?").bind(u.code, u.who),
-    env.DB.prepare("DELETE FROM entitlements WHERE garden = ? AND source = 'invite'").bind(u.who),
-  ]);
-  if (batch.length) await env.DB.batch(batch);
-  return json({ ok: true, left: used.length }, 200, headers);
-}
-// Noza edits a code: name, how many people can use it, how long the access lasts (empty = no end), on/off. A new duration is applied to the
-// people who already use it (counted from the day each one activated it).
-async function handleInviteUpdate(request, env, headers) {
-  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
   let body;
   try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-  const inv = code && (await env.DB.prepare("SELECT code, uses, access_days FROM invites WHERE code = ?").bind(code).first());
-  if (!inv) return json({ error: "not_found" }, 404, headers);
-  const label = body.label === undefined ? null : clean(body.label, 60);
-  const max = body.maxUses === undefined ? null : vInt(body.maxUses, 1, 500, 1);
-  if (max !== null && max < inv.uses) return json({ error: "max_uses" }, 400, headers); // can't go below the people already using it
-  const daysGiven = body.accessDays !== undefined;
-  const days = !daysGiven || body.accessDays === null || body.accessDays === "" ? null : vInt(body.accessDays, 1, 3650, 365);
-  const active = body.active === undefined ? null : body.active ? 1 : 0;
-  const batch = [env.DB.prepare("UPDATE invites SET label = COALESCE(?, label), max_uses = COALESCE(?, max_uses), active = COALESCE(?, active)" + (daysGiven ? ", access_days = ?" : "") + " WHERE code = ?").bind(...[label, max, active, ...(daysGiven ? [days] : []), code])];
-  if (daysGiven) {
-    const people = (await env.DB.prepare("SELECT who, ts FROM invite_uses WHERE code = ? AND revoked = 0").bind(code).all()).results ?? [];
-    for (const u of people) batch.push(env.DB.prepare("UPDATE entitlements SET until = ? WHERE garden = ? AND source = 'invite' AND note = ?").bind(days ? u.ts + days * 86400000 : null, u.who, `invite:${code}`));
-  }
-  await env.DB.batch(batch);
+  const list = (x) => (Array.isArray(x) ? x : []).filter((s) => typeof s === "string" && s.length < 20000);
+  try { return json({ ok: true, active: await appleSync(env, garden, list(body?.signed), body?.move === true, list(body?.renewals)) }, 200, headers); }
+  catch (err) { console.error("apple sync", err?.message); return json({ error: "store" }, 502, headers); }
+}
+async function handleAppleWebhook(request, env, headers) {
+  if (!env.DB || !appleOpen(env)) return json({ error: "config" }, 500, headers);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
+  // An error doesn't answer 200 on purpose: Apple sends the notice again later.
+  try { await appleNotice(env, body?.signedPayload); }
+  catch (err) { console.error("apple webhook", err?.message); return json({ error: "notice" }, String(err?.message).startsWith("jws:") ? 401 : 502, headers); }
   return json({ ok: true }, 200, headers);
 }
-async function handleInvitesList(request, env, headers) {
-  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
-  const codes = (await env.DB.prepare("SELECT code, label, max_uses, uses, access_days, expires, active, created FROM invites ORDER BY created DESC LIMIT 100").all()).results ?? [];
-  const uses = (await env.DB.prepare("SELECT code, email, ts, revoked FROM invite_uses ORDER BY ts DESC LIMIT 300").all()).results ?? [];
-  return json({ codes, uses }, 200, headers);
-}
-async function handleInviteCreate(request, env, headers) {
-  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  const code = newInviteCode();
-  const label = clean(body.label, 60);
-  const max = vInt(body.maxUses, 1, 500, 1);
-  const days = body.accessDays == null || body.accessDays === "" ? null : vInt(body.accessDays, 1, 3650, 365);
-  const exp = body.expiresDays == null || body.expiresDays === "" ? null : Date.now() + vInt(body.expiresDays, 1, 3650, 30) * 86400000;
-  await env.DB.prepare("INSERT INTO invites (code, label, max_uses, access_days, expires, created) VALUES (?, ?, ?, ?, ?, ?)").bind(code, label, max, days, exp, Date.now()).run();
-  return json({ code }, 200, headers);
-}
-async function handleInviteRevoke(request, env, headers) {
-  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-  if (!code) return json({ error: "input" }, 400, headers);
-  const email = clean(body.email, 80).toLowerCase();
-  // With an email: only that person loses the access; without it: the code is turned off and everyone it gave access to loses it.
-  const people = (await env.DB.prepare(`SELECT who FROM invite_uses WHERE code = ? AND revoked = 0${email ? " AND email = ?" : ""}`).bind(...(email ? [code, email] : [code])).all()).results ?? [];
-  const batch = people.flatMap((r) => [env.DB.prepare("DELETE FROM entitlements WHERE garden = ? AND source = 'invite' AND note = ?").bind(r.who, `invite:${code}`)]);
-  batch.push(env.DB.prepare(`UPDATE invite_uses SET revoked = 1 WHERE code = ?${email ? " AND email = ?" : ""}`).bind(...(email ? [code, email] : [code])));
-  if (!email) batch.push(env.DB.prepare("UPDATE invites SET active = 0 WHERE code = ?").bind(code));
-  await env.DB.batch(batch);
-  return json({ ok: true, removed: people.length }, 200, headers);
-}
+
 // «Quiero Premium»: records interest (no payments yet) and tells Noza by email and push.
 async function handlePremiumIntent(request, env, headers, ctx) {
   if (!env.DB) return json({ error: "db" }, 500, headers);
@@ -2879,12 +2800,8 @@ export default {
     if (pathname === "/push/admin" && request.method === "POST") return handleAdminPush(request, env, headers);
     if (pathname === "/me" && request.method === "GET") return handleMe(request, env, headers);
     if (pathname === "/premium/intent" && request.method === "POST") return handlePremiumIntent(request, env, headers, ctx);
-    if (pathname === "/invite/redeem" && request.method === "POST") return handleInviteRedeem(request, env, headers, ctx);
-    if (pathname === "/invite/leave" && request.method === "POST") return handleInviteLeave(request, env, headers);
-    if (pathname === "/invites" && request.method === "GET") return handleInvitesList(request, env, headers);
-    if (pathname === "/invites" && request.method === "POST") return handleInviteCreate(request, env, headers);
-    if (pathname === "/invites/update" && request.method === "POST") return handleInviteUpdate(request, env, headers);
-    if (pathname === "/invites/revoke" && request.method === "POST") return handleInviteRevoke(request, env, headers);
+    if (pathname === "/apple/sync" && request.method === "POST") return handleAppleSync(request, env, headers);
+    if (pathname === "/apple/webhook" && request.method === "POST") return handleAppleWebhook(request, env, headers);
     if (pathname === "/polar/checkout" && request.method === "POST") return handlePolarCheckout(request, env, headers);
     if (pathname === "/polar/portal" && request.method === "POST") return handlePolarPortal(request, env, headers);
     if (pathname === "/polar/webhook" && request.method === "POST") return handlePolarWebhook(request, env, headers);

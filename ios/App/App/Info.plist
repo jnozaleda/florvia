@@ -5,7 +5,7 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>es</string>
 	<key>CFBundleDisplayName</key>
         <string>Florvia</string>
 	<key>CFBundleExecutable</key>
@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Florvia usa la cámara para identificar plantas y añadir fotos a tu jardín.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Florvia usa tu ubicación aproximada para adaptar los cuidados y avisarte de lluvia, calor o heladas.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Elige una foto de tu fototeca para identificar una planta o añadirla a tu jardín.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
