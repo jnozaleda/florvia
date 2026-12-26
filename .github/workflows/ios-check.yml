@@ -40,8 +40,8 @@ jobs:
       - name: Compilar para el simulador
         run: |
           # Solo en esta copia: al abrirse, la app llama al módulo de compras y escribe lo que contesta.
-          cat >> ios/App/App/public/index.html <<'HTML'
-          <script>
+          echo '<script src="/prueba.js"></script>' >> ios/App/App/public/index.html
+          cat > ios/App/App/public/prueba.js <<'JS'
             window.addEventListener("load", async () => {
               const P = window.Capacitor?.Plugins?.FlorviaCompras;
               for (const [name, args] of [["active", {}], ["products", { ids: ["florvia_premium_monthly"] }], ["buy", { id: "x", token: "x" }]]) {
@@ -50,8 +50,7 @@ jobs:
               }
               console.log("PRUEBA fin");
             });
-          </script>
-          HTML
+          JS
           xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios 2>&1 \
             | tee ios-logs/simulador.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
