@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226c";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226d";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -1165,16 +1165,17 @@ async function shopGarden() {
   if (!usageId?.startsWith("g:")) throw new Error("garden");
   return usageId.slice(2);
 }
-async function appleSync() {
-  const res = await fetch(`${API}/apple/sync`, { method: "POST", headers: aiHeaders(), body: "{}" });
+// signed = the purchases as Apple signed them; move = the person has just bought or restored, so the plan comes to this garden.
+async function appleSync(signed, move) {
+  const res = await fetch(`${API}/apple/sync`, { method: "POST", headers: aiHeaders(), body: JSON.stringify({ signed, move }) });
   if (!res.ok) throw new Error("sync");
   return (await res.json()).active === true;
 }
-// Apple has already charged: insist a few times, because the notice can take a moment to arrive.
-async function appleActivate() {
+// Apple has already charged: insist a few times in case the connection fails.
+async function appleActivate(signed) {
   for (const wait of [0, 2000, 4000, 8000]) {
     await new Promise((r) => setTimeout(r, wait));
-    if (await appleSync().catch(() => false)) { await loadMe(); return true; }
+    if (await appleSync(signed, true).catch(() => false)) { await loadMe(); return true; }
   }
   return false;
 }
@@ -1186,14 +1187,15 @@ async function appleRun(what) {
   try {
     const garden = await shopGarden();
     if (what === "restore") {
-      if (!(await storeRestore(garden))) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
-      else if (await appleActivate()) toast("Compra restaurada");
+      const signed = await storeRestore();
+      if (!signed.length) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
+      else if (await appleActivate(signed)) toast("Compra restaurada");
       else premiumUi.error = "Hemos encontrado tu compra, pero no se ha podido activar todavía. Prueba otra vez en un minuto.";
     } else {
       const r = await storeBuy(what, garden);
-      if (r === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
-      else if (r === "ok") {
-        if (await appleActivate()) toast("¡Gracias! Ya tienes Premium");
+      if (r.status === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
+      else if (r.status === "ok") {
+        if (await appleActivate(r.signed)) toast("¡Gracias! Ya tienes Premium");
         else premiumUi.error = "Apple ha confirmado el pago, pero Premium tarda en activarse. No vuelvas a pagar: pulsa «Restaurar compras» en un minuto.";
       }
     }
@@ -1208,7 +1210,8 @@ async function appleCheck() {
     await refreshUsageId();
     if (!me) await loadMe();
     if (!me?.applePayments || !usageId?.startsWith("g:")) return;
-    if (me.paid?.source === "apple" || (!me.paid && (await storeActive(usageId.slice(2))))) { await appleSync(); await loadMe(); }
+    const signed = await storeActive();
+    if (signed.length) { await appleSync(signed, false); await loadMe(); }
   } catch {}
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };

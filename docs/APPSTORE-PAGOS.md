@@ -1,8 +1,10 @@
 # Cobrar Premium en la app de iPhone
 
-Mismos planes que en la web. En el iPhone cobra Apple; en la web, Polar. RevenueCat comprueba las compras de Apple.
+Mismos planes que en la web. En el iPhone cobra Apple; en la web, Polar. Sin ninguna otra empresa ni claves que guardar.
 
-App (compra) → Apple cobra → RevenueCat lo comprueba → el Worker pregunta a RevenueCat y activa Premium en el jardín → vale en iPhone y web.
+App (compra) → Apple cobra y firma la compra → la app se la manda al Worker → el Worker comprueba la firma y activa Premium en el jardín → vale en iPhone y web.
+
+Cuando alguien renueva, cancela o pide la devolución, Apple avisa al Worker directamente.
 
 El código está hecho. Falta esto, en este orden.
 
@@ -20,25 +22,22 @@ El código está hecho. Falta esto, en este orden.
 Precios de la web: 1 € al mes, 9,99 € al año y 20 € de por vida. Elegir el más cercano que ofrezca Apple; la app enseña siempre el de Apple.
 No poner prueba gratuita en Apple: el primer mes gratis ya lo da Florvia.
 
-## 2. RevenueCat
-
-1. Crear cuenta, proyecto y una app de iOS con el bundle id `app.florvia`, y subir la clave de compras de App Store Connect que pide.
-2. Crear los tres productos con los mismos identificadores.
-3. Crear el entitlement **`premium`** (en minúsculas) y añadirle los tres.
-4. Copiar la **clave pública** de iOS (`appl_…`) en `STORE_KEY`, en `app/native.js`.
-5. Crear una **clave secreta** (`sk_…`, API v1).
-6. **Webhooks** → URL `https://api.florvia.app/apple/webhook` y, en Authorization, una contraseña larga inventada.
-
-## 3. Worker
+## 2. Worker
 
 ```sh
 cd worker
-npx wrangler secret put REVENUECAT_SECRET_KEY     # la clave sk_…
-npx wrangler secret put REVENUECAT_WEBHOOK_AUTH   # lo mismo que en Authorization
 npx wrangler deploy
 ```
 
-Hasta que estén los dos secretos, la app no deja comprar: así nadie paga sin recibir Premium.
+No hay secretos que poner. `APPLE_BUNDLE_ID` ya está en `wrangler.toml`; vaciarlo cierra las compras.
+
+## 3. Avisos de Apple
+
+App Store Connect → la app → **Información de la app** → **Notificaciones del servidor de App Store**. Poner esta dirección en Producción y en Sandbox, versión 2:
+
+`https://api.florvia.app/apple/webhook`
+
+Sin esto se puede comprar, pero el Worker no se entera de las devoluciones ni de las cancelaciones, y las renovaciones solo le llegan cuando la persona abre la app.
 
 ## 4. Xcode
 
@@ -51,10 +50,11 @@ Target App → Signing & Capabilities → **+ Capability → In-App Purchase**.
 - [ ] Cancelar la hoja de Apple no enseña ningún error.
 - [ ] «Restaurar compras» funciona tras borrar y reinstalar.
 - [ ] «Gestionar o cancelar» abre las suscripciones de Apple.
-- [ ] En RevenueCat, el webhook sale entregado (200).
+- [ ] Al cancelar la suscripción de prueba, Florvia enseña hasta cuándo dura (confirma que llegan los avisos de Apple).
 
 ## Cómo se comporta
 
+- **Un jardín por compra:** al restaurarla en otro jardín, el plan se mueve a ese y deja el anterior.
 - **Una sola suscripción:** quien ya paga en un sitio no ve botones para pagar en el otro.
 - **Cancelar:** cada una se cancela donde se contrató.
 - **De por vida:** las 25 plazas se cuentan entre web y iPhone. Al agotarse, el botón desaparece.

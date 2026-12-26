@@ -42,7 +42,7 @@ Dos reglas de Apple mandan:
 
 ## Pagos: tres caminos
 
-**Decidido (2026-12-26): opción B desde la primera versión.** Pasos en `APPSTORE-PAGOS.md`. Lo de abajo es el análisis de entonces.
+**Decidido (2026-12-26): compra de Apple desde la primera versión, directa y sin RevenueCat.** Pasos en `APPSTORE-PAGOS.md`. Lo de abajo es el análisis de entonces.
 
 | Opción | Comisión | Trabajo | Cuándo |
 |---|---|---|---|

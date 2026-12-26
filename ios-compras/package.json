@@ -1,0 +1,9 @@
+{
+  "name": "florvia-compras",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compras de la App Store para Florvia, solo con StoreKit de Apple",
+  "files": ["ios/Sources", "Package.swift"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=8.0.0" }
+}

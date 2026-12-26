@@ -1,6 +1,6 @@
 import { dueTasks, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
 import { verifyGoogleToken } from "./google.js";
-import { appleOpen, appleRefresh, appleGardens, appleWebhookOk, appleRenews } from "./apple.js";
+import { appleOpen, appleSync, appleNotice, appleRenews } from "./apple.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -1755,9 +1755,9 @@ async function handlePolarWebhook(request, env, headers) {
   return json({ ok: true }, 200, headers);
 }
 
-// ---------- Payments in the iPhone app (App Store, through RevenueCat; the rules are in apple.js) ----------
-// The app says «I have bought» (/apple/sync, with the garden key) and RevenueCat says «something changed» (/apple/webhook). Neither is
-// believed: both only make the Worker ask RevenueCat for the current state of that garden.
+// ---------- Payments in the iPhone app (App Store; the rules are in apple.js) ----------
+// The app sends its purchases (/apple/sync, with the garden key) and Apple says when something changes (/apple/webhook). Both bring them
+// signed by Apple, and that signature is all that counts.
 async function handleAppleSync(request, env, headers) {
   if (!env.DB) return json({ error: "db" }, 500, headers);
   if (!appleOpen(env)) return json({ error: "closed" }, 403, headers);
@@ -1769,17 +1769,19 @@ async function handleAppleSync(request, env, headers) {
     if (n >= 60) return json({ error: "limit" }, 429, headers);
     await env.CACHE.put(k, String(n + 1), { expirationTtl: 172800 });
   }
-  try { return json({ ok: true, active: await appleRefresh(env, garden) }, 200, headers); }
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
+  const signed = (Array.isArray(body?.signed) ? body.signed : []).filter((x) => typeof x === "string" && x.length < 20000);
+  try { return json({ ok: true, active: await appleSync(env, garden, signed, body?.move === true) }, 200, headers); }
   catch (err) { console.error("apple sync", err?.message); return json({ error: "store" }, 502, headers); }
 }
 async function handleAppleWebhook(request, env, headers) {
-  if (!(await appleWebhookOk(request, env))) return json({ error: "signature" }, 401, headers);
   if (!env.DB || !appleOpen(env)) return json({ error: "config" }, 500, headers);
   let body;
   try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  // An error here answers 502 on purpose: RevenueCat sends the event again.
-  try { for (const garden of appleGardens(body?.event)) await appleRefresh(env, garden); }
-  catch (err) { console.error("apple webhook", err?.message); return json({ error: "store" }, 502, headers); }
+  // An error doesn't answer 200 on purpose: Apple sends the notice again later.
+  try { await appleNotice(env, body?.signedPayload); }
+  catch (err) { console.error("apple webhook", err?.message); return json({ error: "notice" }, String(err?.message).startsWith("jws:") ? 401 : 502, headers); }
   return json({ ok: true }, 200, headers);
 }
 
