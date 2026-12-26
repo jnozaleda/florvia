@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.florvia.app; connect-src 'self' https://api.florvia.app; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="strict-origin" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Panel de Florvia</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="/app/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/app/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Panel Florvia" />
+  <link rel="stylesheet" href="/app/styles.css?v=20261226h" />
+  <style>
+    main { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+    .jump { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
+    .jump::-webkit-scrollbar { display: none; }
+    .jump .chip { flex: none; }
+    [hidden] { display: none !important; }
+    .group-title { scroll-margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-row"><div><h1>Panel</h1><div class="subtitle">Florvia · solo para ti</div></div>
+      <button class="btn small secondary" id="reload" type="button" data-action="reload" hidden>Actualizar</button></div>
+    <nav class="jump" id="jump" aria-label="Ir a una sección" hidden></nav>
+  </header>
+  <main id="main" aria-live="off"></main>
+  <dialog id="sheet"></dialog>
+  <script type="module" src="panel.js?v=20261226m"></script>
+</body>
+</html>
