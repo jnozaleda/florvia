@@ -7,7 +7,7 @@ import {
 import { buildICS } from "./calendar.js?v=20261017c";
 import { scrubPlant } from "./clean.js?v=20261017c";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226d";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -1158,24 +1158,29 @@ function applePlans() {
     <p class="muted small">El pago se carga en tu cuenta de Apple. Los planes mensual y anual se renuevan solos salvo que los canceles al menos 24 horas antes, en Ajustes del iPhone → tu nombre → Suscripciones.${syncKey() ? "" : " Al comprar se activa la sincronización, para que tu plan te siga a otros móviles y a la web."}</p>
     <button type="button" class="btn block secondary" data-action="apple-restore" ${shopBusy ? "disabled" : ""}>${shopBusy === "restore" ? "Buscando…" : "Restaurar compras"}</button>${legal}`;
 }
-// The plan needs a garden key; the id Apple's purchase is tied to is its hash (the Worker works out the same one from X-Key).
+// The plan needs a garden key; the id Apple's purchase is tied to is its hash (the Worker works out the same one from X-Key). Without sync, the
+// key is only made and kept on this phone (mj_buy_key): nothing goes up to the server until Apple confirms the purchase (shopGardenOn).
 async function shopGarden() {
-  if (!syncKey()) { activateSync(newKey()); await pushNow(); }
-  await refreshUsageId();
-  if (!usageId?.startsWith("g:")) throw new Error("garden");
-  return usageId.slice(2);
+  let key = syncKey();
+  if (!key) { key = store.get("mj_buy_key", null) ?? newKey(); store.set("mj_buy_key", key); }
+  return gardenId(key);
+}
+async function shopGardenOn() {
+  if (!syncKey()) { activateSync(store.get("mj_buy_key", null) ?? newKey()); await refreshUsageId(); await pushNow(); }
+  localStorage.removeItem("mj_buy_key");
 }
 // signed = the purchases as Apple signed them; move = the person has just bought or restored, so the plan comes to this garden.
-async function appleSync(signed, move) {
-  const res = await fetch(`${API}/apple/sync`, { method: "POST", headers: aiHeaders(), body: JSON.stringify({ signed, move }) });
+async function appleSync({ signed = [], renewals = [] }, move) {
+  const res = await fetch(`${API}/apple/sync`, { method: "POST", headers: aiHeaders(), body: JSON.stringify({ signed, renewals, move }) });
   if (!res.ok) throw new Error("sync");
   return (await res.json()).active === true;
 }
 // Apple has already charged: insist a few times in case the connection fails.
-async function appleActivate(signed) {
+async function appleActivate(bought) {
+  await shopGardenOn();
   for (const wait of [0, 2000, 4000, 8000]) {
     await new Promise((r) => setTimeout(r, wait));
-    if (await appleSync(signed, true).catch(() => false)) { await loadMe(); return true; }
+    if (await appleSync(bought, true).catch(() => false)) { await loadMe(); return true; }
   }
   return false;
 }
@@ -1185,17 +1190,17 @@ async function appleRun(what) {
   premiumUi.error = "";
   premiumSheet(premiumUi.reason, true);
   try {
-    const garden = await shopGarden();
     if (what === "restore") {
-      const signed = await storeRestore();
-      if (!signed.length) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
-      else if (await appleActivate(signed)) toast("Compra restaurada");
+      const found = await storeRestore();
+      if (!found.signed?.length) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
+      else if (await appleActivate(found)) toast("Compra restaurada");
       else premiumUi.error = "Hemos encontrado tu compra, pero no se ha podido activar todavía. Prueba otra vez en un minuto.";
     } else {
-      const r = await storeBuy(what, garden);
-      if (r.status === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
+      const r = await storeBuy(what, await shopGarden());
+      if (r.status === "cancelled") localStorage.removeItem("mj_buy_key");
+      else if (r.status === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
       else if (r.status === "ok") {
-        if (await appleActivate(r.signed)) toast("¡Gracias! Ya tienes Premium");
+        if (await appleActivate(r)) toast("¡Gracias! Ya tienes Premium");
         else premiumUi.error = "Apple ha confirmado el pago, pero Premium tarda en activarse. No vuelvas a pagar: pulsa «Restaurar compras» en un minuto.";
       }
     }
@@ -1203,15 +1208,20 @@ async function appleRun(what) {
   shopBusy = "";
   if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
 }
-// On opening the app: a purchase approved later, a renewal or a cancellation that the server doesn't know yet.
+// On opening the app: a purchase approved later (or paid just before the app closed), a renewal or a cancellation that the server doesn't
+// know yet.
 async function appleCheck() {
-  if (!syncKey()) return;
+  const waiting = Boolean(store.get("mj_buy_key", null)); // a purchase begun on this phone without knowing how it ended
+  if (!syncKey() && !waiting) return;
   try {
     await refreshUsageId();
     if (!me) await loadMe();
-    if (!me?.applePayments || !usageId?.startsWith("g:")) return;
-    const signed = await storeActive();
-    if (signed.length) { await appleSync(signed, false); await loadMe(); }
+    if (!me?.applePayments) return;
+    const found = await storeActive();
+    if (!found.signed?.length) return;
+    if (waiting) await shopGardenOn();
+    await appleSync(found, false);
+    await loadMe();
   } catch {}
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };
@@ -2761,10 +2771,11 @@ const aiHeaders = () => ({ "Content-Type": "application/json", ...(aiCode() ? { 
 // Anonymous id for the Worker's usage counters: a hash of the garden key when synced, else of this
 // device. It's hashed here with its own prefix, so the garden key itself is never sent with AI requests.
 let usageId = null;
+const sha16 = async (text) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+const gardenId = (key) => sha16(`usage:${key}`);
 async function refreshUsageId() {
-  const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
   const key = store.get("mj_sync", null)?.key;
-  usageId = key ? `g:${await sha(`usage:${key}`)}` : `d:${await sha(`usage:${store.get("mj_device", "")}`)}`;
+  usageId = key ? `g:${await gardenId(key)}` : `d:${await sha16(`usage:${store.get("mj_device", "")}`)}`;
   // Short code of this person in the usage report (the Worker hashes the device id like this, and the garden id is used as is).
   const dev = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`mj:${store.get("mj_device", "")}`)))].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
   const code = (key ? usageId.slice(2) : dev).slice(0, 4).toUpperCase();
@@ -3894,7 +3905,10 @@ const actions = {
   "explore-alt": (d) => { const a = explore?.care?.alternatives?.[+d.i]; if (a) exploreLookup(altQuery(a), a.commonName); },
   "explore-pick": (d) => { const c = explore?.candidates?.[+d.i]; if (c) exploreLookup(altQuery(c), c.commonName, explore.photo); },
   "delete-server": async () => {
-    if (!confirm("Se borrará de nuestro servidor tu jardín sincronizado, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.\n\n¿Borrar?")) return;
+    // What was paid for is kept on purpose (Privacidad): it isn't lost, but it is tied to the garden key, which this phone forgets.
+    const paid = !me?.paid ? "" : isNative && me.paid.source === "apple" ? "\n\nTu plan Premium no se cancela ni se borra. Para volver a usarlo en este iPhone: Ajustes → Florvia Premium → Restaurar compras."
+      : `\n\nTu plan Premium no se cancela ni se borra, pero va unido a la clave de tu jardín. Apúntala antes para poder recuperarlo: ${formatKey(syncKey() ?? "")}`;
+    if (!confirm(`Se borrará de nuestro servidor tu jardín sincronizado, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
     toast("Borrando…");
     const calls = [fetch(`${API}/usage/delete`, { method: "POST", headers: aiHeaders() })]; // the usage counts tied to this phone and garden
     const key = syncKey();
@@ -3909,7 +3923,7 @@ const actions = {
     for (const sh of store.get("mj_shares", [])) calls.push(fetch(`${API}/share/${sh.id}`, { method: "DELETE" }));
     const results = await Promise.allSettled(calls);
     if (results.some((r) => r.status === "rejected" || !r.value.ok)) return toast("No se ha podido borrar todo. Prueba otra vez.");
-    for (const k of ["mj_sync", "mj_shares"]) localStorage.removeItem(k);
+    for (const k of ["mj_sync", "mj_shares", "mj_buy_key"]) localStorage.removeItem(k);
     store.set("mj_device", crypto.randomUUID()); // a new anonymous id from the next time the app opens
     store.set("mj_events", []);
     store.set("mj_push", false);

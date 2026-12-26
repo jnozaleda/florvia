@@ -37,7 +37,7 @@ App Store Connect → la app → **Información de la app** → **Notificaciones
 
 `https://api.florvia.app/apple/webhook`
 
-Sin esto se puede comprar, pero el Worker no se entera de las devoluciones ni de las cancelaciones, y las renovaciones solo le llegan cuando la persona abre la app.
+Sin esto se puede comprar, pero el Worker no se entera de las devoluciones, y las renovaciones y cancelaciones solo le llegan cuando la persona abre la app.
 
 ## 4. Xcode
 

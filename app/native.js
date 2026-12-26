@@ -171,11 +171,12 @@ export async function storePrices() {
   if (!Object.keys(out).length) throw new Error("products");
   return out;
 }
-// → { status, signed }: «ok», «cancelled» (la persona ha cerrado la hoja de Apple) o «pending» (falta que la aprueben la familia o el banco).
+// → { status, signed, renewals }: «ok», «cancelled» (la persona ha cerrado la hoja de Apple) o «pending» (falta que la aprueben la familia o el banco).
 export const storeBuy = async (key, garden) => store().buy({ id: PRODUCTS[key], token: gardenToken(garden) });
 // Compras en vigor, firmadas por Apple. «Restaurar» pregunta a Apple; la otra solo mira en el iPhone.
-export const storeRestore = async () => (await store().restore()).signed ?? [];
-export const storeActive = async () => (await store().active()).signed ?? [];
+// → { signed, renewals }: las compras y, de las suscripciones, si se van a renovar.
+export const storeRestore = async () => store().restore();
+export const storeActive = async () => store().active();
 
 // ---------- Aviso diario en iOS (APNs) ----------
 // En la web se usa Web Push y el service worker; aquí no hay service worker, así que el token del

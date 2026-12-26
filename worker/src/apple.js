@@ -71,16 +71,17 @@ async function savePurchase(env, t, { garden = "", move = false } = {}) {
   const owner = (old && !move ? old.garden : garden) || gardenOfToken(t.appAccountToken);
   if (!owner) return [];
   // An older signature never wins over a newer one: re-sending a purchase from before a refund does nothing. Nor does the refund of a past
-  // period end the current one.
+  // period end the current one. After a refund the new purchase counts even if it ends sooner: Apple gives it the same id (a year returned,
+  // then a month).
   await env.DB.prepare(`INSERT INTO apple_purchases (id, garden, product, bought, expires, revoked, sandbox, signed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET product = excluded.product, expires = excluded.expires, revoked = excluded.revoked, signed = excluded.signed
-    WHERE excluded.signed >= apple_purchases.signed AND excluded.expires >= apple_purchases.expires`)
+    WHERE excluded.signed >= apple_purchases.signed AND (excluded.expires >= apple_purchases.expires OR apple_purchases.revoked = 1)`)
     .bind(id, owner, t.productId, Number(t.originalPurchaseDate ?? t.purchaseDate) || Date.now(), Number(t.expiresDate) || 0, t.revocationDate ? 1 : 0, t.environment === "Sandbox" ? 1 : 0, Number(t.signedDate)).run();
   if (old && old.garden !== owner) await env.DB.prepare("UPDATE apple_purchases SET garden = ? WHERE id = ?").bind(owner, id).run();
   return [...new Set([owner, old?.garden].filter(Boolean))];
 }
 const saveRenewal = (env, r) => env.DB.prepare("UPDATE apple_purchases SET renews = ?, grace = ?, renew_signed = ? WHERE id = ? AND renew_signed <= ?")
-  .bind(r.autoRenewStatus === 1 ? 1 : 0, Number(r.gracePeriodExpiresDate) || 0, Number(r.signedDate), String(r.originalTransactionId), Number(r.signedDate)).run();
+  .bind(Number(r.autoRenewStatus) === 1 ? 1 : 0, Number(r.gracePeriodExpiresDate) || 0, Number(r.signedDate), String(r.originalTransactionId), Number(r.signedDate)).run();
 
 // One purchase → { plan, until, kind, renews }, or null if it is no longer in force.
 export function purchaseState(p, now = Date.now()) {
@@ -113,14 +114,22 @@ async function applyGarden(env, garden) {
   return true;
 }
 
-// From the app: signed purchases of the phone. True = this garden has Premium from Apple.
-export async function appleSync(env, garden, signed, move) {
+// From the app: signed purchases of the phone and, for the subscriptions, whether they will renew (also signed by Apple; it only counts for
+// the purchases sent with it). True = this garden has Premium from Apple.
+export async function appleSync(env, garden, signed, move, renewals = []) {
   await ensureTable(env);
   const gardens = new Set([garden]);
+  const sent = new Set();
   for (const jws of signed.slice(0, 10)) {
     let t;
     try { t = await appleVerify(jws); } catch (err) { console.error("apple sync", err?.message); continue; }
-    if (ours(env, t)) for (const g of await savePurchase(env, t, { garden, move })) gardens.add(g);
+    if (!ours(env, t)) continue;
+    for (const g of await savePurchase(env, t, { garden, move })) gardens.add(g);
+    sent.add(String(t.originalTransactionId));
+  }
+  for (const jws of renewals.slice(0, 10)) {
+    try { const r = await appleVerify(jws); if (sent.has(String(r.originalTransactionId))) await saveRenewal(env, r); }
+    catch (err) { console.error("apple renewal", err?.message); }
   }
   let active = false;
   for (const g of gardens) { const on = await applyGarden(env, g); if (g === garden) active = on; }

@@ -1771,8 +1771,8 @@ async function handleAppleSync(request, env, headers) {
   }
   let body;
   try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
-  const signed = (Array.isArray(body?.signed) ? body.signed : []).filter((x) => typeof x === "string" && x.length < 20000);
-  try { return json({ ok: true, active: await appleSync(env, garden, signed, body?.move === true) }, 200, headers); }
+  const list = (x) => (Array.isArray(x) ? x : []).filter((s) => typeof s === "string" && s.length < 20000);
+  try { return json({ ok: true, active: await appleSync(env, garden, list(body?.signed), body?.move === true, list(body?.renewals)) }, 200, headers); }
   catch (err) { console.error("apple sync", err?.message); return json({ error: "store" }, 502, headers); }
 }
 async function handleAppleWebhook(request, env, headers) {

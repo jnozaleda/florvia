@@ -42,7 +42,7 @@ const tx = (kind, days, extra = {}, chain = apple) => chain.sign({ bundleId: "ap
 const renewal = (on, extra = {}) => apple.sign({ originalTransactionId: "100", autoRenewStatus: on ? 1 : 0, signedDate: Date.now() + ++clock, ...extra });
 const call = (path, { key, body = {}, method = "POST" } = {}) => worker.fetch(new Request(`https://api.florvia.app${path}`, { method, headers: { "Content-Type": "application/json", Origin: "capacitor://localhost", "X-Device": "d", ...(key ? { "X-Key": key } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body) }), env, ctx);
 const notice = (type, signedTransactionInfo, signedRenewalInfo, chain = apple) => call("/apple/webhook", { body: { signedPayload: chain.sign({ notificationType: type, signedDate: Date.now(), data: { bundleId: "app.florvia", environment: "Production", signedTransactionInfo, signedRenewalInfo } }) } });
-const sync = async (signed, { key = KEY, move = true } = {}) => (await (await call("/apple/sync", { key, body: { signed: [signed].flat(), move } })).json()).active;
+const sync = async (signed, { key = KEY, move = true, renewals } = {}) => (await (await call("/apple/sync", { key, body: { signed: [signed].flat(), move, renewals } })).json()).active;
 const me = async (key = KEY) => (await call("/me", { key, method: "GET" })).json();
 const ent = (g = GARDEN) => sqlite.prepare("SELECT plan, source, until, note FROM entitlements WHERE garden = ?").get(g) ?? null;
 const put = (plan, source, until = null) => sqlite.prepare("INSERT OR REPLACE INTO entitlements (garden, plan, source, since, until, note) VALUES (?, ?, ?, 0, ?, '')").run(GARDEN, plan, source, until);
@@ -86,6 +86,23 @@ await test("devuelta: se quita, y reenviar la compra de antes no la revive", asy
   const before = tx("lifetime", null); await sync(before); assert.equal(ent().plan, "lifetime");
   await notice("REFUND", tx("lifetime", null, { revocationDate: Date.now() })); assert.equal(ent(), null);
   assert.equal(await sync(before), false); assert.equal(ent(), null);
+});
+await test("devuelta la anual y contratada la mensual (Apple repite el número): Premium se activa, por la app o por el aviso", async () => {
+  for (const again of [(t) => sync(t), (t) => notice("SUBSCRIBED", t, renewal(1))]) {
+    const year = tx("yearly", 365);
+    reset(); await sync(year); await notice("REFUND", tx("yearly", 365, { revocationDate: Date.now() })); assert.equal(ent(), null);
+    await again(tx("monthly", 30, { transactionId: "200" })); assert.ok(ent()?.note.startsWith("monthly")); assert.ok(ent().until < Date.now() + 32 * DAY);
+    await sync(year); assert.ok(ent().note.startsWith("monthly"), "la anual devuelta no vuelve");
+  }
+});
+await test("cancelada antes de que lo sepa el servidor: la app también dice que no se renueva", async () => {
+  await sync(tx("monthly", 10), { renewals: [renewal(0)] }); assert.ok(Math.abs((await me()).paid.until - Date.now() - 10 * DAY) < 60000);
+  await sync(tx("monthly", 10), { renewals: [renewal(1)] }); assert.equal((await me()).paid.until, null);
+  await sync(tx("monthly", 10), { renewals: [renewal(0, { originalTransactionId: "otra" }), fake.sign({ originalTransactionId: "100", autoRenewStatus: 0, signedDate: Date.now() + 1e6 }), "basura"] });
+  assert.equal((await me()).paid.until, null, "ni la de otra compra ni una falsa cuentan");
+});
+await test("«Borrar mis datos» conserva lo pagado (lo dice Privacidad)", async () => {
+  await sync(tx("monthly", 30)); assert.equal((await call("/usage/delete", { key: KEY })).status, 200); assert.equal(ent().source, "apple");
 });
 await test("devolver un mes ya pasado no quita el actual", async () => {
   await sync(tx("monthly", 20)); await notice("REFUND", tx("monthly", -10, { revocationDate: Date.now() })); assert.equal(ent().plan, "premium");

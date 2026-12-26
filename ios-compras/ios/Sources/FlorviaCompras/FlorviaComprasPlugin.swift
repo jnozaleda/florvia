@@ -40,7 +40,7 @@ public class FlorviaComprasPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    // { id, token } → { status: "ok" | "cancelled" | "pending", signed }. El token (un UUID) dice de qué jardín es la compra.
+    // { id, token } → { status: "ok" | "cancelled" | "pending", signed, renewals }. El token (un UUID) dice de qué jardín es la compra.
     @objc func buy(_ call: CAPPluginCall) {
         guard let id = call.getString("id"), let token = UUID(uuidString: call.getString("token") ?? "") else {
             call.reject("input")
@@ -56,7 +56,7 @@ public class FlorviaComprasPlugin: CAPPlugin, CAPBridgedPlugin {
                 switch outcome {
                 case .success(let result):
                     if case .verified(let transaction) = result { await transaction.finish() }
-                    call.resolve(["status": "ok", "signed": [result.jwsRepresentation]])
+                    call.resolve(["status": "ok", "signed": [result.jwsRepresentation], "renewals": await self.signedRenewals([result])])
                 case .userCancelled:
                     call.resolve(["status": "cancelled"])
                 case .pending:
@@ -75,7 +75,7 @@ public class FlorviaComprasPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 try await AppStore.sync()
-                call.resolve(["signed": await self.signedEntitlements()])
+                call.resolve(await self.signedEntitlements())
             } catch {
                 call.reject("restore", nil, error)
             }
@@ -84,12 +84,22 @@ public class FlorviaComprasPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Lo que sigue en vigor según el iPhone, sin molestar a la persona.
     @objc func active(_ call: CAPPluginCall) {
-        Task { call.resolve(["signed": await self.signedEntitlements()]) }
+        Task { call.resolve(await self.signedEntitlements()) }
     }
 
-    private func signedEntitlements() async -> [String] {
+    private func signedEntitlements() async -> [String: Any] {
+        var found: [VerificationResult<Transaction>] = []
+        for await result in Transaction.currentEntitlements { found.append(result) }
+        return ["signed": found.map { $0.jwsRepresentation }, "renewals": await signedRenewals(found)]
+    }
+
+    // De cada suscripción, si se va a renovar o ya está cancelada (también firmado por Apple). Si no se puede saber, no se manda.
+    private func signedRenewals(_ results: [VerificationResult<Transaction>]) async -> [String] {
         var out: [String] = []
-        for await result in Transaction.currentEntitlements { out.append(result.jwsRepresentation) }
+        for group in Set(results.compactMap { $0.unsafePayloadValue.subscriptionGroupID }) {
+            let statuses = (try? await Product.SubscriptionInfo.status(for: group)) ?? []
+            out.append(contentsOf: statuses.map { $0.renewalInfo.jwsRepresentation })
+        }
         return out
     }
 }
