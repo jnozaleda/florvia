@@ -1,0 +1,78 @@
+# Comprueba que la app de iPhone compila, que se abre en un iPhone simulado y que el módulo de compras de Apple (ios-compras/) responde.
+# No firma nada ni sube nada a Apple. La captura y los registros quedan en la ejecución, en «Artifacts».
+name: Comprobar la app de iPhone
+
+on:
+  push:
+    branches: [main]
+    paths: &paths ["ios/**", "ios-compras/**", "app/native.js", "app/index.html", "capacitor.config.json", "package.json", "package-lock.json", "tools/build-ios.mjs", ".github/workflows/ios-check.yml"]
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Preparar la app (web y módulos)
+        run: |
+          xcodebuild -version
+          npm ci
+          npm run ios:build
+          git diff --exit-code -- ios/App/CapApp-SPM/Package.swift || { echo "Falta subir el resultado de «npm run ios:build»"; exit 1; }
+          mkdir -p ios-logs
+      - name: Compilar como para la App Store (sin firmar)
+        run: |
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee ios-logs/release.log | grep -E "error:|warning:.*(florvia|FlorviaCompras)|BUILD (SUCCEEDED|FAILED)"
+          exit "${PIPESTATUS[0]}"
+      - name: Compilar para el simulador
+        run: |
+          # Solo en esta copia: al abrirse, la app llama al módulo de compras y escribe lo que contesta.
+          cat >> ios/App/App/public/index.html <<'HTML'
+          <script>
+            window.addEventListener("load", async () => {
+              const P = window.Capacitor?.Plugins?.FlorviaCompras;
+              for (const [name, args] of [["active", {}], ["products", { ids: ["florvia_premium_monthly"] }], ["buy", { id: "x", token: "x" }]]) {
+                try { console.log(`PRUEBA ${name} ok ${JSON.stringify(await P[name](args))}`); }
+                catch (e) { console.log(`PRUEBA ${name} error ${e?.message}`); }
+              }
+              console.log("PRUEBA fin");
+            });
+          </script>
+          HTML
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios 2>&1 \
+            | tee ios-logs/simulador.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+          exit "${PIPESTATUS[0]}"
+      - name: Abrir la app y llamar al módulo de compras
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$device" -b > /dev/null
+          xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch --console-pty "$device" app.florvia > ios-logs/app.log 2>&1 &
+          for _ in $(seq 60); do grep -q "PRUEBA fin" ios-logs/app.log && break; sleep 2; done
+          sleep 5
+          xcrun simctl io "$device" screenshot ios-logs/app.png
+          xcrun simctl terminate "$device" app.florvia
+          grep "PRUEBA" ios-logs/app.log || { echo "La app no ha contestado"; tail -n 60 ios-logs/app.log; exit 1; }
+          grep -q 'PRUEBA active ok {.*"signed"' ios-logs/app.log
+          grep -q "PRUEBA buy error input" ios-logs/app.log
+      - name: Guardar la captura y los registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-iphone
+          path: ios-logs/
+          retention-days: 14
