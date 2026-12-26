@@ -161,6 +161,17 @@ await test("en «Uso de la app» sale el email de cada jardín, solo con el cód
   assert.equal((await call("GET", "/stats2")).status, 401);
 });
 
+await test("el código de acceso no se puede adivinar probando", async () => {
+  const stats = (code, ip) => call("GET", "/stats2", null, { "X-Access-Code": code, "CF-Connecting-IP": ip });
+  for (let i = 0; i < 25; i++) assert.equal((await stats(`mal${i}`, "5.5.5.5")).status, 401);
+  assert.equal((await stats("abc", "5.5.5.5")).status, 401, "ni el bueno, hasta la hora siguiente");
+  assert.equal((await stats("abc", "6.6.6.6")).status, 200, "las demás conexiones siguen");
+  assert.equal((await call("GET", "/me", null, { "X-Access-Code": "viejo", "CF-Connecting-IP": "5.5.5.5" })).status, 200, "la app sigue funcionando");
+  assert.equal((await call("POST", "/email/start", { email: ANA }, { "X-Access-Code": "viejo", "CF-Connecting-IP": "5.5.5.5" })).status, 200, "también lo que lleva datos");
+  for (let i = 0; i < 25; i++) await stats("mal", `2001:db8:1:2::${i}`);
+  assert.equal((await stats("abc", "2001:db8:1:2:9::1")).status, 401);
+});
+
 // ---- Juntar dos jardines
 const plan = async (key) => { const r = sqlite.prepare("SELECT plan, source FROM entitlements WHERE garden = ?").get(await garden(key)); return r ? `${r.plan}/${r.source}` : ""; };
 const give = async (key, p, source) => sqlite.prepare("INSERT INTO entitlements (garden, plan, source, since, until, note) VALUES (?, ?, ?, 1, NULL, '')").run(await garden(key), p, source);
@@ -205,10 +216,12 @@ await test("no se mueve nada sin las dos claves", async () => {
   assert.equal(await plan(K1), "premium/polar");
 });
 await test("sin las tablas creadas a mano, el Worker las crea", async () => {
-  for (const t of ["emails", "email_codes", "email_sends", "garden_moves"]) sqlite.exec(`DROP TABLE ${t}`);
+  for (const t of ["emails", "email_codes", "email_sends", "garden_moves", "code_tries"]) sqlite.exec(`DROP TABLE ${t}`);
   assert.equal((await call("GET", "/me", null, { "X-Key": K1 })).status, 200);
   assert.equal((await link(ANA, K1)).status, 200);
-});
+  for (let i = 0; i < 25; i++) await call("GET", "/check", null, { "X-Access-Code": "mal" });
+  assert.equal((await call("GET", "/check", null, { "X-Access-Code": "abc" })).body.ok, false);
+}, { REQUIRE_CODE: "on" });
 
 if (failed) { console.error(`\n${failed} pruebas han fallado`); process.exit(1); }
 console.log("\nTodo bien");

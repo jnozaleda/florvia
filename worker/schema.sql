@@ -146,3 +146,5 @@ CREATE TABLE IF NOT EXISTS email_codes (email TEXT PRIMARY KEY, code TEXT NOT NU
 CREATE TABLE IF NOT EXISTS email_sends (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, day TEXT NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_email_sends_day ON email_sends(day);
 CREATE TABLE IF NOT EXISTS garden_moves (old TEXT PRIMARY KEY, new TEXT NOT NULL, ts INTEGER NOT NULL);
+-- Wrong access codes per connection (hash) and hour, so the code can't be guessed (guardCode in worker.js, which also creates the table). Kept 1 day.
+CREATE TABLE IF NOT EXISTS code_tries (id TEXT NOT NULL, hour TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, hour));
