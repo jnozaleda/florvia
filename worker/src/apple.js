@@ -4,6 +4,7 @@
 // iPhone also works on the web and the other way round. Signed purchases arrive two ways: from the app (/apple/sync) and from Apple, when
 // something changes (/apple/webhook: renewed, cancelled, refunded).
 import { X509Certificate } from "node:crypto";
+import { appleSale } from "./purchase.js";
 const DAY = 86400000;
 export const APPLE_PRODUCTS = { florvia_premium_monthly: "monthly", florvia_premium_yearly: "yearly", florvia_premium_lifetime: "lifetime" };
 // SHA-256 of «Apple Root CA - G3». The tests add their own.
@@ -115,8 +116,8 @@ async function applyGarden(env, garden) {
 }
 
 // From the app: signed purchases of the phone and, for the subscriptions, whether they will renew (also signed by Apple; it only counts for
-// the purchases sent with it). True = this garden has Premium from Apple.
-export async function appleSync(env, garden, signed, move, renewals = []) {
+// the purchases sent with it). True = this garden has Premium from Apple. `onSale` gets each new purchase (purchase.js), here and in the notices.
+export async function appleSync(env, garden, signed, move, renewals = [], onSale = () => {}) {
   await ensureTable(env);
   const gardens = new Set([garden]);
   const sent = new Set();
@@ -124,7 +125,9 @@ export async function appleSync(env, garden, signed, move, renewals = []) {
     let t;
     try { t = await appleVerify(jws); } catch (err) { console.error("apple sync", err?.message); continue; }
     if (!ours(env, t)) continue;
-    for (const g of await savePurchase(env, t, { garden, move })) gardens.add(g);
+    const touched = await savePurchase(env, t, { garden, move });
+    for (const g of touched) gardens.add(g);
+    if (touched.length) onSale(appleSale(t, APPLE_PRODUCTS[t.productId], touched[0]));
     sent.add(String(t.originalTransactionId));
   }
   for (const jws of renewals.slice(0, 10)) {
@@ -136,13 +139,14 @@ export async function appleSync(env, garden, signed, move, renewals = []) {
   return active;
 }
 // From Apple (App Store Server Notifications, version 2). Throws «jws: …» if the signature is not Apple's.
-export async function appleNotice(env, signedPayload) {
+export async function appleNotice(env, signedPayload, onSale = () => {}) {
   const { data } = await appleVerify(signedPayload);
   if (!ours(env, data) || !data.signedTransactionInfo) return; // e.g. the test notice
   await ensureTable(env);
   const t = await appleVerify(data.signedTransactionInfo);
   if (!ours(env, t)) return;
   const gardens = await savePurchase(env, t);
+  if (gardens.length) onSale(appleSale(t, APPLE_PRODUCTS[t.productId], gardens[0]));
   if (data.signedRenewalInfo) await saveRenewal(env, await appleVerify(data.signedRenewalInfo));
   for (const g of gardens) await applyGarden(env, g);
 }
