@@ -54,7 +54,8 @@ App web (PWA) para cuidar plantas. Todo en `jnozaleda/florvia`.
 - Límites: 3 códigos por hora y 8 al día por dirección, 10 al día por conexión, 80 al día en total (`EMAIL_DAILY_LIMIT`; Resend gratis da 100). Si no se puede enviar, la planta se guarda en el móvil y el email se pide otro día; a Noza le llega un aviso.
 - Quien ya tenía plantas no pierde nada: ve una tarjeta en Hoy y solo lo necesita para añadir más.
 - El panel (`/panel/` → Personas) muestra el email de cada jardín (solo con el código de acceso).
-- El plan Premium pasa al jardín que se queda al juntar dos por email (`/garden/move`). No pasa al unirse con clave o con Google.
+- El plan Premium pasa al jardín que se queda al juntar dos por email (`/garden/move`). No pasa al unirse con clave.
+- La entrada con Google se quitó en diciembre de 2026: la sustituye el email. En KV pueden quedar vínculos antiguos (`gid:`, `gk:`), que se borran con «Borrar mis datos del servidor».
 
 ## Métricas
 - Visitas a la web: `track.js` → `POST /hit` → tablas `pv_*`; se ven en la app (Ajustes → visitas) vía `GET /stats/web`. Clasifica persona/buscador/IA/vista previa/robot.

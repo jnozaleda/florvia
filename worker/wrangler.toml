@@ -47,8 +47,6 @@ IP_DAILY_LIMIT = "50"
 # "off" = the AI works without the access code (shared with family since 2026-10-02).
 # Claude is paid: while the AI is open, CLAUDE_DAILY_LIMIT is what bounds the bill (mygarden-backlog#5).
 REQUIRE_CODE = "off"
-# Google OAuth client id («Continuar con Google»); public by design. Empty = the endpoint refuses everything.
-GOOGLE_CLIENT_ID = "234825738422-hsj10ho80vvuoosfn6rr7njjkbt751c6.apps.googleusercontent.com"
 # Polar (payments). POLAR_ENV = "sandbox" while testing; "production" opens real payments to everyone. Product ids are public.
 POLAR_ENV = "production"
 POLAR_PRODUCT_MONTHLY = "f4594869-5f0c-4bfe-b9c8-18bf3ce84d64"

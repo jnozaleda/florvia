@@ -34,7 +34,6 @@ Dos reglas de Apple mandan:
 | Rutas absolutas | `app/index.html` carga `/img/estilo/plantas.js` | Ensamblar un `dist/` con `app/` en la raíz y `img/` copiado dentro. |
 | Service worker | `app/app.js:4218`, `app/sw.js` | No funciona en Capacitor: no registrarlo cuando corre nativo. |
 | Push web (VAPID) | `app/sw.js`, Worker `sendPush` | En WKWebView no hay Web Push. Hace falta APNs con `@capacitor/push-notifications` y un emisor APNs en el Worker. |
-| Google Sign-In (GIS) | `app/app.js:754` | Google bloquea OAuth en WebViews. En iOS: o solo la clave de sync, o plugin nativo de Google (y entonces Apple exige también Sign in with Apple). |
 | localStorage purgeable | `app/app.js:24` | WKWebView puede vaciar el almacenamiento web. Migrar `store` a `@capacitor/preferences` (misma API) e importar lo existente una vez. |
 | Cámara | `input type="file"` | Funciona (hoja del sistema), pero `@capacitor/camera` es señal nativa fuerte para 4.2. |
 | Enlaces externos (blog, privacidad) | landing/blog | Abrirlos con `@capacitor/browser` (SFSafariViewController), nunca fuera. |
@@ -67,8 +66,7 @@ reporte; por eso no se hace en v1.
    entitlements de desarrollo/producción, emisor ES256 en el Worker y endpoint de prueba.
    Envía el mismo mensaje de las 08:00 que el push web; los tokens viven en el KV `CACHE`
    con prefijo `apns:` (no en D1). Falta ejecutar los secretos de abajo.
-3. **Sesión.** v1: solo clave de sync en iOS. Después: Google nativo + Sign in with
-   Apple. Borrado de cuenta dentro de la app.
+3. **Sesión.** email con código o clave de sync, igual que en la web. Borrado de cuenta dentro de la app.
 4. **Pulido de app, no de web.** Estado offline con reintento, navegación sin header de
    web, ajustes nativos, exportar copia del jardín a Archivos.
 5. **TestFlight** (interno, luego beta externa con revisión ligera) y **App Store**:
