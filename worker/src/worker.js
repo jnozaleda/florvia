@@ -1,4 +1,4 @@
-import { dueTasks, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
+import { dueTasks, nextWaits, whenLabel, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
 import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./apple.js";
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
 import { polarSale, tellSale } from "./purchase.js";
@@ -2441,27 +2441,44 @@ async function handleApns(request, env, headers, action) {
   return json({ ok: true }, 200, headers);
 }
 
-// Today's message for one garden, or null when there's nothing worth a notification.
-function dailyMessage(garden, weather, today, lat) {
+// Today's message for one garden, or null when there's nothing worth a notification. `before`: the waterings that were waiting for the
+// rain at the last push (rules.js nextWaits), to tell how each one ended. Returns { msg, waits }, with the ones still waiting.
+function dailyMessage(garden, weather, today, lat, before = {}) {
   const plants = garden.plants ?? [];
   const log = [...(garden.log ?? [])];
   log.push(...rainCredits(plants, log, weather, today, garden.deleted ?? {}));
-  const tasks = dueTasks(plants, log, weather, today, lat, 0).filter((t) => t.advice?.kind !== "skip");
+  const all = dueTasks(plants, log, weather, today, lat, 0, before);
+  const waiting = all.filter((t) => t.advice?.kind === "wait");
+  const waits = weather ? nextWaits(before, waiting, today) : before; // no forecast today: keep them for tomorrow
+  const tasks = all.filter((t) => t.advice?.kind !== "wait");
   const alerts = weatherAlerts(plants, weather, today);
   const checks = weatherChecks(plants, weather, today, garden.zoneSun ?? {}).filter((c) => c.title.startsWith("Riego automático") || c.title.startsWith("Calor: revisa"));
   const lines = [];
   const by = (type) => tasks.filter((t) => t.type === type).map((t) => plantLabel(t.plant));
   const list = (names) => (names.length > 4 ? `${names.slice(0, 4).join(", ")} y ${names.length - 4} más` : names.join(", ").replace(/, ([^,]*)$/, " y $1"));
   if (by("water").length) lines.push(`Regar: ${list(by("water"))}`);
+  // The waterings that depend on the rain, one line per reason with its plants.
+  const explain = (items, line) => {
+    const groups = new Map();
+    for (const [reason, plant] of items) groups.set(reason, [...(groups.get(reason) ?? []), plantLabel(plant)]);
+    for (const [reason, names] of groups) lines.push(line(reason, list(names), names.length));
+  };
+  const water = tasks.filter((t) => t.type === "water");
+  explain(water.filter((t) => before[t.plant.id] && t.advice).map((t) => [t.advice.text, t.plant]), (reason, names) => `${names}: ${reason.replace(/^./, (c) => c.toLowerCase())}`);
+  explain(waiting.map((t) => [`se esperan ${t.advice.mm} mm ${whenLabel(today, t.advice.on)}`, t.plant]), (reason, names) => `🌧️ Hoy no riegues ${names}: ${reason}`);
+  const rained = plants.map((p) => [before[p.id] && log.filter((e) => e.plantId === p.id && e.type === "water" && e.auto && e.date >= before[p.id].from).pop(), p])
+    .filter(([e, p]) => e && !all.some((t) => t.type === "water" && t.plant.id === p.id));
+  explain(rained.map(([e, p]) => [e.mm, p]), (mm, names, n) => `🌧️ Han caído ${mm} mm: ${names} ya no necesita${n > 1 ? "n" : ""} riego`);
   if (by("feed").length) lines.push(`Abonar: ${list(by("feed"))}`);
   for (const a of alerts) lines.push(`${a.icon} ${a.title}`);
   for (const c of checks) lines.push(c.title);
-  if (!lines.length) return null;
+  if (!lines.length) return { msg: null, waits };
   // The week's checklist («Esta semana en el jardín»): how many jobs are still open.
   const week = groupGardenTasks(monthTasks(plants, garden.log ?? [], today)).filter((x) => !x.done).length;
   if (week) lines.push(`Esta semana: ${week === 1 ? "1 tarea pendiente" : `${week} tareas pendientes`}`);
   const n = tasks.length;
-  return { title: n ? `Hoy en el jardín: ${n === 1 ? "1 tarea" : `${n} tareas`}` : "Aviso del tiempo para el jardín", body: lines.join("\n"), url: "./" };
+  const title = n ? `Hoy en el jardín: ${n === 1 ? "1 tarea" : `${n} tareas`}` : waiting.length && !alerts.length ? "Hoy no hace falta regar" : "Aviso del tiempo para el jardín";
+  return { msg: { title, body: lines.join("\n"), url: "./" }, waits };
 }
 const madridNow = () => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
@@ -2490,8 +2507,12 @@ async function sendDaily(env, onlyEndpoint = null, onlyToken = null) {
     if (!garden) continue;
     const cell = `${Math.round(rec.lat * 10)}:${Math.round(rec.lon * 10)}`;
     if (!weatherCache.has(cell)) weatherCache.set(cell, await fetchWeather({ lat: rec.lat, lon: rec.lon }).catch(() => null));
-    let msg = dailyMessage(garden, weatherCache.get(cell), date, rec.lat);
-    if (!msg && (onlyEndpoint || onlyToken)) msg = { title: "Florvia", body: "Hoy no hay nada pendiente en el jardín. Así se verá el aviso de las 8:00.", url: "./" };
+    const test = Boolean(onlyEndpoint || onlyToken);
+    const daily = dailyMessage(garden, weatherCache.get(cell), date, rec.lat, rec.waits ?? {});
+    let msg = daily.msg;
+    // Remembered with the subscription until tomorrow; the test button doesn't touch it.
+    if (!test && JSON.stringify(daily.waits) !== JSON.stringify(rec.waits ?? {})) await env.CACHE.put(name, JSON.stringify({ ...rec, waits: daily.waits }));
+    if (!msg && test) msg = { title: "Florvia", body: "Hoy no hay nada pendiente en el jardín. Así se verá el aviso de las 8:00.", url: "./" };
     if (!msg) continue;
     let status;
     try { status = rec.token ? await sendApns(rec.token, msg, env, rec) : await sendPush(rec.sub, msg, env); } catch (err) { console.error("push", rec.token ? "apns" : "web", err?.message); status = 0; }
@@ -2898,4 +2919,4 @@ export default {
 };
 
 // For the tests and tools/fichas-curadas.mjs: what a species sheet should be written with today, and how an AI answer becomes a stored sheet.
-export { infoFor, sanitize, sanitizeCalendar, splitSheet, referenceProvenance, CARE_SCHEMA, CALENDAR_SCHEMA };
+export { dailyMessage, infoFor, sanitize, sanitizeCalendar, splitSheet, referenceProvenance, CARE_SCHEMA, CALENDAR_SCHEMA };

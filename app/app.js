@@ -1,13 +1,13 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261017c";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261227d";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261017c";
-import { buildICS } from "./calendar.js?v=20261017c";
-import { scrubPlant } from "./clean.js?v=20261017c";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261017c";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261227a";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261227d";
+import { buildICS } from "./calendar.js?v=20261227d";
+import { scrubPlant } from "./clean.js?v=20261227d";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261227d";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261227d";
 import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
@@ -78,6 +78,19 @@ function applyRain() {
   if (!add.length) return;
   state.data.log.push(...add);
   save();
+}
+// Today's tasks, with the waterings that wait for the rain apart. What each one waits for is remembered on this phone (mj_waits), to say so
+// if the rain falls short; the 08:00 push keeps its own in the Worker.
+function todayTasks() {
+  const today = localToday();
+  const prev = store.get("mj_waits", {});
+  const all = dueTasks(state.data.plants, state.data.log, state.weather, today, here().lat, 0, prev);
+  if (state.weather) {
+    const next = nextWaits(prev, all, today);
+    if (JSON.stringify(next) !== JSON.stringify(prev)) store.set("mj_waits", next);
+  }
+  const waiting = all.filter((t) => t.advice?.kind === "wait");
+  return { tasks: all.filter((t) => t.advice?.kind !== "wait"), waiting, waitOn: Object.fromEntries(waiting.map((t) => [t.plant.id, t.advice.on])) };
 }
 async function loadWeather() {
   state.weather = null; state.weatherError = false;
@@ -301,7 +314,7 @@ function todayView() {
   let html = trialNudge() + draftCard() + emailCard() + keepCard() + upgradeBanner() + forecastCard(alerts) + irrigationRainCard(today) + irrigationCard();
 
   // Para hoy: overdue and due today (tomorrow onwards lives in «Próximos días»).
-  const tasks = dueTasks(plants, log, state.weather, today, here().lat, 0);
+  const { tasks, waiting, waitOn } = todayTasks();
   const rows = tasks.map((t) => `
     <div class="t-row">
       <span class="t-ico ${t.type}">${ICONS[TASK_ICON[t.type]]}</span>
@@ -309,11 +322,11 @@ function todayView() {
         <div class="t-title">${CARE[t.type].label} ${esc(plantLabel(t.plant))}</div>
         ${t.type === "feed" && t.plant.feedTypes?.[seasonOf(today, here().lat)] ? `<div class="feed-type">${esc(t.plant.feedTypes[seasonOf(today, here().lat)])}</div>` : ""}
         <div class="t-when ${t.days < 0 ? "late" : ""}">${[t.days < 0 ? relDue(t.days) : "", t.plant.zone].filter(Boolean).map(esc).join(" · ") || "Hoy"}</div>
-        ${t.advice ? `<div class="t-advice ${t.advice.kind}">${esc(t.advice.text)}${t.advice.kind === "skip" ? ` · <button type="button" class="link-inline" data-action="skip-rain" data-id="${t.plant.id}">Saltar</button>` : ""}</div>` : ""}
+        ${t.advice ? `<div class="t-advice ${t.advice.kind}">${esc(t.advice.text)}</div>` : ""}
       </div>
       <button type="button" class="t-check" data-action="log" data-type="${t.type}" data-id="${t.plant.id}" aria-label="Marcar como hecho: ${CARE[t.type].label} ${esc(plantLabel(t.plant))}">${ICONS.check}</button>
     </div>`).join("");
-  const upcoming = upcomingTasks(plants, log, today, here().lat, 7);
+  const upcoming = upcomingTasks(plants, log, today, here().lat, 7, waitOn);
   const firstNext = upcoming.find((d) => d.items.length);
   const empty = `<div class="t-empty"><span class="badge">${ICONS.check}</span><div><b>Nada pendiente hoy</b><span>${firstNext
     ? `Próxima tarea ${dayPhrase(firstNext.date, today)}: ${CARE[firstNext.items[0].type].label.toLowerCase()} ${esc(plantLabel(firstNext.items[0].plant))}`
@@ -321,7 +334,7 @@ function todayView() {
   html += tasks.length
     ? `<section class="card"><div class="sec">Para hoy <span class="meta">${tasks.length}</span></div>${rows}</section>`
     : `<section class="card">${empty}</section>`;
-  return html + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
+  return html + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
 }
 
 const TASK_ICON = { water: "droplet", feed: "flask" };
@@ -462,6 +475,14 @@ const ALERT_ICON = { "🥶": "snow", "🔥": "flame", "💨": "wind" };
 // "mañana", "el martes"
 const dayPhrase = (iso, today) => daysBetween(today, iso) === 1 ? "mañana" : `el ${fmtDate(iso, { weekday: "long" })}`;
 
+// «Hoy no hace falta regar»: waterings due that wait for the rain, and why. The tick is for who waters anyway.
+function rainWaitCard(waiting) {
+  if (!waiting.length) return "";
+  const rows = waiting.map((t) => `<div class="t-row"><span class="t-ico water">${ICONS["cloud-rain"]}</span><div class="body"><div class="t-title">${esc(plantLabel(t.plant))}</div><div class="t-when">${esc(t.advice.text)}</div></div>
+      <button type="button" class="t-check" data-action="log" data-type="water" data-id="${t.plant.id}" aria-label="La he regado igualmente: ${esc(plantLabel(t.plant))}">${ICONS.check}</button></div>`).join("");
+  return `<section class="card"><div class="sec">Hoy no hace falta regar <span class="meta">${waiting.length}</span></div>${rows}
+    <p class="muted small" style="margin:8px 0 0">Si no llueve lo suficiente, te pediremos que riegues.</p></section>`;
+}
 // «Saltado por la lluvia»: waterings the rain already did in the last two days. Folded to one line (names and the rain);
 // open it to see each one's next watering and undo it (the task comes back as due).
 let rainSkipOpen = false;
@@ -547,10 +568,10 @@ function upcomingCard(today, days) {
 
 // Grid view (optional, remembered): photo and name only; a dot shows watering late (red) or today
 // (blue). Without a photo, «Foto» picks one right there; the rest of the tile opens the plant.
-function photoTile(p, log, today) {
+function photoTile(p, log, today, waitOn) {
   const due = irrigated(p) ? null : nextDue(p, log, "water", today, here().lat);
   const n = due ? daysBetween(today, due) : null;
-  const dot = n === null || n > 0 ? "" : `<span class="tile-dot ${n < 0 ? "late" : "today"}" aria-label="${n < 0 ? "Riego atrasado" : "Regar hoy"}"></span>`;
+  const dot = waitOn[p.id] ? "" : n === null || n > 0 ? "" : `<span class="tile-dot ${n < 0 ? "late" : "today"}" aria-label="${n < 0 ? "Riego atrasado" : "Regar hoy"}"></span>`;
   return `<div class="tile-wrap">
     <button type="button" class="tile ${p.photo || p.refPhoto?.url || window.FlorviaArte ? "" : "empty"}" data-action="open-plant" data-id="${p.id}">
       ${p.photo || p.refPhoto?.url ? `<img src="${esc(p.photo || p.refPhoto.url)}" alt="" />` : `<span class="tile-ico gen">${genArt(p)}</span>`}${dot}${p.autoWater ? `<span class="tile-drip ${irrigated(p) ? "" : "off"}" aria-label="${irrigated(p) ? "Riego automático" : "Riego pausado"}">${ICONS.drip}</span>` : ""}<span class="tile-name">${esc(plantLabel(p))}</span>
@@ -565,6 +586,7 @@ function plantsView() {
   const today = localToday();
   const zones = [...new Set(plants.map((p) => p.zone || "Sin zona"))].sort((a, b) => a.localeCompare(b, "es"));
   plants.forEach(ensureRefPhoto);
+  const { waitOn } = todayTasks();
   const grid = store.get("mj_plants_view", "list") === "grid";
   let html = `<div class="view-toggle" role="radiogroup" aria-label="Vista">
     <button type="button" role="radio" aria-checked="${!grid}" aria-label="Lista" data-action="plants-view" data-view="list">${ICONS.listView}</button>
@@ -573,7 +595,7 @@ function plantsView() {
   for (const zone of zones) {
     const list = plants.filter((p) => (p.zone || "Sin zona") === zone).sort((a, b) => plantLabel(a).localeCompare(plantLabel(b), "es"));
     if (grid) {
-      html += `<div class="zone-title">${esc(zone)} · ${list.length}</div><div class="p-grid">${list.map((p) => photoTile(p, log, today)).join("")}</div>`;
+      html += `<div class="zone-title">${esc(zone)} · ${list.length}</div><div class="p-grid">${list.map((p) => photoTile(p, log, today, waitOn)).join("")}</div>`;
       continue;
     }
     const withIrrigation = list.some((p) => p.autoWater);
@@ -582,7 +604,7 @@ function plantsView() {
       // Next watering, coloured: late (red), today (blue), later (grey).
       const due = nextDue(p, log, "water", today, here().lat);
       const n = due ? daysBetween(today, due) : null;
-      const status = irrigated(p) ? `<span class="p-status auto">${ICONS.drip}Riego automático</span>` : n === null ? "" : n < 0
+      const status = irrigated(p) ? `<span class="p-status auto">${ICONS.drip}Riego automático</span>` : waitOn[p.id] ? `<span class="p-status">${ICONS["cloud-rain"]}Lluvia ${whenLabel(today, waitOn[p.id])}</span>` : n === null ? "" : n < 0
         ? `<span class="p-status late">${ICONS.droplet}Regar · atrasado ${-n === 1 ? "1 día" : `${-n} días`}</span>`
         : n === 0 ? `<span class="p-status today">${ICONS.droplet}Regar hoy</span>`
           : `<span class="p-status">${ICONS.droplet}Regar ${n === 1 ? "mañana" : `en ${n} días`}</span>`;
@@ -902,7 +924,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261017c";
+      sc.src = "vendor/qrcode.min.js?v=20261227d";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -1751,6 +1773,8 @@ function plantSheet(id) {
       return `<div class="n-row">${ico}<div class="body"><b>Riego automático</b><span>Para el programador: cada ${every} días en ${SEASON_LABEL[season].toLowerCase()}${autoHint(p, season)}</span></div></div>`;
     }
     if (due) {
+      const wait = type === "water" ? todayTasks().waiting.find((t) => t.plant.id === id) : null;
+      if (wait) return `<div class="n-row">${ico}<div class="body"><b>Hoy no hace falta regar</b><span>${esc(wait.advice.text)}</span></div><span class="tag">cada ${every} d${aiMark(isAiValue(p, `${season}.${type}`))}</span></div>`;
       const n = daysBetween(today, due);
       const kind = type === "feed" && p.feedTypes?.[season] ? `<span class="feed-type">${esc(p.feedTypes[season])} <span class="ai-mark">✦</span></span>` : "";
       return `<div class="n-row">${ico}<div class="body"><b class="${n < 0 ? "late" : ""}">${CARE[type].label} ${relDue(n).toLowerCase()}</b><span>${fmtDate(due, { weekday: "long", day: "numeric", month: "short" }).replace(/^./, (c) => c.toUpperCase())}</span>${kind}</div>` +
@@ -3312,7 +3336,6 @@ const actions = {
     render();
     if (d.reopen) plantSheet(d.id);
   },
-  "skip-rain": (d) => { addLog(d.id, "water", "Lluvia"); track("water_skip_rain"); render(); },
   "undo-log": (d) => { state.data.log = state.data.log.filter((e) => e.id !== d.log); save(); render(); },
   "task-toggle": (d) => {
     if (d.refs) return toggleTasks(d.refs.split(","));
