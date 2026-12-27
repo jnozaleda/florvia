@@ -3,7 +3,8 @@
 
 import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261227e";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261227e";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261227e";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261227f";
 import { buildICS } from "./calendar.js?v=20261227e";
 import { scrubPlant } from "./clean.js?v=20261227e";
 import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261227e";
@@ -1196,6 +1197,7 @@ async function loadMe() {
     const res = await fetch(`${API}/me`, { headers: aiHeaders() });
     if (!res.ok) return;
     me = await res.json();
+    store.set("mj_chat_on", Boolean(me.chat?.open));
     render();
     if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
   } catch {}
@@ -1388,6 +1390,195 @@ async function premiumIntent(choice) {
     track("premium_intent");
   } catch { premiumUi.error = "No se ha podido apuntar. Prueba otra vez."; }
   premiumSheet(premiumUi.reason, true);
+}
+
+// ---------- «Chat» about your plants ----------
+// The conversation stays on this phone (mj_chat); each message goes to the Worker (/chat) with the recent ones and a summary of the garden. The AI
+// only proposes changes: each one is a card, and nothing is saved until the person taps it. Only shown when the server says it is open (/me).
+const CHAT_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>`;
+const CHAT_KEEP = 40; // messages kept on the phone
+// A save cut short by closing the app can be tried again.
+const chat = { messages: store.get("mj_chat", []).map((m) => ({ ...m, actions: m.actions?.map((a) => (a.state === "saving" ? { ...a, state: "ask" } : a)) })), focus: "", photo: null, busy: false, error: "", run: 0, after: null };
+const chatOn = () => (me ? Boolean(me.chat?.open) : store.get("mj_chat_on", false));
+const chatLeft = () => (me?.chat?.open ? Math.max(0, me.chat.limit - me.chat.used) : null);
+function chatLeftText() {
+  const n = chatLeft();
+  if (n === null) return "Pregunta sobre tus plantas";
+  return me.chat.full ? `${n === 1 ? "Te queda 1 mensaje" : `Te quedan ${n} mensajes`} este mes` : `${n === 1 ? "Te queda 1 mensaje" : `Te quedan ${n} mensajes`} de prueba`;
+}
+// Photos are heavy: only the last two stay on the phone.
+function chatSave() {
+  chat.messages = chat.messages.slice(-CHAT_KEEP);
+  let photos = 0;
+  for (const m of [...chat.messages].reverse()) if (m.image && ++photos > 2) { delete m.image; m.hadImage = true; }
+  store.set("mj_chat", chat.messages);
+}
+const chatBottom = () => requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
+const CHAT_ERRORS = {
+  chat_trial: "Has usado tus mensajes de prueba. El plan con chat todavía no se puede contratar.",
+  chat_month: "Has usado todos los mensajes de este mes. Se renuevan el día 1.",
+  closed: "El chat no está disponible ahora mismo.",
+  limit: "Se ha alcanzado el límite de hoy. Prueba mañana.",
+  quota: "La IA está saturada. Prueba dentro de un rato.",
+  timeout: "Está tardando demasiado. Prueba otra vez.",
+  network: "Sin conexión. Prueba otra vez.",
+  off: "La IA está apagada en este móvil. Enciéndela en Ajustes → Asistente IA.",
+};
+// Where a new plant goes when the person hasn't said: like the usual alta, the place of the last one.
+const chatPlace = () => ({ ...PLACE_DEFAULTS, ...store.get("mj_last_place", {}), indoor: false, season: seasonOf(localToday(), here().lat) });
+function chatView() {
+  const n = state.data.plants.length;
+  if (!chat.messages.length) {
+    const some = state.data.plants.find((p) => p.id === chat.focus) ?? state.data.plants[0];
+    const ideas = n ? ["¿Qué tengo que regar esta semana?", `¿Cómo está ${plantLabel(some)}?`, "Me voy 10 días, ¿qué dejo hecho?", "¿Tengo que proteger algo del frío?"] : ["¿Qué planta me recomiendas para empezar?", "Quiero añadir un romero", "¿Cómo sé si riego de más?"];
+    return `<div class="chat"><h2 class="chat-hi">¿Qué quieres saber de tus plantas?</h2>
+      <p class="muted">${n ? `Conozco ${n === 1 ? "tu planta" : `tus ${n} plantas`}, sus riegos y el tiempo que viene en ${esc(here().name)}.` : "Aún no tienes plantas. Puedo ayudarte a elegir la primera y añadirla."} También puedes mandarme una foto o pedirme que añada una planta o apunte un riego.</p>
+      <section class="card chat-ideas">${ideas.map((q) => `<button type="button" data-action="chat-example" data-q="${esc(q)}">${esc(q)}<span class="chev">${ICONS.chevron}</span></button>`).join("")}</section></div>`;
+  }
+  const card = (a, m, i) => {
+    const c = actionCard(a, { plantById, place: chatPlace(), today: localToday() });
+    const gone = a.type !== "add" && !a.plantIds.some(plantById);
+    const foot = a.state === "done" ? `<div class="ca-done">${ICONS.circleCheck}${a.type === "add" ? "Añadida" : "Guardado"}${a.newId && plantById(a.newId) ? `<button type="button" class="link-btn" data-action="open-plant" data-id="${a.newId}">Ver ficha</button>` : ""}</div>`
+      : a.state === "no" ? `<div class="ca-done muted">No se ha guardado</div>`
+      : gone ? `<div class="ca-done muted">Esa planta ya no está</div>`
+      : a.state === "saving" ? `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Preparando su ficha: unos segundos…</div>`
+      : `${a.error ? `<p class="ai-status warn">${esc(a.error)}</p>` : ""}<div class="row"><button type="button" class="btn small" data-action="chat-do" data-m="${m}" data-i="${i}">${c.button}</button><button type="button" class="btn small secondary" data-action="chat-no" data-m="${m}" data-i="${i}">No</button></div>`;
+    return `<section class="card chat-act"><div class="ca-head">${ICONS[c.icon] ?? ""}<b>${esc(c.title)}</b></div>${c.lines.map((l, k) => `<span class="${k ? "muted small" : ""}">${esc(l)}</span>`).join("")}${foot}</section>`;
+  };
+  return `<div class="chat"><button type="button" class="link-btn chat-new" data-action="chat-new">Nuevo chat</button>
+    ${chat.messages.map((m, k) => (m.role === "user"
+      ? `<div class="chat-me">${m.image ? `<img src="${esc(m.image)}" alt="Tu foto" />` : m.hadImage ? `<small>Foto</small>` : ""}${m.text ? esc(m.text).replace(/\n/g, "<br>") : ""}</div>`
+      : `<div class="chat-ai">${replyHtml(m.text)}</div>${(m.actions ?? []).map((a, i) => card(a, k, i)).join("")}`)).join("")}
+    ${chat.busy ? `<div class="chat-dots" role="status" aria-label="Escribiendo"><i></i><i></i><i></i></div>` : ""}
+    ${chat.error ? `<p class="ai-status warn">${esc(CHAT_ERRORS[chat.error] ?? "No he podido contestar. Prueba otra vez.")}</p>${["chat_trial", "chat_month", "closed", "off"].includes(chat.error) ? "" : `<button type="button" class="btn small secondary chat-retry" data-action="chat-retry">Reintentar</button>`}` : ""}
+    <p class="muted small chat-foot">La IA puede equivocarse. No guarda nada en tu jardín sin que lo confirmes.</p></div>`;
+}
+// The writing bar is outside <main>, so redrawing the screen (the weather arrives, a sync) doesn't lose what is being typed.
+function chatBar() {
+  const bar = $("chatBar");
+  bar.hidden = state.tab !== "chat";
+  document.body.classList.toggle("in-chat", !bar.hidden);
+  if (bar.hidden) return;
+  const about = plantById(chat.focus);
+  $("chatExtra").innerHTML = `${about ? `<button type="button" class="chip on" data-action="chat-unfocus" aria-label="Dejar de hablar de ${esc(plantLabel(about))}">Hablando de: ${esc(plantLabel(about))} ${ICONS.x}</button>` : ""}${chat.photo ? `<span class="chat-thumb"><img src="${chat.photo}" alt="Foto para enviar" /><button type="button" data-action="chat-nophoto" aria-label="Quitar la foto">${ICONS.x}</button></span>` : ""}`;
+  $("chatSendBtn").disabled = chat.busy;
+}
+function chatConsentSheet() {
+  openSheet(`<div class="sheet-head"><h2>Antes de empezar</h2></div>
+    <p>El chat lo contesta una inteligencia artificial: <b>Claude, de Anthropic</b>. Si no está disponible, contesta <b>Google Gemini</b> (o Cloudflare, cuando se prepara la ficha de una planta que añades).</p>
+    <section class="card"><div class="sec">Qué se envía con cada mensaje</div>
+      <p class="muted small">Lo que escribas, las fotos que mandes y los últimos mensajes de la conversación. También un resumen de tu jardín: tus plantas, sus zonas y sus notas, los últimos riegos y abonados, tu ciudad y el tiempo que viene.</p>
+      <p class="muted small">La conversación se queda en este móvil y Florvia no la guarda en su servidor. Google puede usar lo que recibe para mejorar sus productos, así que no escribas datos personales.</p></section>
+    <p class="muted small"><a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
+    <div class="sheet-actions"><button type="button" class="btn block" data-action="chat-accept">Permitir</button><button type="button" class="btn block secondary" data-action="close">Ahora no</button></div>`, "chat-consent");
+}
+// text = null → sends the last message again (after an error).
+async function chatSend(text) {
+  if (chat.busy) return;
+  const said = String(text ?? "").trim().slice(0, 1500);
+  if (text !== null && !said && !chat.photo) return;
+  if (store.get("mj_chat_ok", false) !== true) { chat.after = () => chatSend(text); return chatConsentSheet(); }
+  if (aiOff()) { chat.error = "off"; return render(), chatBottom(); }
+  if (text !== null) {
+    if (chat.messages.at(-1)?.role === "user") chat.messages.pop(); // the one before got no answer: this one takes its place
+    chat.messages.push({ role: "user", text: said, ...(chat.photo && { image: chat.photo }) });
+    chat.photo = null;
+    $("chatText").value = "";
+    autogrow($("chatText"));
+  }
+  if (chat.messages.at(-1)?.role !== "user") return;
+  const run = (chat.run += 1);
+  chat.busy = true;
+  chat.error = "";
+  chatSave();
+  render(); chatBottom();
+  try {
+    const garden = gardenSummary({ plants: state.data.plants, log: state.data.log, zoneSun: zoneSun(), weather: state.weather, loc: here(), today: localToday(), focus: chat.focus, isAi: isAiValue });
+    const res = await fetch(`${API}/chat`, { method: "POST", signal: AbortSignal.timeout(90000), headers: aiHeaders(), body: JSON.stringify({ ...garden, messages: turnsFor(chat.messages, plantById) }) })
+      .catch((err) => { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error ?? "ai");
+    if (me?.chat) me.chat.used = out.used;
+    if (run !== chat.run) return; // «Nuevo chat» was tapped meanwhile
+    chat.messages.push({ role: "assistant", text: out.reply, actions: (out.actions ?? []).map((a) => ({ ...a, state: "ask" })) });
+  } catch (err) {
+    if (run !== chat.run) return;
+    chat.error = err.message;
+    if (["chat_trial", "chat_month"].includes(err.message) && me?.chat) me.chat.used = me.chat.limit;
+  }
+  chat.busy = false;
+  chatSave();
+  render();
+  if (state.tab === "chat") chatBottom();
+}
+// Saves one proposal, once the person has tapped it.
+async function chatDo(m, i) {
+  const a = chat.messages[m]?.actions?.[i];
+  if (!a || ["done", "no", "saving"].includes(a.state)) return;
+  a.error = "";
+  const today = localToday();
+  if (a.type === "add") return chatAddPlant(a, chat.messages.slice(0, m).reverse().find((x) => x.image)?.image);
+  const plants = a.plantIds.map(plantById).filter(Boolean);
+  if (!plants.length) return render();
+  if (a.type === "log") {
+    const date = addDays(today, -a.daysAgo);
+    const time = a.daysAgo ? {} : { time: new Date().toTimeString().slice(0, 5) };
+    for (const p of plants) {
+      if (["water", "feed"].includes(a.care) && state.data.log.some((e) => e.plantId === p.id && e.type === a.care && e.date === date)) continue; // already noted that day
+      state.data.log.push({ id: uid(), plantId: p.id, type: a.care, date, ...time, note: a.note ?? "" });
+    }
+    if (a.care === "water") track("water_done");
+    if (a.care === "feed") track("feed_done");
+  } else {
+    const season = seasonOf(today, here().lat);
+    for (const p of plants) {
+      if (a.nick) p.nick = a.nick;
+      if (a.zone) p.zone = a.zone;
+      if ("inPot" in a) p.inPot = a.inPot;
+      if ("indoor" in a) { p.indoor = a.indoor; if (a.indoor) p.rainReaches = false; }
+      if (a.waterDays) { if (p.seasons?.[season]) { p.seasons[season].water = a.waterDays; withCurrentIntervals(p); } else p.waterEvery = a.waterDays; }
+      if (a.note) p.notes = [p.notes, a.note].filter(Boolean).join("\n");
+    }
+  }
+  a.state = "done";
+  track("chat_action");
+  save(); chatSave(); render();
+}
+// A plant added from the chat goes through the same steps as the usual alta: limit of the free plan, email, care sheet and calendar.
+async function chatAddPlant(a, photo) {
+  if (plantLimitHit()) return premiumSheet("plants");
+  if (askEmail(a.name, () => { closeSheet(); chatAddPlant(a, photo); })) return;
+  a.state = "saving";
+  render();
+  const w = { ...blankWizard(), ...chatPlace(), name: a.name, species: a.species, nick: a.nick ?? "" };
+  for (const k of ["zone", "inPot", "indoor"]) if (k in a) { w[k] = a[k]; w.touched[k] = true; }
+  try {
+    applyCareToWizard(w, await requestCare(a.species ? altQuery({ commonName: a.name, species: a.species }) : a.name));
+    w.refPhoto = await Promise.race([refPhoto(w.species), new Promise((r) => setTimeout(() => r(null), 2500))]);
+    if (plantLimitHit()) { a.state = "ask"; render(); return premiumSheet("plants"); }
+    const plant = plantFrom(w, a.usePhoto && photo ? photo : null);
+    state.data.plants.push(plant);
+    Object.assign(a, { state: "done", newId: plant.id });
+    track(`plant_add_ai|${String(a.name).slice(0, 60).replace(/\|/g, " ")}`);
+    track("chat_action");
+    save(); chatSave(); render();
+    fetchCalendarFor(plant.id);
+  } catch (err) {
+    a.state = "ask";
+    a.error = err.message === "not_plant" ? AI_ERRORS.not_plant : "No he podido preparar su ficha. Prueba otra vez, o añádela desde Plantas con el botón +.";
+    chatSave(); render();
+  }
+}
+// With the keyboard open the bar sits right on top of it and the tabs are hidden (Safari doesn't move fixed elements by itself).
+{
+  const vv = window.visualViewport;
+  const fit = () => document.body.style.setProperty("--kb", `${vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0}px`);
+  vv?.addEventListener("resize", fit);
+  vv?.addEventListener("scroll", fit);
+  document.addEventListener("focusin", (e) => { if (e.target.id === "chatText" && matchMedia("(pointer: coarse)").matches) { document.body.classList.add("typing"); fit(); } });
+  // Tapping «Enviar» or the camera keeps the keyboard: otherwise the bar would move down before the tap lands and miss the button.
+  $("chatBar").addEventListener("mousedown", (e) => { if (e.target.id !== "chatText") e.preventDefault(); });
+  document.addEventListener("focusout", (e) => { if (e.target.id === "chatText") document.body.classList.remove("typing"); });
 }
 
 // ---------- Comments («Enviar un comentario») and technical errors ----------
@@ -1650,27 +1841,30 @@ async function upgradePlants() {
 }
 
 function render() {
+  if (state.tab === "chat" && !chatOn()) state.tab = "today";
   const loc = state.loc ?? DEFAULT_LOC;
   $("placeBtn").innerHTML = `${ICONS.pin}${esc(loc.name)}`;
   // Header: the tab's name, with today's date under «Hoy» and the count under «Plantas».
   const n = state.data.plants.length;
-  $("title").textContent = { today: "Hoy", plants: "Plantas", more: "Ajustes" }[state.tab] ?? "Florvia";
+  $("title").textContent = { today: "Hoy", plants: "Plantas", chat: "Chat", more: "Ajustes" }[state.tab] ?? "Florvia";
   // «Hoy» sits on the picture of the season (img/estilo), fading into the page; the subtitle says which season it is.
   const season = seasonOf(localToday(), here().lat);
   document.body.dataset.season = state.tab === "today" ? SEASON_ART[season] : "";
   $("subtitle").textContent = state.tab === "today"
     ? `${fmtDate(localToday(), { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · ${SEASON_LABEL[season]}`
-    : state.tab === "plants" ? (n === 1 ? "1 planta" : `${n} plantas`) : "Florvia";
+    : state.tab === "plants" ? (n === 1 ? "1 planta" : `${n} plantas`) : state.tab === "chat" ? chatLeftText() : "Florvia";
   // Plan mark next to the title: Premium (paid, given or Noza's), or the days left of the free month; nothing for the free plan.
   const pill = $("planPill");
   const pillText = !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
   pill.hidden = !pillText;
   pill.innerHTML = pillText ? `✦ ${pillText}` : "";
   document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
-  $("fab").hidden = state.tab === "more";
+  $("fab").hidden = ["more", "chat"].includes(state.tab);
+  document.querySelector('.tabbar [data-tab="chat"]').hidden = !chatOn();
   // Dot on Ajustes while some plant sheet has improvements to fetch.
   document.querySelector('.tabbar [data-tab="more"]').classList.toggle("has-dot", pendingUpgrades().length > 0);
-  $("main").innerHTML = state.tab === "plants" ? plantsView() : state.tab === "more" ? moreView() : todayView();
+  $("main").innerHTML = state.tab === "plants" ? plantsView() : state.tab === "more" ? moreView() : state.tab === "chat" ? chatView() : todayView();
+  chatBar();
   if (sheet.open && SHEET_VIEWS[sheet.dataset.view]) SHEET_VIEWS[sheet.dataset.view]();
 }
 
@@ -1843,6 +2037,7 @@ function plantSheet(id) {
     ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>Foto de referencia · ${esc(p.refPhoto.credit)}</figcaption></figure>`) : ""}
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${aiStrip(p)}
+    ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>Pregunta por ${esc(plantLabel(p))}</b><span class="muted small">Abre el chat con esta planta</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
     ${nexts.length ? `<section class="card next-care">${p.seasons ? seasonArt(season, "crea nc-art") : ""}<div class="sec">${p.seasons ? `Ahora · ${SEASON_LABEL[season].toLowerCase()}` : "Ahora"}</div>${nexts.join("")}${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])} <span class="ai-mark">✦</span></span></div>` : ""}${nextLine}</section>` : ""}
     <section class="card reg"><div class="acts">
       ${Object.entries(CARE).filter(([type]) => type !== "task").map(([type, c]) => {
@@ -2475,7 +2670,7 @@ function aiConsentSheet() {
     <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Claude, de Anthropic</b>. Si Claude no está disponible, los envía a <b>Google Gemini</b> o a Cloudflare.</p>
     <section class="card"><div class="sec">Qué se envía, solo cuando la usas</div>
       <p class="muted small">El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.</p>
-      <p class="muted small">Google puede usar las consultas que recibe para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. No enviamos tus notas, tu historial completo ni tu clave.</p></section>
+      <p class="muted small">Google puede usar las consultas que recibe para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. Fuera del chat no enviamos tus notas ni tu historial, y nunca tu clave.</p></section>
     <p class="muted small">Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
     <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">Permitir</button><button type="button" class="btn block secondary" data-action="ai-decline">Ahora no</button></div>`, "ai-consent");
 }
@@ -2644,15 +2839,16 @@ async function aiFill(query) {
 let wiz = null;
 const PLACE_DEFAULTS = { zone: "", inPot: true, rainReaches: true };
 
+const blankWizard = () => ({
+  step: 1, name: "", ai: "idle", aiError: "", care: null, touched: {},
+  ...PLACE_DEFAULTS, ...store.get("mj_last_place", {}),
+  species: "", seasons: structuredClone(DEFAULT_SEASONS), frostSensitive: false, notes: "", newZone: false, sun: "", size: "medium", sunNeed: "", sunSensitive: false, indoor: false,
+  autoWater: false,
+});
 function newPlantWizard() {
   if (plantLimitHit()) return premiumSheet("plants");
   draftPhoto = null;
-  wiz = {
-    step: 1, name: "", ai: "idle", aiError: "", care: null, touched: {},
-    ...PLACE_DEFAULTS, ...store.get("mj_last_place", {}),
-    species: "", seasons: structuredClone(DEFAULT_SEASONS), frostSensitive: false, notes: "", newZone: false, sun: "", size: "medium", sunNeed: "", sunSensitive: false, indoor: false,
-  };
-  wiz.autoWater = false;
+  wiz = blankWizard();
   track("add_start");
   renderWizard();
 }
@@ -3142,6 +3338,24 @@ async function wizLookup() {
 // Plant just added straight from the photo (banner with «Deshacer» in its sheet), and the plant to mention when asking to install.
 let justAdded = null;
 let installAskFor = null;
+// A finished alta → the plant that is saved (also for the ones added from the chat).
+function plantFrom(w, photo) {
+  const zone = w.zone.trim();
+  const plant = {
+    id: uid(), created: localToday(), name: w.name, nick: (w.nick ?? "").trim(), species: w.species, zone, refPhoto: w.refPhoto ?? undefined,
+    seasons: w.seasons, rainReaches: w.rainReaches && !w.indoor, inPot: w.inPot,
+    indoor: Boolean(w.indoor), ...(w.group ? { group: w.group } : {}),
+    frostSensitive: w.frostSensitive, autoWater: w.autoWater, notes: w.notes, tips: w.tips, feedTypes: w.feedTypes, photo,
+  };
+  if (w.ai === "done" && w.care) { plant.ai = aiSnapshot(w.care); plant.minTemp = w.care.minTemp ?? null; plant.info = infoFields(w.care); }
+  if (w.sunNeed || w.sunSensitive) { plant.sunNeed = w.sunNeed || "partial"; plant.sunSensitive = w.sunSensitive; }
+  plant.sun = w.sun || "";
+  plant.size = w.size || "";
+  // With the AI, the calendar (version 4) arrives in the background; by hand, nothing to fetch.
+  plant.careVersion = w.ai === "done" ? 3 : CARE_VERSION;
+  withCurrentIntervals(plant);
+  return plant;
+}
 function wizSave(auto = false) {
   if (wiz.ai === "loading") return;
   wiz.nick = $("wizNick")?.value ?? wiz.nick;
@@ -3154,19 +3368,7 @@ function wizSave(auto = false) {
   }, () => { saveDraft(current); wiz = null; })) return;
   track(`${wiz.ai === "done" ? "plant_add_ai" : "plant_add_manual"}|${String(wiz.name ?? "").slice(0, 60).replace(/\|/g, " ")}`);
   const zone = wiz.zone.trim();
-  const plant = {
-    id: uid(), created: localToday(), name: wiz.name, nick: ($("wizNick")?.value ?? wiz.nick ?? "").trim(), species: wiz.species, zone, refPhoto: wiz.refPhoto ?? undefined,
-    seasons: wiz.seasons, rainReaches: wiz.rainReaches && !wiz.indoor, inPot: wiz.inPot,
-    indoor: Boolean(wiz.indoor), ...(wiz.group ? { group: wiz.group } : {}),
-    frostSensitive: wiz.frostSensitive, autoWater: wiz.autoWater, notes: wiz.notes, tips: wiz.tips, feedTypes: wiz.feedTypes, photo: draftPhoto,
-  };
-  if (wiz.ai === "done" && wiz.care) { plant.ai = aiSnapshot(wiz.care); plant.minTemp = wiz.care.minTemp ?? null; plant.info = infoFields(wiz.care); }
-  if (wiz.sunNeed || wiz.sunSensitive) { plant.sunNeed = wiz.sunNeed || "partial"; plant.sunSensitive = wiz.sunSensitive; }
-  plant.sun = wiz.sun || "";
-  plant.size = wiz.size || "";
-  // With the AI, the calendar (version 4) arrives in the background; by hand, nothing to fetch.
-  plant.careVersion = wiz.ai === "done" ? 3 : CARE_VERSION;
-  withCurrentIntervals(plant);
+  const plant = plantFrom(wiz, draftPhoto);
   store.set("mj_last_place", { zone, inPot: wiz.inPot, rainReaches: wiz.rainReaches });
   // A plant that came shared brings its calendar: no need to ask the AI for it.
   const sharedCal = wiz.sharedCalendar?.tasks?.length ? wiz.sharedCalendar : null;
@@ -3352,6 +3554,22 @@ const actions = {
   "ai-toggle": () => { if (aiNeedsOk()) return aiConsentSheet(); store.set("mj_ai_off", !aiOff()); render(); },
   "open-upgrades": () => upgradesSheet(),
   noop: () => {},
+  "chat-plant": (d) => {
+    if (!confirmDiscard()) return;
+    closeSheet();
+    chat.focus = d.id;
+    state.tab = "chat";
+    track("chat_open");
+    render(); chatBottom(); $("chatText").focus();
+  },
+  "chat-unfocus": () => { chat.focus = ""; render(); },
+  "chat-example": (d, el) => chatSend(el.dataset.q),
+  "chat-retry": () => chatSend(null),
+  "chat-new": () => { if (!confirm("¿Empezar un chat nuevo? Este se borra.")) return; chat.messages = []; chat.run += 1; chat.busy = false; chat.error = ""; chat.focus = ""; chatSave(); render(); },
+  "chat-nophoto": () => { chat.photo = null; chatBar(); },
+  "chat-accept": () => { store.set("mj_chat_ok", true); if (isNative) store.set("mj_ai_ok", true); store.set("mj_ai_asked", true); closeSheet(); render(); const next = chat.after; chat.after = null; next?.(); },
+  "chat-do": (d) => chatDo(+d.m, +d.i),
+  "chat-no": (d) => { const a = chat.messages[+d.m]?.actions?.[+d.i]; if (a && a.state !== "done" && a.state !== "saving") { a.state = "no"; chatSave(); render(); } },
   log: (d) => {
     let note = "";
     if (d.type === "note" || d.type === "treat") {
@@ -3729,7 +3947,7 @@ const actions = {
 
 document.addEventListener("click", (e) => {
   const tab = e.target.closest(".tabbar button");
-  if (tab) { state.tab = tab.dataset.tab; render(); return; }
+  if (tab) { state.tab = tab.dataset.tab; render(); if (state.tab === "chat") { track("chat_open"); chatBottom(); } else scrollTo(0, 0); return; }
   if (e.target.closest("#placeBtn")) return placeSheet();
   const el = e.target.closest("[data-action]");
   if (el && actions[el.dataset.action]) {
@@ -3766,6 +3984,13 @@ document.addEventListener("change", async (e) => {
     diagRead();
     diag.photo = await shrinkPhoto(file, 900).catch(() => null) ?? diag.photo;
     return diagSheet();
+  }
+  if (e.target.id === "chatPhoto" && e.target.files[0]) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    chat.photo = await shrinkPhoto(file).catch(() => null);
+    if (!chat.photo) toast("No se ha podido abrir esa foto");
+    return chatBar();
   }
   if (e.target.id === "firstPhotoInput" && e.target.files[0]) {
     const file = e.target.files[0];
@@ -3808,6 +4033,7 @@ document.addEventListener("change", async (e) => {
 });
 
 document.addEventListener("submit", (e) => {
+  if (e.target.id === "chatBar") { e.preventDefault(); return chatSend($("chatText").value); }
   if (e.target.id === "mailForm" || e.target.id === "codeForm") {
     e.preventDefault();
     const f = new FormData(e.target);

@@ -3,6 +3,7 @@ import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./app
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
 import { polarSale, tellSale } from "./purchase.js";
 import { accountsReport } from "./accounts.js";
+import { chatAccess, chatUsed, takeMessage, returnMessage, readChat, chatPrompt, cleanAnswer, CHAT_SCHEMA, CHAT_MAX_BODY } from "./chat.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -219,33 +220,41 @@ function claudeSchema(s) {
 }
 // Takes one of today's Claude calls. Counted in D1 in a single statement (not in KV, whose reads can be a minute old), because each one costs
 // money: if it can't be counted, Claude isn't called.
+// The chat has a cap of its own (CHAT_DAILY_LIMIT, «name» = "chat"), so a long conversation doesn't leave the rest of the app without Claude.
 let claudeReady = false;
-async function takeClaude(env) {
-  const limit = Number(env.CLAUDE_DAILY_LIMIT) || 0;
+async function takeClaude(env, name = "") {
+  const setting = name === "chat" ? "CHAT_DAILY_LIMIT" : "CLAUDE_DAILY_LIMIT";
+  const limit = Number(env[setting]) || 0;
   if (!env.DB || limit <= 0) return false;
   if (!claudeReady) { await env.DB.prepare("CREATE TABLE IF NOT EXISTS claude_calls (day TEXT PRIMARY KEY, n INTEGER NOT NULL)").run(); claudeReady = true; }
-  const row = await env.DB.prepare("INSERT INTO claude_calls (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(new Date().toISOString().slice(0, 10), limit).first();
+  const row = await env.DB.prepare("INSERT INTO claude_calls (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(`${name ? `${name}:` : ""}${new Date().toISOString().slice(0, 10)}`, limit).first();
   if (!row) return false; // already at the cap: nothing was added
-  if (row.n >= limit) await alertOnce(env, null, "claude-cap", "Florvia · Claude ha llegado a su tope de hoy", `Hoy ya se han hecho las ${limit} consultas a Claude permitidas (CLAUDE_DAILY_LIMIT).\nHasta mañana responde el siguiente de la lista (Gemini). La app sigue funcionando.\nPara cambiar el tope: CLAUDE_DAILY_LIMIT en worker/wrangler.toml y «npx wrangler deploy». Aviso único por día.`);
+  if (row.n >= limit) await alertOnce(env, null, `claude-cap${name && `-${name}`}`, `Florvia · Claude ha llegado a su tope de hoy${name === "chat" ? " en el chat" : ""}`, `Hoy ya se han hecho las ${limit} consultas a Claude permitidas${name === "chat" ? " en el chat" : ""} (${setting}).\nHasta mañana responde el siguiente de la lista (Gemini). La app sigue funcionando.\nPara cambiar el tope: ${setting} en worker/wrangler.toml y «npx wrangler deploy». Aviso único por día.`);
   return true;
 }
-async function askClaude(env, { system = "", prompt, image = "", schema, model = CLAUDE_MODEL, maxTokens = 8000, timeout = 40000 }, meta = {}) {
+// `turns` (the chat) = a whole conversation instead of one question: [{ role, content, image? }], the last one from the person. The system text and
+// the conversation so far are kept in Claude's cache for 5 minutes, so the next message pays a small part of what was already read.
+async function askClaude(env, { system = "", prompt, image = "", turns = null, schema, model = CLAUDE_MODEL, maxTokens = 8000, timeout = 40000, cap = "" }, meta = {}) {
   if (!env.ANTHROPIC_API_KEY) throw new Error("no ANTHROPIC_API_KEY");
-  if (!(await takeClaude(env))) throw new Error("claude: tope diario propio");
+  if (!(await takeClaude(env, cap))) throw new Error("claude: tope diario propio");
+  const keep = turns ? { cache_control: { type: "ephemeral" } } : {};
+  const list = turns ?? [{ role: "user", content: prompt, image }];
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY.trim(), "anthropic-version": "2026-10-21" },
     body: JSON.stringify({
       model, max_tokens: maxTokens, // includes what the model thinks before answering
-      ...(system && { system }),
-      messages: [{ role: "user", content: [...(image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }] : []), { type: "text", text: prompt }] }],
+      ...(system && { system: turns ? [{ type: "text", text: system, ...keep }] : system }),
+      messages: list.map((m, i) => ({ role: m.role, content: [...(m.image ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: m.image } }] : []), { type: "text", text: m.content, ...(i === list.length - 1 && keep) }] })),
       output_config: { effort: env.CLAUDE_EFFORT || "low", format: { type: "json_schema", schema: claudeSchema(schema) } },
     }),
     signal: AbortSignal.timeout(timeout),
   });
   if (!res.ok) throw new Error(`claude ${res.status}: ${(await res.text()).slice(0, 1500)}`);
   const out = await res.json();
-  meta.tin = Number(out?.usage?.input_tokens) || 0;
+  const read = Number(out?.usage?.cache_read_input_tokens) || 0;
+  meta.tin = (Number(out?.usage?.input_tokens) || 0) + (Number(out?.usage?.cache_creation_input_tokens) || 0) + read;
+  meta.cached = read;
   meta.tout = Number(out?.usage?.output_tokens) || 0;
   // Anything but a normal end (cut short, declined, not matching the schema) is not a usable answer.
   if (out?.stop_reason !== "end_turn") throw new Error(`claude stop: ${out?.stop_reason}`);
@@ -308,7 +317,7 @@ const providers = {
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
       body: JSON.stringify({
         ...(system && { systemInstruction: { parts: [{ text: system }] } }),
-        contents: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        contents: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [...(m.image ? [{ inline_data: { mime_type: "image/jpeg", data: m.image } }] : []), { text: m.content }] })),
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, temperature: 0.2, maxOutputTokens: 4000 },
       }),
       signal: AbortSignal.timeout(22000), // a hung model must not eat the app's whole wait: fall to the next one
@@ -827,6 +836,7 @@ const EVENTS = ["app_open", "plant_add_ai", "plant_add_manual", "water_done", "w
   "open_installed_ios", "open_installed_android", "open_installed_other", "open_browser_ios", "open_browser_android", "open_browser_other",
   "add_start", "add_sheet", "add_draft", "add_draft_resume", "add_draft_discard", "add_auto", "add_undo", "add_from_link", "first_photo",
   "install_view", "install_later", "install_handoff", "install_claimed", "keep_view", "keep_dismiss",
+  "chat_open", "chat_action", // opened the chat; saved something the chat proposed
   "email_view", "email_sent", "email_ok", "email_later"]; // the email asked when the first plant is saved
 // The alta funnel and the install split in «Uso de la app»: distinct real people who did each step in the period.
 const FUNNEL = [["app_open", "Abrieron la app"], ["add_start", "Empezaron a añadir una planta"], ["add_sheet", "Vieron su ficha"], ["plant_add", "Añadieron una planta"]];
@@ -1739,7 +1749,9 @@ async function handleMe(request, env, headers) {
   const [suggest, identify, diagnose] = await Promise.all([monthlyUse(env, p, ["suggest"]), monthlyUse(env, p, ["identify"]), monthlyUse(env, p, ["diagnose"])]);
   const lifetimeLeft = Math.max(0, 25 - ((await env.DB.prepare("SELECT COUNT(*) AS n FROM entitlements WHERE plan = 'lifetime'").first())?.n ?? 0));
   const paid = p.garden ? await env.DB.prepare("SELECT plan, source, until, note FROM entitlements WHERE garden = ? AND source <> 'invite'").bind(p.garden).first() : null;
+  const chat = chatAccess(env, p);
   return json({
+    chat: chat.open ? { open: true, full: chat.full, limit: chat.limit, used: await chatUsed(env, chat) } : { open: false },
     plan: p.plan, source: p.source, premium: p.premium, enforced: p.live, start: p.start,
     limits: publicLimits(p.limits), used: { suggest, identify, diagnose }, synced: Boolean(p.garden), lifetimeLeft, email: await hasEmail(env, p.garden),
     payments: await paymentsOpen(env, p), sandbox: env.POLAR_ENV !== "production", applePayments: appleOpen(env),
@@ -2716,6 +2728,46 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
   return aiFail(env, ctx, request, "diagnose", lastErr, headers, quotaHit);
 }
 
+// ---------- «Chat» about the person's plants (POST /chat; the rules are in chat.js) ----------
+// Neither the messages nor the photos are kept: only that there was a call and how many tokens it used.
+async function handleChat(request, env, headers, ctx) {
+  if (!authorized(request, env)) return json({ error: "code" }, 401, headers);
+  const text = await request.text();
+  if (text.length > CHAT_MAX_BODY) return json({ error: "too_big" }, 413, headers);
+  let input;
+  try { input = readChat(JSON.parse(text)); } catch { input = null; }
+  if (!input) return json({ error: "input" }, 400, headers);
+  const access = chatAccess(env, await planOf(env, request));
+  if (!access.open) return json({ error: "closed" }, 403, headers);
+  // Someone trying it also counts against the daily limit of their connection, like the rest of the AI.
+  if (!access.full && !(await takeQuota(request, env, ctx))) { recordAi(env, ctx, "limit", 0, request, "chat"); return json({ error: "limit" }, 429, headers); }
+  if (!(await takeMessage(env, access))) return json({ error: access.full ? "chat_month" : "chat_trial", limit: access.limit }, 402, headers);
+  const { system, turns } = chatPrompt(input, (p) => { const i = infoFor(speciesKey(p.species), p.name); return [i.reference, GROUPS[i.group]?.text].filter(Boolean).join("\n"); });
+  const t0 = Date.now();
+  const quotaHit = [];
+  let lastErr;
+  for (const spec of photoChain(env)) {
+    const [kind, model] = spec.split(":");
+    const usage = {};
+    try {
+      const out = kind === "claude"
+        ? await askClaude(env, { system, turns, schema: CHAT_SCHEMA, model: model || undefined, maxTokens: 4000, timeout: 40000, cap: "chat" }, usage)
+        : await providers.gemini(env, [{ role: "system", content: system }, ...turns], CHAT_SCHEMA, "chat", model || undefined, usage);
+      const answer = cleanAnswer(out, input);
+      recordAi(env, ctx, "call", Date.now() - t0, request, "chat", usage);
+      noteQuota(env, ctx, quotaHit);
+      console.log("chat ok", spec, Date.now() - t0, "ms", usage.tin, "in", usage.cached ?? 0, "cached", usage.tout, "out");
+      return json({ ...answer, used: await chatUsed(env, access), limit: access.limit }, 200, headers);
+    } catch (err) {
+      console.error("chat failed", spec, err?.message);
+      lastErr = err;
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
+    }
+  }
+  await returnMessage(env, access);
+  return aiFail(env, ctx, request, "chat", lastErr, headers, quotaHit);
+}
+
 // Strict validators for anything that comes from a client and is shown to someone else (shared copies).
 // They build new objects from allowed types and values only: strings are clipped, numbers are numbers,
 // enums are checked, photo URLs must be data images or come from the photo sources we use.
@@ -2894,6 +2946,7 @@ export default {
     if (pathname === "/usage/delete" && request.method === "POST") return handleUsageDelete(request, env, headers);
     if (pathname === "/identify" && request.method === "POST") return handleIdentify(request, env, headers, ctx);
     if (pathname === "/diagnose" && request.method === "POST") return handleDiagnose(request, env, headers, ctx);
+    if (pathname === "/chat" && request.method === "POST") return handleChat(request, env, headers, ctx);
     if (pathname === "/share" && request.method === "POST") return handleShareCreate(request, env, headers);
     const shared = pathname.match(/^\/share\/([a-z0-9]+)$/);
     if (shared && request.method === "GET") return handleShareGet(env, headers, shared[1]);

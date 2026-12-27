@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS internal (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);
 -- Names Noza gave to people (person id = garden hash, or device hash when not synced).
 CREATE TABLE IF NOT EXISTS labels (id TEXT PRIMARY KEY, label TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
--- Calls to Claude per day (UTC), for its cap CLAUDE_DAILY_LIMIT. The Worker creates this table by itself.
+-- Calls to Claude per day (UTC), for its cap CLAUDE_DAILY_LIMIT (and «chat:» + day, for CHAT_DAILY_LIMIT). The Worker creates this table by itself.
 CREATE TABLE IF NOT EXISTS claude_calls (day TEXT PRIMARY KEY, n INTEGER NOT NULL);
 
 -- Comments sent from the app (Ajustes → Enviar comentario) and technical errors reported by the app.
@@ -150,3 +150,6 @@ CREATE INDEX IF NOT EXISTS idx_email_sends_day ON email_sends(day);
 CREATE TABLE IF NOT EXISTS garden_moves (old TEXT PRIMARY KEY, new TEXT NOT NULL, ts INTEGER NOT NULL);
 -- Wrong access codes per connection (hash) and hour, so the code can't be guessed (guardCode in worker.js, which also creates the table). Kept 1 day.
 CREATE TABLE IF NOT EXISTS code_tries (id TEXT NOT NULL, hour TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, hour));
+-- Chat messages used per person (src/chat.js, which also creates the table). id = garden or device hash; period = YYYY-MM, or «trial». Only the
+-- count: the conversation is never stored.
+CREATE TABLE IF NOT EXISTS chat_use (id TEXT NOT NULL, period TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, period));
