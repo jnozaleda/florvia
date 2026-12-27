@@ -2630,7 +2630,9 @@ function newPlantWizard() {
 // Cached per species on this device (the first cache, mj_ref_photos, could hold non-commercial photos).
 const REF_CACHE = "mj_ref_photos2";
 const REF_LICENSES = { "cc0": "CC0", "cc-by": "CC BY", "cc-by-sa": "CC BY-SA" };
+const WIKI_LICENSE = /^(cc0|public domain|pd\b|cc by(-sa)? \d)/i; // «LicenseShortName» of Commons; «CC BY-NC…» and fair use don't match
 const refUsable = (ph) => ph?.medium_url && REF_LICENSES[ph.license_code];
+const refCredit = (author, site, lic) => [author, site, lic].filter(Boolean).join(" · ");
 async function refPhoto(species) {
   const key = String(species ?? "").trim();
   if (!key) return null;
@@ -2646,13 +2648,21 @@ async function refPhoto(species) {
       const d = await fetch(`https://api.inaturalist.org/v1/taxa/${taxon.id}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json());
       ph = (d.results?.[0]?.taxon_photos ?? []).map((t) => t.photo).find(refUsable);
     }
-    if (refUsable(ph)) found = { url: ph.medium_url, credit: `${ph.attribution.replace(/^\(c\)\s*/, "").replace(/,.*$/, "")} · iNaturalist · ${REF_LICENSES[ph.license_code]}`, source: "inaturalist", lic: ph.license_code };
+    if (refUsable(ph)) found = { url: ph.medium_url, credit: refCredit(String(ph.attribution ?? "").replace(/^\(c\)\s*/, "").replace(/,.*$/, "").replace(/^no rights reserved$/i, ""), "iNaturalist", REF_LICENSES[ph.license_code]), source: "inaturalist", lic: ph.license_code };
   } catch {}
   if (!found) {
     for (const lang of ["es", "en"]) {
       try {
         const w = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(key.replace(/ /g, "_"))}`, { signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : null));
-        if (w?.thumbnail?.source) { found = { url: w.thumbnail.source, credit: "Wikipedia", source: "wikipedia" }; break; }
+        const file = w?.thumbnail?.source && (w.originalimage?.source ?? "").split("?")[0].split("/").pop();
+        if (!file) continue;
+        const q = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles=File:${encodeURIComponent(decodeURIComponent(file))}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json());
+        const meta = Object.values(q.query?.pages ?? {})[0]?.imageinfo?.[0]?.extmetadata ?? {};
+        const lic = meta.LicenseShortName?.value ?? "";
+        if (!WIKI_LICENSE.test(lic)) continue;
+        const author = (new DOMParser().parseFromString(meta.Artist?.value ?? "", "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+        found = { url: w.thumbnail.source, credit: refCredit(author, "Wikipedia", lic), source: "wikipedia", lic };
+        break;
       } catch {}
     }
   }
@@ -2661,7 +2671,7 @@ async function refPhoto(species) {
 }
 // Plants saved before this (or by hand) get their reference photo the first time their sheet opens.
 function ensureRefPhoto(p) {
-  const old = p.refPhoto?.source === "inaturalist" && !p.refPhoto.lic; // saved before checking the licence: choose it again
+  const old = p.refPhoto && !p.refPhoto.lic; // saved before checking the licence: choose it again
   if (p.photo || !p.species || (p.refPhoto !== undefined && !old)) return;
   p.refPhoto = null;
   refPhoto(p.species).then((ph) => {
