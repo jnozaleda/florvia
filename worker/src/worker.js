@@ -2,6 +2,7 @@ import { dueTasks, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGa
 import { verifyGoogleToken } from "./google.js";
 import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./apple.js";
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
+import { polarSale, tellSale } from "./purchase.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -1815,7 +1816,14 @@ async function verifyPolarWebhook(request, raw, secret) {
   }
   return false;
 }
-async function handlePolarWebhook(request, env, headers) {
+// A new purchase → email and push to Noza (purchase.js). In the background: if it fails, the purchase itself is already saved.
+function notifySale(env, ctx, sale) {
+  if (!sale || !env.EMAIL || !env.NOTIFY_EMAIL) return;
+  ctx.waitUntil(tellSale(env, sale, {
+    who: (garden) => personCode(env, "", garden), email: (subject, text) => sendAdminEmail(env, subject, text), push: (title, text) => pushAdmin(env, title, text),
+  }).catch((err) => console.error("sale notify", err?.message)));
+}
+async function handlePolarWebhook(request, env, headers, ctx) {
   const raw = await request.text();
   if (!(await verifyPolarWebhook(request, raw, (env.POLAR_WEBHOOK_SECRET ?? "").trim()))) return json({ error: "signature" }, 401, headers);
   if (!env.DB) return json({ error: "db" }, 500, headers);
@@ -1844,13 +1852,14 @@ async function handlePolarWebhook(request, env, headers) {
   } else if (type === "subscription.revoked" || type === "order.refunded") {
     await revoke();
   }
+  notifySale(env, ctx, polarSale(type, d, kind, garden, env.POLAR_ENV !== "production"));
   return json({ ok: true }, 200, headers);
 }
 
 // ---------- Payments in the iPhone app (App Store; the rules are in apple.js) ----------
 // The app sends its purchases (/apple/sync, with the garden key) and Apple says when something changes (/apple/webhook). Both bring them
 // signed by Apple, and that signature is all that counts.
-async function handleAppleSync(request, env, headers) {
+async function handleAppleSync(request, env, headers, ctx) {
   if (!env.DB) return json({ error: "db" }, 500, headers);
   if (!appleOpen(env)) return json({ error: "closed" }, 403, headers);
   const garden = await keyGarden(request);
@@ -1864,15 +1873,15 @@ async function handleAppleSync(request, env, headers) {
   let body;
   try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
   const list = (x) => (Array.isArray(x) ? x : []).filter((s) => typeof s === "string" && s.length < 20000);
-  try { return json({ ok: true, active: await appleSync(env, garden, list(body?.signed), body?.move === true, list(body?.renewals)) }, 200, headers); }
+  try { return json({ ok: true, active: await appleSync(env, garden, list(body?.signed), body?.move === true, list(body?.renewals), (sale) => notifySale(env, ctx, sale)) }, 200, headers); }
   catch (err) { console.error("apple sync", err?.message); return json({ error: "store" }, 502, headers); }
 }
-async function handleAppleWebhook(request, env, headers) {
+async function handleAppleWebhook(request, env, headers, ctx) {
   if (!env.DB || !appleOpen(env)) return json({ error: "config" }, 500, headers);
   let body;
   try { body = await request.json(); } catch { return json({ error: "input" }, 400, headers); }
   // An error doesn't answer 200 on purpose: Apple sends the notice again later.
-  try { await appleNotice(env, body?.signedPayload); }
+  try { await appleNotice(env, body?.signedPayload, (sale) => notifySale(env, ctx, sale)); }
   catch (err) { console.error("apple webhook", err?.message); return json({ error: "notice" }, String(err?.message).startsWith("jws:") ? 401 : 502, headers); }
   return json({ ok: true }, 200, headers);
 }
@@ -2828,11 +2837,11 @@ export default {
     if (pathname === "/push/admin" && request.method === "POST") return handleAdminPush(request, env, headers);
     if (pathname === "/me" && request.method === "GET") return handleMe(request, env, headers);
     if (pathname === "/premium/intent" && request.method === "POST") return handlePremiumIntent(request, env, headers, ctx);
-    if (pathname === "/apple/sync" && request.method === "POST") return handleAppleSync(request, env, headers);
-    if (pathname === "/apple/webhook" && request.method === "POST") return handleAppleWebhook(request, env, headers);
+    if (pathname === "/apple/sync" && request.method === "POST") return handleAppleSync(request, env, headers, ctx);
+    if (pathname === "/apple/webhook" && request.method === "POST") return handleAppleWebhook(request, env, headers, ctx);
     if (pathname === "/polar/checkout" && request.method === "POST") return handlePolarCheckout(request, env, headers);
     if (pathname === "/polar/portal" && request.method === "POST") return handlePolarPortal(request, env, headers);
-    if (pathname === "/polar/webhook" && request.method === "POST") return handlePolarWebhook(request, env, headers);
+    if (pathname === "/polar/webhook" && request.method === "POST") return handlePolarWebhook(request, env, headers, ctx);
     if (pathname === "/feedback" && request.method === "GET") return handleFeedbackList(request, env, headers);
     if (pathname === "/feedback/status" && request.method === "POST") return handleFeedbackStatus(request, env, headers);
     if (pathname === "/error" && request.method === "POST") return handleError(request, env, headers, ctx);

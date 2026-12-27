@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS entitlements (
   garden TEXT PRIMARY KEY, plan TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual',
   since INTEGER NOT NULL, until INTEGER, note TEXT NOT NULL DEFAULT ''
 );
+-- Purchases Noza has already been told about (worker/src/purchase.js), so each one is told once. The Worker creates this table by itself.
+CREATE TABLE IF NOT EXISTS purchase_alerts (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);
 -- Who tapped «Quiero Premium» (interest test before payments exist).
 CREATE TABLE IF NOT EXISTS premium_intent (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, src TEXT NOT NULL,
