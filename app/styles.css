@@ -908,7 +908,7 @@ label.link-btn { cursor: pointer; }
 .tile-ico.gen { position: absolute; inset: 0; }
 .tile-ico.gen svg, .thumb.gen svg, .p-top .p-thumb .gen-art svg { width: 100%; height: 100%; }
 .next-care { overflow: hidden; }
-.nc-art { position: relative; display: block; height: 74px; margin: -16px -16px 12px; background-size: cover; background-position: center; }
+.nc-art { position: relative; display: block; height: 74px; margin: -16px -16px 12px; background-size: cover; background-position: center; overflow: hidden; }
 .tile-add { z-index: 2; background: rgba(0, 0, 0, 0.55); color: #fff; }
 /* «Hoy»: la misma cabecera que la portada (verde con luz entre hojas y una hoja dibujada), con la estación en el subtítulo */
 body[data-season]:not([data-season=""])::before { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; height: calc(env(safe-area-inset-top) + 206px); background: #0b3320 url(/explorar/img/luz-entre-hojas.webp) center 30% / cover; border-radius: 0 0 30px 30px; }
