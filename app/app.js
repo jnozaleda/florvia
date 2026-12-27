@@ -1,14 +1,14 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { setSky } from "./sky.js?v=20261227e";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261227e";
+import { setSky } from "./sky.js?v=20261227f";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261227f";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261227e";
-import { buildICS } from "./calendar.js?v=20261227e";
-import { scrubPlant } from "./clean.js?v=20261227e";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261227e";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261227e";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261227f";
+import { buildICS } from "./calendar.js?v=20261227f";
+import { scrubPlant } from "./clean.js?v=20261227f";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261227f";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261227f";
 import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
@@ -520,10 +520,12 @@ function irrigationRainCard(today) {
 // Without a chosen location the weather (and the rain adjustments) is Madrid's, not the garden's.
 function locationNudge() {
   if (state.loc) return "";
-  return `<section class="card"><div class="sec">¿Dónde está tu jardín?</div>
-    <p class="muted small">Ahora ves el tiempo de Madrid. Con tu ubicación los riegos se ajustan a la lluvia que cae de verdad donde tú estás.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-action="locate">Usar mi ubicación</button><button type="button" class="btn small secondary" data-action="open-place">Buscar ciudad</button><button type="button" class="btn small secondary" data-action="keep-madrid">Es Madrid</button></div></section>`;
+  return locationCard(`Ahora ves el tiempo de Madrid${store.get("mj_push", false) ? ", y el aviso de las 8:00 también lo usa" : ""}. Con tu ubicación los riegos se ajustan a la lluvia que cae de verdad donde tú estás.`);
 }
+// `from`: the sheet to go back to once the place is chosen ("push" = «Aviso diario»); empty = just close.
+const locationCard = (text, from = "") => `<section class="card"><div class="sec">¿Dónde está tu jardín?</div>
+    <p class="muted small">${text}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn small" data-action="locate" data-from="${from}">Usar mi ubicación</button><button type="button" class="btn small secondary" data-action="open-place" data-from="${from}">Buscar ciudad</button><button type="button" class="btn small secondary" data-action="keep-madrid" data-from="${from}">Es Madrid</button></div></section>`;
 
 // «Hecho hoy»: what was logged today, folded into one line; each entry can be undone.
 let doneOpen = false;
@@ -925,7 +927,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261227e";
+      sc.src = "vendor/qrcode.min.js?v=20261227f";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -986,15 +988,18 @@ async function subscribeApns() {
 }
 function pushSheet(message = null) {
   const on = store.get("mj_push", false);
+  // Without a place the server would use Madrid's weather: it is asked first, and to those who turned the push on before this was asked.
+  const where = state.loc ? "" : locationCard(on ? "Ahora el aviso usa el tiempo de Madrid. Elige tu ubicación para que acierte con la lluvia, el calor y las heladas." : "El aviso depende de la lluvia, el calor y las heladas de tu zona. Elige tu ubicación para activarlo.", "push");
   if (isNative) {
     const token = nativeToken();
     openSheet(`<div class="sheet-head"><h2>Aviso diario</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
       <p>Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.</p>
       ${message ? `<p class="ai-status ${/No |Sin |Error|error/.test(message) ? "warn" : "ok"}">${esc(message)}</p>` : ""}
-      ${on && token ? `<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">Para ${esc(here().name)}. Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
+      ${where}
+      ${on && token ? `<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">${state.loc ? `Para ${esc(state.loc.name)}. ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
         <button class="btn block secondary" data-action="push-test">Enviar un aviso de prueba</button>
         <button class="btn block danger-text" data-action="push-off">Desactivar el aviso</button>`
-      : `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
+      : where ? "" : `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
         <button class="btn block" data-action="push-on">Activar aviso diario</button>`}
       ${apnsEnv === "sandbox" ? `<p class="muted small">Entorno de pruebas: con la app de TestFlight el aviso puede no llegar.</p>` : ""}`);
     return;
@@ -1006,10 +1011,10 @@ function pushSheet(message = null) {
     <p>Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.</p>
     ${message ? `<p class="ai-status ${/No |Sin /.test(message) ? "warn" : "ok"}">${esc(message)}</p>` : ""}
     ${!supported || (ios && !standalone) ? `<p class="ai-status warn">${ios ? "En iPhone, los avisos solo funcionan con la app instalada: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono." : "Este navegador no admite avisos."}</p>`
-      : on ? `<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">Para ${esc(here().name)}. Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
+      : on ? `${where}<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">${state.loc ? `Para ${esc(state.loc.name)}. ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
         <button class="btn block secondary" data-action="push-test">Enviar un aviso de prueba</button>
         <button class="btn block danger-text" data-action="push-off">Desactivar el aviso</button>`
-      : `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
+      : where || `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
         <button class="btn block" data-action="push-on">Activar aviso diario</button>`}`);
 }
 
@@ -2420,12 +2425,16 @@ function placeSheet() {
   $("placeQuery").focus();
 }
 
+let placeFrom = ""; // the sheet that asked for the place (locationCard)
 function setLoc(loc) {
+  const back = placeFrom;
+  placeFrom = "";
   state.loc = loc;
   store.set("mj_loc", loc);
   if (store.get("mj_push", false)) (isNative ? subscribeApns() : subscribePush()).catch(() => {});
   closeSheet();
   loadWeather();
+  if (back === "push") pushSheet();
 }
 
 function download(name, text, type) {
@@ -3297,8 +3306,8 @@ const actions = {
   "open-plant": (d) => { if (confirmDiscard()) plantSheet(d.id); },
   close: leaveSheet,
   "retry-weather": loadWeather,
-  "open-place": placeSheet,
-  "keep-madrid": () => setLoc({ ...DEFAULT_LOC }),
+  "open-place": (d) => { placeFrom = d.from ?? ""; placeSheet(); },
+  "keep-madrid": (d) => { placeFrom = d.from ?? ""; setLoc({ ...DEFAULT_LOC }); },
   "coords-save": () => {
     const c = parseCoords($("placeCoords").value);
     if (!c) { const e = $("placeCoordsErr"); e.textContent = "No entiendo esas coordenadas. Escribe latitud y longitud, por ejemplo 36.7213, -4.4214."; e.hidden = false; return; }
@@ -3432,6 +3441,7 @@ const actions = {
   },
   "open-push": () => pushSheet(),
   "push-on": async () => {
+    if (!state.loc) return pushSheet();
     pushSheet("Activando…");
     try {
       if (isNative) {
@@ -3679,7 +3689,8 @@ const actions = {
     state.data.log = state.data.log.filter((e) => e.plantId !== d.id);
     save(); closeSheet(); render();
   },
-  locate: () => {
+  locate: (d) => {
+    if (d.from !== undefined) placeFrom = d.from; // the button inside «Ubicación» keeps where it came from
     if (!navigator.geolocation) return alert("Este navegador no permite obtener la ubicación.");
     navigator.geolocation.getCurrentPosition(
       (pos) => setLoc({ name: "Mi ubicación", lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2) }),
