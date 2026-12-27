@@ -910,9 +910,24 @@ label.link-btn { cursor: pointer; }
 .next-care { overflow: hidden; }
 .nc-art { position: relative; display: block; height: 74px; margin: -16px -16px 12px; background-size: cover; background-position: center; overflow: hidden; }
 .tile-add { z-index: 2; background: rgba(0, 0, 0, 0.55); color: #fff; }
-/* «Hoy»: la misma cabecera que la portada (verde con luz entre hojas y una hoja dibujada), con la estación en el subtítulo */
-body[data-season]:not([data-season=""])::before { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; height: calc(env(safe-area-inset-top) + 206px); background: #0b3320 url(/explorar/img/luz-entre-hojas.webp) center 30% / cover; border-radius: 0 0 30px 30px; }
-body[data-season]:not([data-season=""])::after { content: ""; position: absolute; z-index: -1; pointer-events: none; right: 0; top: calc(env(safe-area-inset-top) + 8px); width: 154px; height: 190px; overflow: hidden; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-width='1.2'%3E%3Cpath d='M20 90C20 50 45 20 85 12c0 40-25 70-65 78z'/%3E%3Cpath d='M20 90C40 62 58 42 85 12'/%3E%3C/svg%3E") left center / 190px 190px no-repeat; opacity: .22; transform: rotate(8deg); transform-origin: right top; }
+/* «Hoy»: la imagen de la estación (img/estilo) con el tiempo de este momento encima (sky.js). La textura se multiplica por --tint, que es
+   lo más claro que puede quedar el fondo: así el texto blanco se lee en las cuatro estaciones. --veil es la sombra detrás del texto. */
+.sky { display: none; position: absolute; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; overflow: hidden; height: calc(env(safe-area-inset-top) + 206px); border-radius: 0 0 30px 30px; background: var(--tint) var(--tex) center / cover; background-blend-mode: multiply; }
+body[data-season]:not([data-season=""]) .sky { display: block; }
+body[data-season="invierno"] { --tint: #4b6d8e; --veil: #0c2038; --tex: url(/img/estilo/invierno.webp); --art: url(/img/estilo/invierno.svg); }
+body[data-season="primavera"] { --tint: #37804f; --veil: #082a16; --tex: url(/img/estilo/primavera.webp); --art: url(/img/estilo/primavera.svg); }
+body[data-season="verano"] { --tint: #8f630b; --veil: #4d2f04; --tex: url(/img/estilo/verano.webp); --art: url(/img/estilo/verano.svg); }
+body[data-season="otono"] { --tint: #ad5426; --veil: #3d1606; --tex: url(/img/estilo/otono.webp); --art: url(/img/estilo/otono.svg); }
+.sky > *, .sky::before, .sky::after { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Dibujo de la estación, a la derecha y suave */
+.sky::before { content: ""; left: auto; width: min(62%, 380px); right: max(0px, calc(50% - 310px)); background: var(--art) right top / cover no-repeat; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%); mask-image: linear-gradient(90deg, transparent, #000 55%); }
+.sky::after { content: ""; inset: calc(max(18px, env(safe-area-inset-top)) + 12px) auto auto calc(50% - min(50%, 280px) - 40px); width: min(100%, 420px); height: 74px; background: radial-gradient(closest-side, var(--veil), transparent); opacity: .64; }
+.sky[data-wx="cloud"] .sky-dim { background: rgba(43, 54, 64, .24); }
+.sky[data-wx="cloud-rain"] .sky-dim { background: rgba(20, 37, 58, .4); }
+.sky[data-wx="snow"] .sky-dim { background: rgba(34, 54, 77, .2); }
+.sky[data-wx="fog"] .sky-dim { background: rgba(38, 50, 58, .55); }
+.sky[data-wx="cloud-storm"] .sky-dim { background: rgba(12, 21, 38, .5); }
+.sky.night .sky-night { background: rgba(5, 12, 30, .65); }
 /* Nada se sale por los lados (la hoja girada de la cabecera, por ejemplo): sin scroll horizontal */
 html { overflow-x: clip; }
 body[data-season]:not([data-season=""]) .top { padding-bottom: 52px; color: #fff; }
@@ -920,7 +935,7 @@ body[data-season]:not([data-season=""]) main .card { background: #fff; }
 @media (prefers-color-scheme: dark) { body[data-season]:not([data-season=""]) main .card { background: #1c1c1e; } }
 body[data-season]:not([data-season=""]) h1#title { color: #fff; }
 body[data-season]:not([data-season=""]) .subtitle { color: rgba(251, 249, 244, .8); }
-body[data-season]:not([data-season=""]) .place { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+body[data-season]:not([data-season=""]) .place { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: #fff; }
 body[data-season]:not([data-season=""]) .plan-pill { background: rgba(255, 255, 255, .16); color: #f3e3a6; }
 /* La app no se amplía con dos dedos ni con doble toque (como una app nativa); el tamaño de letra del sistema sigue funcionando */
 html, body { touch-action: pan-x pan-y; }
