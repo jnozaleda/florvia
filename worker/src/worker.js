@@ -3,6 +3,7 @@ import { verifyGoogleToken } from "./google.js";
 import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./apple.js";
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
 import { polarSale, tellSale } from "./purchase.js";
+import { accountsReport } from "./accounts.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
@@ -1390,7 +1391,19 @@ async function handleStats2(request, env, headers) {
   retention.cohorts = Object.entries(retention.cohorts).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([week, b]) => ({ week, ...b }));
   const kindOf = (id) => (id === "anon" ? "anon" : id.length === 16 ? "garden" : "device");
   const emails = await emailsByGarden(env);
-  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls }))
+  // Who is on the free plan, in the free month, paying… (accounts.js), with the same rules as planOf.
+  const firstDay = {};
+  for (const r of rows) if (!firstDay[r.person] || r.day < firstDay[r.person]) firstDay[r.person] = r.day;
+  const marked = new Set(((await env.DB.prepare("SELECT id FROM internal").all()).results ?? []).map((i) => i.id));
+  const start = await paywallStart(env);
+  const accounts = await accountsReport(env, {
+    people: Object.keys(people), firstDay, today, isInternal: (id) => marked.has(id) || internalPeople.has(id),
+    trialEnd: (day) => addDaysIso(day > start ? day : start, TRIAL_DAYS),
+  }).catch((err) => { console.error("accounts", err?.message); return null; }); // the rest of the report goes on without it
+  // The accounts with a plan, also those without recent use, so each can be named.
+  const payers = Object.entries(accounts?.plans ?? {}).filter(([, a]) => ["paid", "gift", "test"].includes(a.plan))
+    .map(([id, a]) => ({ id, code: id.slice(0, 4).toUpperCase(), kind: kindOf(id), label: labels[id] ?? "", email: emails[id] ?? "", ...a }));
+  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls, account: accounts?.plans[p.id] ?? null }))
     .sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : b.activeDays - a.activeDays));
   // The last 24 hours (UTC hour starts, the app shows them in local time): opens and distinct people, real use only.
   const hourStart = Math.floor(Date.now() / 3600000) * 3600000 - 23 * 3600000;
@@ -1420,6 +1433,7 @@ async function handleStats2(request, env, headers) {
     me: { internal: (mine.results ?? []).length > 0, code: (who.garden || who.device || "").slice(0, 4).toUpperCase() },
     days: dayList.map((d) => ({ ...days[d], people: days[d].people.size })),
     people: list,
+    accounts: accounts && { counts: accounts.counts, kinds: accounts.kinds, perMonth: accounts.perMonth, list: payers },
     tests: { events: tests.events, ai: tests.ai, byBucket: tests.byBucket, people: tests.people.size },
     topics,
   }, 200, headers);

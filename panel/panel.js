@@ -288,6 +288,36 @@ function webCard() {
     <p class="muted small">${crawled}</p>
     <p class="muted small">Una <b>visita</b> es una persona en un día: si lee tres guías, cuenta una vez por cada página y una sola vez en el total. Sin cookies. Quien use un bloqueador de anuncios o «no rastrear» no aparece. Los robots se separan por cómo se identifican y solo se ven los que ejecutan JavaScript (Googlebot sí; muchos otros no): uno que se haga pasar por navegador cuenta como persona.</p></section>`;
 }
+// «Cuentas»: how many people are on each plan, and what each paying one pays (list price; the Worker's accounts.js).
+const euros = (n) => n.toLocaleString("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+const PERIOD = { monthly: "al mes", yearly: "al año", lifetime: "una sola vez" };
+const STORE = { polar: "web (Polar)", apple: "iPhone (Apple)" };
+const dayOf = (ms) => fmtDate(new Date(ms).toISOString().slice(0, 10), { day: "numeric", month: "short", year: "numeric" });
+const personName = (p) => p.label || p.email || `${p.kind === "garden" ? "Jardín" : p.kind === "device" ? "Móvil" : "Sin identificar"} ${p.code}`;
+function planText(a) {
+  if (!a) return "";
+  if (a.plan === "free") return "Gratis";
+  if (a.plan === "trial") return `Mes gratis hasta el ${fmtDate(a.ends)}`;
+  if (a.plan === "gift") return "Premium regalado";
+  return `${a.plan === "test" ? "Compra de prueba" : "De pago"} · ${a.price == null ? "plan sin identificar" : `${euros(a.price)} ${PERIOD[a.period]}`}`;
+}
+function accountsCard() {
+  const a = usage?.accounts;
+  if (!a) return "";
+  const c = a.counts;
+  const row = (label, n, small = "") => `<div class="u-row"><span>${label}</span><b>${n}${small ? `<small>${small}</small>` : ""}</b></div>`;
+  const kinds = [[a.kinds.monthly, "mensual"], [a.kinds.yearly, "anual"], [a.kinds.lifetime, "de por vida"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(" · ");
+  const order = { paid: 0, gift: 1, test: 2 };
+  const list = [...a.list].sort((x, y) => order[x.plan] - order[y.plan] || (y.price ?? 0) - (x.price ?? 0));
+  return `<section class="card"><div class="sec">Cuentas <span class="meta">ahora mismo</span></div>
+    <div class="u-tiles"><div><span>Gratis</span><b>${c.free}</b></div><div><span>Mes gratis</span><b>${c.trial}</b></div><div><span>De pago</span><b>${c.paid}</b></div></div>
+    ${row("Ingresos al mes por suscripciones", euros(a.perMonth), kinds)}
+    ${c.gift ? row("Premium regalado", c.gift) : ""}
+    ${c.test ? row("Compras de prueba", c.test, "no cuentan como de pago") : ""}
+    <div class="sec" style="margin-top:14px">Quién tiene Premium</div>
+    ${list.length ? list.map((p) => `<div class="u-person"><span class="u-garden">${esc(personName(p))}<small>${esc([STORE[p.from], p.renews ? "se renueva sola" : p.until ? `termina el ${dayOf(p.until)}` : ""].filter(Boolean).join(" · "))}</small></span><b>${esc(planText(p))}</b></div>`).join("") : `<p class="muted small">Todavía nadie.</p>`}
+    <p class="muted small">Son precios de lista, antes de impuestos y comisiones. En los ingresos, un plan anual cuenta como la doceava parte, y no entran los planes de por vida ni las suscripciones canceladas. Lo cobrado de verdad está en Polar y en App Store Connect.</p></section>`;
+}
 function intentCard() {
   const i = usage?.intent;
   if (!i) return "";
@@ -338,7 +368,6 @@ function usageView() {
   const row = (icon, label, n, small = "") => `<div class="u-row">${ICONS[icon]}<span>${label}</span><b>${n}${small ? `<small>${small}</small>` : ""}</b></div>`;
   const t = usage.tests;
   const buckets = Object.entries(t.byBucket).map(([k, n]) => `${n} ${BUCKET_LABEL[k] ?? k}`).join(" · ");
-  const nameOf = (p, i) => esc(p.label || p.email || `${p.kind === "garden" ? "Jardín" : p.kind === "device" ? "Móvil" : "Sin identificar"} ${p.code}`);
   show(`<p class="ai-status ok">Solo uso real desde el ${fmtDate(usage.cleanStart)}. Tus pruebas y tus dispositivos se cuentan aparte.</p>
     <div class="group-title">Cómo llega la gente</div>
     ${webCard()}
@@ -367,6 +396,7 @@ function usageView() {
     <div class="group-title">Qué piden</div>
     ${topicsCard()}
     <div class="group-title">Premium y acceso</div>
+    ${accountsCard()}
     ${intentCard()}
     <div class="group-title">Inteligencia artificial</div>
     <section class="card"><div class="sec">Inteligencia artificial <span class="meta ai-mark">✦ 30 días</span></div>
@@ -392,7 +422,7 @@ function usageView() {
       ${adminPushMsg ? `<p class="ai-status ${/No |Sin /.test(adminPushMsg) ? "warn" : "ok"}">${esc(adminPushMsg)}</p>` : ""}</section>
     <div class="group-title">Detalle y ajustes</div>
     <section class="card"><div class="sec">Personas</div>
-      ${people.length ? people.map((p) => `<button type="button" class="u-person" data-action="usage-label" data-id="${esc(p.id)}" data-name="${esc(p.label)}"><span class="u-garden">${nameOf(p)}</span><b>${p.activeDays} ${p.activeDays === 1 ? "día" : "días"}<small>desde ${fmtDate(p.first)} · última ${fmtDate(p.last)} · ${p.opens} aperturas · ${p.aiCalls} consultas IA</small></b></button>`).join("") : `<p class="muted small">Todavía no hay uso real desde la fecha limpia.</p>`}
+      ${people.length ? people.map((p) => `<button type="button" class="u-person" data-action="usage-label" data-id="${esc(p.id)}" data-name="${esc(p.label)}"><span class="u-garden">${esc(personName(p))}${p.account ? `<small>${esc(planText(p.account))}</small>` : ""}</span><b>${p.activeDays} ${p.activeDays === 1 ? "día" : "días"}<small>desde ${fmtDate(p.first)} · última ${fmtDate(p.last)} · ${p.opens} aperturas · ${p.aiCalls} consultas IA</small></b></button>`).join("") : `<p class="muted small">Todavía no hay uso real desde la fecha limpia.</p>`}
       <p class="muted small">Toca una persona para ponerle nombre. Cada persona ve su «Código de uso» al final de Ajustes: así sabes quién es quién.</p></section>
     <section class="card"><div class="sec">Pruebas y dispositivos tuyos</div>
       <p class="muted small">${buckets ? `Fuera de las cifras: ${esc(buckets)}.` : "Nada fuera de las cifras por ahora."}</p>
