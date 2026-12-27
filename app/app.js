@@ -202,7 +202,7 @@ function keepCard() {
   return `<section class="card keep-card"><button type="button" class="kc-x" data-action="keep-dismiss" aria-label="Ocultar una semana">${ICONS.x ?? "×"}</button>
     <span class="kc-ico">${ICONS.refresh}</span><div class="body"><b>Guarda tu jardín</b>
     <span class="muted small">${isIOS() ? `Lo estás usando desde Safari. Si pasas una semana sin entrar, Safari puede borrar ${yours}.` : `Lo estás usando desde el navegador: si borras sus datos o cambias de móvil, perderías ${yours}.`}</span>
-    <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="open-sync">Guardar con Google</button></div></div></section>`;
+    <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="${emailMode === "off" ? "open-sync" : "email-open"}">${emailMode === "off" ? "Sincronizar" : "Poner mi email"}</button></div></div></section>`;
 }
 
 // For whoever already had plants when the email started to be asked: nothing is blocked, and closing it hides it for a week.
@@ -256,7 +256,7 @@ async function prepareHandoff(plantName, plantId) {
   setTimeout(() => { handoff = null; }, 50 * 60000); // the code lasts an hour on the server
 }
 // In the installed app with an empty garden: «¿Vienes de Safari?» + the code. Shown when the server has a garden waiting for this
-// connection, or when the person asks for it («Ya tengo un jardín» still offers Google and the key).
+// connection, or when the person asks for it («Ya tengo un jardín» still offers the email and the key).
 let handoffUi = { checked: false, pending: false, open: false, error: "" };
 function handoffCard() {
   if (isNative || !isStandalone() || state.data.plants.length) return "";
@@ -275,7 +275,7 @@ async function handoffClaim() {
   try {
     const res = await fetch(`${API}/handoff/claim`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
     if (res.status === 429) throw new Error("Demasiados intentos. Prueba dentro de un rato, o usa «Ya tengo un jardín».");
-    if (!res.ok) throw new Error("Ese código no vale o ha caducado (dura una hora). Puedes usar «Ya tengo un jardín» con Google o con la clave.");
+    if (!res.ok) throw new Error("Ese código no vale o ha caducado (dura una hora). Puedes usar «Ya tengo un jardín» con tu email o con la clave.");
     const { key } = await res.json();
     handoffUi = { checked: true, pending: false, open: false, error: "" };
     track("install_claimed");
@@ -730,13 +730,12 @@ function syncSheet(message = null, enterKey = false) {
       <p>Guarda tu jardín en el servidor de Florvia para tenerlo igual en varios móviles o compartirlo con otra persona.</p>
       <p class="muted small">Tu jardín tendrá una clave secreta: quien la tenga puede verlo y editarlo. No hace falta crear cuenta.</p>
       ${message ? `<p class="ai-status warn">${esc(message)}</p>` : ""}
-      ${GOOGLE_CLIENT_ID && !enterKey ? `<div id="gBtn" class="g-btn"></div><p class="muted small">Con Google recuperas tu jardín en cualquier móvil sin apuntar la clave. Solo guardamos una huella de tu cuenta, no tu nombre ni tu correo.</p>` : ""}
+      ${needsEmail() && !enterKey ? `<button class="btn block" data-action="email-open">${ICONS.mail}Usar mi email</button><p class="muted small">Con tu email recuperas tu jardín en cualquier móvil, sin apuntar la clave.</p>` : ""}
       ${enterKey ? `<input id="syncKeyInput" class="big-input key-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" />
         <button class="btn block" data-action="sync-enter-key">Continuar</button>`
         : `<button class="btn block" data-action="sync-on">Activar sincronización</button>
         <button class="btn block secondary" data-action="sync-have-key">Ya tengo una clave</button>`}`);
     if (enterKey) setTimeout(() => $("syncKeyInput")?.focus(), 50);
-    else mountGoogleButton();
     return;
   }
   const n = state.data.plants.length;
@@ -750,57 +749,15 @@ function syncSheet(message = null, enterKey = false) {
     <div class="sync-qr" id="syncQr"></div>
     <div class="two-btns"><button class="btn secondary" data-action="sync-copy">Copiar clave</button><button class="btn" data-action="sync-share">Compartir enlace</button></div>
     <p class="muted small">Para tenerlo en otro móvil o compartirlo: abre el enlace allí, escanea el QR con la cámara o escribe la clave en «Ya tengo una clave».</p>
-    ${GOOGLE_CLIENT_ID ? (store.get("mj_sync", {}).google
-      ? `<p class="ai-status ok">Vinculado a tu cuenta de Google: en otro móvil, entra con Google y tendrás este jardín.</p>`
-      : `<div class="group-title">Cuenta de Google</div><div id="gBtn" class="g-btn"></div><p class="muted small">Vincúlala para recuperar este jardín sin la clave. Solo guardamos una huella de tu cuenta, no tu nombre ni tu correo.</p>`) : ""}
+    ${needsEmail() ? `<div class="group-title">Tu email</div><button class="btn block secondary" data-action="email-open">${ICONS.mail}Poner mi email</button><p class="muted small">Así recuperas este jardín en otro móvil sin la clave.</p>` : ""}
     <button class="btn block danger-text" data-action="sync-off">Dejar de sincronizar en este móvil</button>`);
   drawQr(gardenLink(key));
-  if (GOOGLE_CLIENT_ID && !store.get("mj_sync", {}).google) mountGoogleButton();
 }
-// «Continuar con Google»: Google's own button (script loaded only when this sheet opens). The server turns
-// the Google account into the garden key, so syncing itself still works by key.
-// Google no permite su acceso dentro de una app con WebView: en iOS se usa solo la clave del jardín.
-const GOOGLE_CLIENT_ID = isNative ? "" : "234825738422-hsj10ho80vvuoosfn6rr7njjkbt751c6.apps.googleusercontent.com";
-let googleLoad = null;
-const loadGoogle = () => googleLoad ??= new Promise((resolve) => {
-  const sc = document.createElement("script");
-  sc.src = "https://accounts.google.com/gsi/client";
-  sc.async = true;
-  sc.onload = () => resolve(true);
-  sc.onerror = () => { googleLoad = null; resolve(false); };
-  document.head.append(sc);
-});
-async function mountGoogleButton() {
-  const el = $("gBtn");
-  if (!el || !GOOGLE_CLIENT_ID) return;
-  if (!(await loadGoogle()) || !window.google?.accounts?.id) { el.innerHTML = `<p class="muted small">No se ha podido cargar el acceso con Google.</p>`; return; }
-  window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => googleSignedIn(r.credential), auto_select: false });
-  const target = $("gBtn");
-  if (target) window.google.accounts.id.renderButton(target, { theme: "outline", size: "large", text: "continue_with", shape: "pill", locale: "es", width: Math.min(320, target.clientWidth || 320) });
-}
-function activateSync(key, google = false) {
+function activateSync(key) {
   for (const item of [...state.data.plants, ...state.data.log]) item._at ??= Date.now();
-  store.set("mj_sync", { key, ...(google ? { google: true } : {}) });
+  store.set("mj_sync", { key });
 }
-let joinVia = "key"; // how the person got here: "key", "google" or "email"
-async function googleSignedIn(credential) {
-  const mine = syncKey();
-  const key = mine ?? newKey();
-  syncSheet("Conectando con Google…");
-  let body;
-  try {
-    const res = await fetch(`${API}/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential, key }) });
-    if (!res.ok) throw new Error(String(res.status));
-    body = await res.json();
-  } catch { return syncSheet(mine ? "No se ha podido entrar con Google. Prueba otra vez." : "No se ha podido entrar con Google. Prueba otra vez o usa la clave."); }
-  if (body.key === mine) { store.set("mj_sync", { ...store.get("mj_sync", {}), google: true }); return syncSheet("Google vinculado a tu jardín."); }
-  if (body.existing) { joinVia = "google"; return joinSheet(body.key); }
-  activateSync(body.key, true);
-  await refreshUsageId();
-  syncSheet("Activando…");
-  await pushNow();
-  syncSheet("Google vinculado. Tu jardín ya se sincroniza.");
-}
+let joinVia = "key"; // how the person got here: "key" or "email"
 
 // ---------- The person's email (worker/src/email.js) ----------
 // Asked when a plant is about to be saved: a 6-digit code proves the address, and the garden is tied to it. On another phone the same email
@@ -842,7 +799,7 @@ function mailSheet() {
       <input name="email" type="email" class="big-input" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" placeholder="tu@email.com" aria-label="Tu email" value="${esc(m.email)}" />
       ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? "Enviando…" : "Enviarme el código"}</button>
       ${m.why === "save" ? `<button type="button" class="btn block secondary" data-action="${emailMode === "optional" ? "email-skip" : "close"}">${emailMode === "optional" ? "Guardar sin email" : "Seguir mirando sin guardar"}</button>` : ""}
-      ${m.why === "back" ? `<div class="fp-links"><button type="button" class="link-btn" data-action="sync-have-key">Tengo la clave del jardín</button>${GOOGLE_CLIENT_ID ? `<button type="button" class="link-btn" data-action="open-sync">Entrar con Google</button>` : ""}</div>` : ""}
+      ${m.why === "back" ? `<div class="fp-links"><button type="button" class="link-btn" data-action="sync-have-key">Tengo la clave del jardín</button></div>` : ""}
       <p class="muted small">Usamos tu email para guardar y devolverte tu jardín, y para saber quién usa Florvia. No enviamos publicidad. <a href="https://florvia.app/privacidad/" target="_blank" rel="noopener">Privacidad</a></p></form>`, "email");
   }
   if (!m.busy) setTimeout(() => (mail === m ? sheet.querySelector(".mail-form input")?.focus() : null), 50);
@@ -1487,7 +1444,7 @@ function reportError(msg, at) {
   try { fetch(`${API}/error`, { method: "POST", keepalive: true, headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ device: deviceId, garden: usageId?.startsWith("g:") ? usageId : "", version: APP_VERSION, msg: String(msg).slice(0, 160), at: String(at ?? "").slice(0, 120) }) }).catch(() => {}); } catch {}
 }
 window.addEventListener("error", (e) => {
-  // «Script error.» with no file or line comes from a script of another origin (Google sign-in, a browser extension…): the browser hides
+  // «Script error.» with no file or line comes from a script of another origin (a browser extension…): the browser hides
   // the details, so there is nothing to act on and it only adds noise to «Errores de la app».
   if (!e.filename && !e.lineno && /^script error\.?$/i.test(String(e.message ?? "").trim())) return;
   reportError(e.message, `${String(e.filename ?? "").split("/").pop().split("?")[0]}:${e.lineno}`);
@@ -3524,7 +3481,7 @@ const actions = {
     if (!remote) return;
     const from = syncKey();
     const byEmail = joinVia === "email" ? joinEmail : null;
-    store.set("mj_sync", { key: d.key, ...(joinVia === "google" ? { google: true } : {}) });
+    store.set("mj_sync", { key: d.key });
     joinVia = "key";
     await refreshUsageId();
     if ($("joinReplace")?.checked) {
