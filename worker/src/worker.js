@@ -2796,6 +2796,31 @@ async function handleShareGet(env, headers, id) {
   return doc ? json(doc, 200, headers) : json({ error: "not_found" }, 404, headers);
 }
 
+// The access code opens «Uso de la app», with people's emails, so it can't be guessed by trying: after 20 wrong ones in an hour from a
+// connection, its code is ignored until the next hour, even the right one. The rest of the app goes on as for anyone without a code (a phone
+// may have an old one saved). An IPv6 connection is its first four groups: the rest changes at will.
+const CODE_TRIES = 20;
+async function guardCode(request, env) {
+  const code = request.headers.get("X-Access-Code");
+  if (!code || !env.ACCESS_CODE || !env.DB) return request;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const id = await hashId(`code:${ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip}`);
+  const hour = new Date().toISOString().slice(0, 13);
+  const wrong = code !== env.ACCESS_CODE;
+  try {
+    if (wrong) await env.DB.prepare("INSERT INTO code_tries (id, hour, n) VALUES (?, ?, 1) ON CONFLICT (id, hour) DO UPDATE SET n = n + 1").bind(id, hour).run();
+    const row = await env.DB.prepare("SELECT n FROM code_tries WHERE id = ? AND hour = ?").bind(id, hour).first();
+    if ((row?.n ?? 0) < CODE_TRIES) return request;
+  } catch (err) {
+    if (!/no such table/i.test(String(err?.message))) { console.error("code tries", err?.message); return request; }
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS code_tries (id TEXT NOT NULL, hour TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, hour))").run().catch(() => {});
+    return request;
+  }
+  const without = new Request(request);
+  without.headers.delete("X-Access-Code");
+  return without;
+}
+
 export default {
   // 06:00 and 07:00 UTC: whichever is 08:00 in Madrid (summer or winter) sends the daily push.
   async scheduled(event, env, ctx) {
@@ -2804,12 +2829,14 @@ export default {
     if (env.DB) ctx.waitUntil(ensureCases(env).then(() => env.DB.prepare("DELETE FROM ai_cases WHERE day < date('now', CASE WHEN rating >= 0 THEN '-180 days' ELSE '-60 days' END)").run()).catch(() => {}));
     if (env.DB) ctx.waitUntil(ensureSpecies(env).then(() => env.DB.batch([env.DB.prepare("DELETE FROM species_child WHERE created_at < ? AND json_extract(data, '$.curatedZone') IS NULL").bind(Date.now() - CACHE_TTL * 1000), env.DB.prepare("DELETE FROM species_parent WHERE locked = 0 AND created_at < ?").bind(Date.now() - PARENT_TTL * 1000), env.DB.prepare("DELETE FROM species_alias WHERE ts < ?").bind(Date.now() - CACHE_TTL * 1000)])).catch(() => {}));
     if (env.DB) ctx.waitUntil(cleanEmails(env).catch(() => {}));
+    if (env.DB) ctx.waitUntil(env.DB.prepare("DELETE FROM code_tries WHERE hour < strftime('%Y-%m-%dT%H', 'now', '-1 day')").run().catch(() => {}));
     ctx.waitUntil(sendRatingSummary(env).catch((err) => console.error("rating summary", err?.message)));
     console.log("daily push sent:", await sendDaily(env));
   },
   async fetch(request, env, ctx) {
     const headers = cors(request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    request = await guardCode(request, env);
     const { pathname } = new URL(request.url);
     if (pathname === "/health") return json({ ok: true, provider: env.PROVIDER, code: codeRequired(env), email: emailMode(env) }, 200, headers);
     if (pathname === "/check") return json({ ok: authorized(request, env) }, authorized(request, env) ? 200 : 401, headers);
