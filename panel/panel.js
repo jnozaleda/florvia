@@ -1,8 +1,8 @@
 // Panel privado de Florvia (florvia.app/panel/): cuánta gente la usa, qué pide, qué responde la IA y qué comentan.
 // Está fuera de app/, así que no viaja en la app de iPhone. Esta página no contiene datos: los pide al Worker,
 // que solo los da con el código de acceso (cabecera X-Access-Code; sin él responde 401).
-import { SEASONS, SEASON_LABEL } from "/app/rules.js?v=20261017c";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, CASE_KIND, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "/app/shared.js?v=20261227a";
+import { SEASONS, SEASON_LABEL } from "/app/rules.js?v=20261227d";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, CASE_KIND, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "/app/shared.js?v=20261227d";
 
 const API = "https://api.florvia.app";
 const VAPID_PUBLIC = "BAgS8ly6V2km_DtMyicFWaAQ9gGQyJdX9OP-oiXx9i9OB98Lr2H5gOkqYP9RUsYPq9333c5NPpKZgLijFUlz3ZE";

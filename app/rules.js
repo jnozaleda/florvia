@@ -266,11 +266,11 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   }
   // Automatic irrigation: tell when the timer could pause (rain reached them) or needs checking (heat).
   const auto = plants.filter(irrigated);
-  const rainNext = days.slice(t + 1, t + 3).reduce((sum, d) => sum + d.rain, 0);
-  const autoRain = auto.filter(rainHits);
-  if (autoRain.length && (wet || rainNext >= LIMITS.rainSkipMm)) {
-    const mm = Math.round(recent.reduce((sum, d) => sum + d.rain, 0) + rainNext);
-    out.push({ kind: "rain", title: "Riego automático: puedes pausarlo", text: `Entre lo que ha llovido y lo que viene, unos ${mm} mm. ${names(autoRain).replace(/^./, (c) => c.toUpperCase())} ${autoRain.length === 1 ? "no necesita" : "no necesitan"} el riego estos días.`, plantIds: autoRain.map((p) => p.id) });
+  // The same sum as the «Hoy» card (irrigationRain), so the 08:00 push and the app never disagree.
+  const pause = irrigationRain(auto, weather, today).pause;
+  if (pause.length) {
+    const list = pause.flatMap((z) => z.plants);
+    out.push({ kind: "rain", title: "Riego automático: puedes pausarlo", text: `Entre lo que ha llovido y lo que viene, unos ${pause[0].past + pause[0].soon} mm. ${names(list).replace(/^./, (c) => c.toUpperCase())} ${list.length === 1 ? "no necesita" : "no necesitan"} el riego estos días.`, plantIds: list.map((p) => p.id) });
   }
   if (hot && auto.length) {
     out.push({ kind: "heat", title: `Calor: revisa el goteo (${Math.round(hot.max)}° ${whenLabel(today, hot.date)})`, text: `Comprueba que el riego automático llega bien a ${names(auto)} o añade un riego más.`, plantIds: auto.map((p) => p.id) });
@@ -279,7 +279,7 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
 }
 
 // Thresholds (tunable once there's real use behind them).
-export const LIMITS = { rainSkipMm: 5, rainProb: 60, heatC: 32, heatwaveC: 35, frostC: 2, gustKmh: 50, uvStrong: 8, rainPauseMm: 8 };
+export const LIMITS = { rainSkipMm: 5, rainProb: 60, heatC: 32, heatwaveC: 35, frostC: 2, gustKmh: 50, uvStrong: 8, rainPauseMm: 8, waitLate: 3, waitLatePot: 2 };
 
 const DAY = 86400000;
 export const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
@@ -357,8 +357,9 @@ export function nextDue(plant, log, type, today, lat) {
 
 // Care due on each of the next `days` days (tomorrow onwards), following each season's interval.
 // Something due today or overdue is assumed done today, so its next turn is counted from today.
+// A watering that waits for the rain (`waiting`: plant id → day of the rain) is counted from that day.
 // Returns [{ date, items: [{ plant, type }] }], one entry per day, empty days included.
-export function upcomingTasks(plants, log, today, lat, days = 7) {
+export function upcomingTasks(plants, log, today, lat, days = 7, waiting = {}) {
   const out = Array.from({ length: days }, (_, i) => ({ date: addDays(today, i + 1), items: [] }));
   const last = addDays(today, days);
   for (const plant of plants) {
@@ -367,7 +368,7 @@ export function upcomingTasks(plants, log, today, lat, days = 7) {
       if (!due) continue;
       if (due <= today) {
         const every = intervalFor(plant, type, seasonOf(today, lat));
-        due = every ? addDays(today, every) : null;
+        due = every ? addDays((type === "water" && waiting[plant.id]) || today, every) : null;
       }
       for (let guard = 0; due && due <= last && guard < 60; guard++) {
         out[daysBetween(today, due) - 1]?.items.push({ plant, type });
@@ -387,7 +388,6 @@ function outlook(weather) {
   const at = (i) => days[today + i] ?? null;
   const next = (n) => days.slice(today, today + n);
   return {
-    rainSoon: next(2).find((d) => d.rain >= LIMITS.rainSkipMm && d.rainProb >= LIMITS.rainProb) ?? null,
     heat: next(2).find((d) => d.max >= LIMITS.heatC) ?? null,
     heatwave: next(3).find((d) => d.max >= LIMITS.heatwaveC) ?? null,
     frost: next(3).find((d) => d.min <= LIMITS.frostC) ?? null,
@@ -395,25 +395,72 @@ function outlook(weather) {
   };
 }
 
-// Rain that already fell counts as a watering for plants it reaches: for each one, the latest day with ≥ LIMITS.rainSkipMm mm
+// Whether the rain of day `i` is enough to count as a watering, in mm (0 = not enough): LIMITS.rainSkipMm on the day itself, or together
+// with the day before (4 + 4 mm). The day before only adds up if it came after `since`, the last watering. Forecast days need LIMITS.rainProb.
+function rainEnough(weather, i, since = "") {
+  const mm = (k) => { const d = weather.days[k]; return d && d.date > since && (k < weather.today || d.rainProb >= LIMITS.rainProb) ? d.rain : 0; };
+  const own = mm(i);
+  if (own >= LIMITS.rainSkipMm) return own;
+  const before = mm(i - 1);
+  return own >= 1 && before < LIMITS.rainSkipMm && own + before >= LIMITS.rainSkipMm ? own + before : 0;
+}
+
+// Rain that already fell counts as a watering for plants it reaches: for each one, the latest day with enough rain (rainEnough)
 // since its last watering (past days only; today's rain is still a forecast). Returns log entries to add, with a fixed id per
 // plant and day so two phones agree and an entry the user undid (a tombstone in `deleted`) doesn't come back.
 export function rainCredits(plants, log, weather, today, deleted = {}) {
   if (!weather) return [];
-  const rainy = weather.days.slice(0, weather.today).filter((d) => d.date < today && d.rain >= LIMITS.rainSkipMm);
-  if (!rainy.length) return [];
   const known = new Set(log.map((e) => e.id));
   const out = [];
   for (const plant of plants) {
     if (!rainHits(plant) || irrigated(plant)) continue;
     const since = lastDone(log, plant.id, "water") ?? plant.created ?? "";
-    const day = rainy.filter((d) => d.date > since).pop();
+    let day = null, mm = 0;
+    for (let i = weather.today - 1; i >= 0 && !day; i--) {
+      if (weather.days[i].date >= today) continue;
+      mm = rainEnough(weather, i, since);
+      if (mm) day = weather.days[i];
+    }
     if (!day) continue;
     const id = `rain-${plant.id}-${day.date}`;
     if (known.has(id) || id in deleted) continue;
-    out.push({ id, plantId: plant.id, type: "water", date: day.date, time: "", note: "Lluvia", auto: true, mm: Math.round(day.rain) });
+    out.push({ id, plantId: plant.id, type: "water", date: day.date, time: "", note: "Lluvia", auto: true, mm: Math.round(mm) });
   }
   return out;
+}
+
+// ---------- Waiting for the rain ----------
+// The next enough rain for a plant within today and the two days after: { date, mm, hot }, or null. `hot` is a day of heat before it arrives.
+function rainAhead(plant, weather, since) {
+  if (!weather || !rainHits(plant)) return null;
+  const { today: t, days } = weather;
+  for (let i = t; i <= t + 2 && i < days.length; i++) {
+    const mm = rainEnough(weather, i, since);
+    if (mm) return { date: days[i].date, mm: Math.round(mm), hot: days.slice(t, i).find((d) => d.max >= LIMITS.heatC) ?? null };
+  }
+  return null;
+}
+// How late a watering may be on the day the rain arrives: less in a pot, which dries sooner, and never more than one whole turn.
+const waitLimit = (plant, every) => Math.min(plant.inPot ? LIMITS.waitLatePot : LIMITS.waitLate, every);
+
+// The waits to remember until the next look, so that if the rain fails we can say so. `prev` and the result: plant id → { from: day the wait
+// began, on: day the rain was expected, mm }. A plant leaves the list once it is no longer due (watered, or the rain did it).
+export function nextWaits(prev, tasks, today) {
+  const out = {};
+  for (const t of tasks) {
+    if (t.type !== "water") continue;
+    const old = prev?.[t.plant.id];
+    if (t.advice?.kind === "wait") out[t.plant.id] = { from: old?.from ?? today, on: t.advice.on, mm: t.advice.mm };
+    else if (old) out[t.plant.id] = old;
+  }
+  return out;
+}
+// Why a watering that was waiting is due after all.
+function missedText(wait, weather, today) {
+  if (wait.on >= today) return "La previsión ha cambiado y no conviene esperar más a la lluvia: riega hoy";
+  const fell = Math.round(weather.days.slice(0, weather.today).filter((d) => d.date >= wait.from).reduce((a, d) => a + d.rain, 0));
+  if (fell < 1) return "No ha llovido lo que se esperaba: riega hoy";
+  return fell < wait.mm ? `Solo ${fell === 1 ? "ha caído" : "han caído"} ${fell} de los ${wait.mm} mm previstos: riega hoy` : `Han caído ${fell} mm, pero no bastan: riega hoy`;
 }
 
 // Automatic irrigation against the rain, per zone. Rain that fell in the last two days plus what's forecast (today and the next two
@@ -434,9 +481,10 @@ export function irrigationRain(plants, weather, today, paused = []) {
   return out;
 }
 
-// Tasks to show today: overdue or due within `horizon` days, adjusted for the weather.
-// Each task: { plant, type, due, days (negative = overdue), advice?: { kind: "skip"|"urgent", text } }
-export function dueTasks(plants, log, weather, today, lat, horizon = 2) {
+// Tasks to show today: overdue or due within `horizon` days, adjusted for the weather. `waits` are the ones remembered by nextWaits.
+// Each task: { plant, type, due, days (negative = overdue), advice?: { kind, text } }. Kinds: "wait" (don't water, the rain will: also
+// `on` and `mm`), "urgent" (heat: water today) and "missed" (it was waiting for a rain that fell short or changed).
+export function dueTasks(plants, log, weather, today, lat, horizon = 2, waits = {}) {
   const o = outlook(weather);
   const tasks = [];
   for (const plant of plants) {
@@ -446,11 +494,17 @@ export function dueTasks(plants, log, weather, today, lat, horizon = 2) {
       let days = daysBetween(today, due);
       let advice = null;
       if (type === "water" && o && !isIndoor(plant)) {
-        if (plant.rainReaches && o.rainSoon) {
-          advice = { kind: "skip", text: `Se esperan ${Math.round(o.rainSoon.rain)} mm ${whenLabel(today, o.rainSoon.date)}: espera a la lluvia` };
-        } else if (o.heat && days <= 2) {
+        const rain = rainAhead(plant, weather, lastDone(log, plant.id, "water") ?? plant.created ?? "");
+        const every = intervalFor(plant, "water", seasonOf(today, lat));
+        if (rain && !rain.hot && daysBetween(due, rain.date) <= waitLimit(plant, every)) {
+          advice = { kind: "wait", on: rain.date, mm: rain.mm, text: `Se esperan ${rain.mm} mm ${whenLabel(today, rain.date)}: espera a la lluvia` };
+        } else if (rain?.hot && days <= 0) {
+          advice = { kind: "urgent", text: `${Math.round(rain.hot.max)}° ${whenLabel(today, rain.hot.date)}: riega hoy, sin esperar a la lluvia` };
+        } else if (o.heat && days <= (rain ? 0 : 2)) {
           advice = { kind: "urgent", text: `${Math.round(o.heat.max)}° ${whenLabel(today, o.heat.date)}: riega hoy, mejor al amanecer o al atardecer` };
           days = Math.min(days, 0);
+        } else if (waits[plant.id] && days <= 0) {
+          advice = { kind: "missed", text: missedText(waits[plant.id], weather, today) };
         }
       }
       if (days <= horizon) tasks.push({ plant, type, due, days, advice });
@@ -497,7 +551,7 @@ export function weatherAlerts(allPlants, weather, today) {
   return alerts;
 }
 
-function whenLabel(today, date) {
+export function whenLabel(today, date) {
   const n = daysBetween(today, date);
   if (n === 0) return "hoy";
   if (n === 1) return "mañana";

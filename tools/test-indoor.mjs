@@ -43,9 +43,9 @@ test("comprobaciones de la semana (noches frías, calor): sin las de dentro", ()
 });
 test("la lluvia no riega a las de dentro", () => assert.deepEqual(rainCredits([monstera, marked, olive], [], wx, TODAY).map((c) => c.plantId), ["o"]));
 test("su riego no espera a la lluvia ni se adelanta por el calor", () => {
-  const t = dueTasks([monstera, olive], [], wx, TODAY, 40, 7).filter((x) => x.type === "water");
+  const t = dueTasks([monstera, olive], ["m", "o"].map((id) => ({ id: `w${id}`, plantId: id, type: "water", date: iso(4) })), wx, TODAY, 40, 7).filter((x) => x.type === "water");
   assert.equal(t.find((x) => x.plant.id === "m").advice, null);
-  assert.ok(t.find((x) => x.plant.id === "o").advice);
+  assert.equal(t.find((x) => x.plant.id === "o").advice.kind, "wait");
 });
 test("la luz se sigue comprobando dentro, pero sin el sol fuerte de fuera", () => {
   const shy = { ...marked, sunNeed: "shade", sunSensitive: true, sun: "sun" };

@@ -19,11 +19,19 @@ Abre http://localhost:8767/app/ (o la configuración `mijardin` del panel de pre
 |---|---|
 | `app/app.js` | Pantallas (Hoy, Plantas, Ajustes), fichas, formulario y guardado en `localStorage` |
 | `app/rules.js` | Reglas puras: estación actual (meteorológica, invertida en el hemisferio sur), próximo riego/abonado con el intervalo de esa estación y cómo lo cambia el tiempo (lluvia, calor, helada, viento). Umbrales en `LIMITS` |
-| `app/weather.js` | Previsión de Open-Meteo (sin clave), con los 2 días anteriores para saber si llovió ayer |
+| `app/weather.js` | Previsión de Open-Meteo (sin clave), con los 7 días anteriores para saber lo que ha llovido |
 | `app/sync.js` | Sincronización: marcas de tiempo por planta/registro, fusión (igual que en el Worker), claves y llamadas a `/garden` |
 | `app/calendar.js` | Exporta los riegos y abonados como eventos repetidos `.ics` |
 | `app/sw.js` | Service worker: instalación y, en la fase 2, recepción del aviso diario |
 | `worker/` | Backend en Cloudflare (`my-garden-api`): ✨ Rellenar con IA. Ver abajo |
+
+## Riego y lluvia
+
+Vale para las plantas a las que les llega la lluvia y no tienen riego automático. Todo está en `app/rules.js`, que usan la app y el aviso de las 8:00 (Worker).
+
+- **Lluvia suficiente:** 5 mm en un día, o entre dos días seguidos. La prevista solo cuenta con un 60 % de probabilidad o más. La que ya ha caído se anota como riego.
+- **Esperar:** si toca regar y viene lluvia suficiente hoy, mañana o pasado, sin llegar a 32° antes, no se pide regar y se dice por qué. El día de la lluvia el riego puede llevar como mucho 3 días de retraso (2 en maceta) y nunca más de un turno.
+- **Si falla:** cuando la lluvia no llega, se queda corta o se retrasa demasiado, se pide regar y se explica. Lo que se esperaba se guarda en `mj_waits` (en el móvil) y junto a la suscripción del aviso (en el Worker).
 
 ## Publicar una versión
 
