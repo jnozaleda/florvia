@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS entitlements (
   garden TEXT PRIMARY KEY, plan TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual',
   since INTEGER NOT NULL, until INTEGER, note TEXT NOT NULL DEFAULT ''
 );
+-- Purchases Noza has already been told about (worker/src/purchase.js), so each one is told once. The Worker creates this table by itself.
+CREATE TABLE IF NOT EXISTS purchase_alerts (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);
 -- Who tapped «Quiero Premium» (interest test before payments exist).
 CREATE TABLE IF NOT EXISTS premium_intent (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, src TEXT NOT NULL,
@@ -146,3 +148,5 @@ CREATE TABLE IF NOT EXISTS email_codes (email TEXT PRIMARY KEY, code TEXT NOT NU
 CREATE TABLE IF NOT EXISTS email_sends (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, day TEXT NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_email_sends_day ON email_sends(day);
 CREATE TABLE IF NOT EXISTS garden_moves (old TEXT PRIMARY KEY, new TEXT NOT NULL, ts INTEGER NOT NULL);
+-- Wrong access codes per connection (hash) and hour, so the code can't be guessed (guardCode in worker.js, which also creates the table). Kept 1 day.
+CREATE TABLE IF NOT EXISTS code_tries (id TEXT NOT NULL, hour TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, hour));
