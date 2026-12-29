@@ -15,3 +15,26 @@ if (typeof lightContext?.zone === 'string' || lightContext?.plant) {
   $('backLink').setAttribute('aria-label', 'Volver a ' + $('backName').textContent);
   $('backLink').hidden = false;
 }
+
+// Windows close like the app's sheets: tap outside or drag down. The full-screen scan does not.
+modal.addEventListener('click', event => {
+  if (event.target !== modal || modal.className === 'flow') return;
+  const box = modal.getBoundingClientRect();
+  if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right) closeModal();
+});
+let sheetDrag = null;
+modal.addEventListener('touchstart', event => {
+  sheetDrag = modal.className === 'flow' || modal.scrollTop > 0 || event.touches.length > 1 ||
+    event.target.closest('input,textarea,select,canvas') ? null : {from: event.touches[0].clientY, by: 0};
+}, {passive: true});
+modal.addEventListener('touchmove', event => {
+  if (!sheetDrag) return;
+  sheetDrag.by = Math.max(0, event.touches[0].clientY - sheetDrag.from);
+  modal.style.transform = sheetDrag.by ? 'translateY(' + sheetDrag.by + 'px)' : '';
+}, {passive: true});
+for (const type of ['touchend', 'touchcancel']) modal.addEventListener(type, () => {
+  const far = type === 'touchend' && sheetDrag?.by > 90;
+  sheetDrag = null;
+  modal.style.transform = '';
+  if (far) closeModal();
+});
