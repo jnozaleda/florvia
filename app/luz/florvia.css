@@ -244,14 +244,15 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 /* Measuring a wall with a photo or a video */
 #board .panel #addPhoto {position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0;cursor:pointer;font-weight:600;background:none;color:var(--accent);font-size:15px}
 #board .panel #addPhoto[hidden] {display:none}
-#photoMap {position:relative;width:fit-content;max-width:100%;margin:12px auto}
-#photoMap canvas {display:block;max-width:100%;max-height:36dvh;border-radius:12px}
+#photoMap {position:relative;margin:16px auto}
+#photoMap canvas {display:block;width:100%;height:100%;border-radius:8px}
+#photoMap i {position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:#101b12cc;color:#fff;font:700 11px/20px -apple-system,sans-serif;text-align:center;pointer-events:none}
 #photoMap b {position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;background:#ff7825;border:3px solid #fff;box-shadow:0 2px 8px #0006;pointer-events:none}
 #photoSides {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 #modal #photoSides button {min-height:48px;padding:6px 2px;font-size:15px}
 #modal #photoSides [aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
 #photoView {position:relative;width:fit-content;max-width:100%;margin:10px auto;overflow:hidden;border-radius:12px;background:#17191b}
-#photoView canvas {display:block;max-width:100%;max-height:50dvh}
+#photoView canvas {display:block;width:auto;height:auto;max-width:100%;max-height:50dvh;touch-action:auto;cursor:default}
 .photoLine {position:absolute;left:0;right:0;height:44px;margin-top:-22px;cursor:ns-resize;touch-action:none}
 .photoLine::before {content:"";position:absolute;left:0;right:0;top:20px;height:3px;background:#ff7825;box-shadow:0 0 0 1px #0007}
 .photoLine span {position:absolute;right:8px;top:10px;padding:3px 9px;border-radius:9px;background:#ff7825;color:#1d1206;font-size:12px;font-weight:700}

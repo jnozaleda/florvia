@@ -65,12 +65,21 @@ if (typeof document !== 'undefined') document.getElementById('photoFile').onchan
 function photoPlace(file) {
   const q = point();
   let where = {x: q?.x ?? plan.w / 2, y: q?.y ?? plan.h / 2}, side = null;
-  show('¿Qué muro se ve?', `<p>Toca en el plano dónde estabas al grabarlo. Después, elige el muro.</p>
+  show('¿Qué muro se ve?', `<p><b>1.</b> Toca en el plano dónde estabas. El punto naranja eres tú.</p>
     <div id="photoMap"><canvas></canvas><b></b></div>
+    <p><b>2.</b> Elige el muro que sale en la foto o el vídeo.</p>
     <div id="photoSides">${sides.map((s, j) => `<button type="button" data-side="${j}" aria-pressed="false" ${wallOn(j) ? '' : 'disabled'}>${s}</button>`).join('')}</div>
-    <button class="primary full" id="photoNext" disabled>Continuar</button>`);
+    <button class="primary full" id="photoNext" disabled>Elige un muro para continuar</button>`);
   const box = $('photoMap'), canvas = box.querySelector('canvas'), pin = box.querySelector('b');
   drawFloor(canvas);
+  // The plan keeps its real shape, however long it is, and fits in a third of the screen.
+  box.style.aspectRatio = plan.w + '/' + plan.h;
+  box.style.width = `min(100%, ${(36 * plan.w / plan.h).toFixed(1)}dvh)`;
+  scans().forEach((p, i) => {
+    const s = document.createElement('i');
+    s.textContent = letter(i); s.style.left = p.x / plan.w * 100 + '%'; s.style.top = p.y / plan.h * 100 + '%';
+    pin.before(s);
+  });
   const plain = document.createElement('canvas');
   plain.width = canvas.width; plain.height = canvas.height;
   plain.getContext('2d').drawImage(canvas, 0, 0);
@@ -86,7 +95,7 @@ function photoPlace(file) {
   const choose = j => {
     side = j;
     for (const b of $('photoSides').children) b.setAttribute('aria-pressed', String(+b.dataset.side === j));
-    $('photoNext').disabled = false;
+    $('photoNext').disabled = false; $('photoNext').textContent = 'Continuar con el muro ' + sides[j].toLowerCase();
     paintMap();
   };
   paintMap();
