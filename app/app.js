@@ -1,15 +1,15 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { setSky } from "./sky.js?v=20261230b";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230b";
+import { setSky } from "./sky.js?v=20261230d";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230d";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230b";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230b";
-import { buildICS } from "./calendar.js?v=20261230b";
-import { scrubPlant } from "./clean.js?v=20261230b";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230b";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230b";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230d";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230d";
+import { buildICS } from "./calendar.js?v=20261230d";
+import { scrubPlant } from "./clean.js?v=20261230d";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230d";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230d";
 import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
@@ -938,7 +938,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230b";
+      sc.src = "vendor/qrcode.min.js?v=20261230d";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
