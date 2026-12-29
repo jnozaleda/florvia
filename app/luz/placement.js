@@ -53,9 +53,18 @@ function clearPlantFit() {
     rebuild3();
   }
 }
-function spotNotice(text) {
-  $('plantNotice').textContent = text;
-  $('plantNotice').hidden = !text;
+// With a button, the notice explains why there is no answer yet: it must be seen, or choosing a plant seems to do nothing.
+function spotNotice(text, label, action) {
+  const box = $('plantNotice');
+  box.textContent = text;
+  box.hidden = !text;
+  box.classList.toggle('stop', !!label);
+  if (!label) return;
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = action;
+  box.append(b);
+  $('plantChoice').scrollIntoView({block:'nearest'});
 }
 function updatePlantFit() {
   if ($('findPlant').value === '') return;
@@ -81,7 +90,7 @@ function updatePlantFit() {
   const token=++fitRun;
   fitGrid=null;
   $('plantResult').hidden=true;
-  if (!pins.length) return spotNotice('Escanea y coloca un punto para comparar la luz de tu terraza.');
+  if (!pins.length) return spotNotice('Todavía no hay ningún escaneo con medidas, así que no se puede calcular el sol.', 'Escanear mi terraza', scanFirst);
   spotNotice('Calculando el sol de los 12 meses…');
   calculateSpots(pins,need,token).catch(err=>{
     if(token!==fitRun)return;
@@ -119,6 +128,7 @@ async function calculateSpots(pins,need,token) {
   const width=plan.w,height=plan.h,step=Math.max(width,height)/34;
   const cols=Math.max(1,Math.round(width/step)),rows=Math.max(1,Math.round(height/step));
   const grid={width,height,cols,rows,need,cells:[],best:null};
+  const partial=[]; // spots with sun directions still unmeasured: only used when no spot is fully known
   const knownScale=plan.metres && !plan.provisional;
   const radius=knownScale?1.5*factor():.12*Math.min(width,height);
   const masks=new Map();
@@ -167,21 +177,37 @@ async function calculateSpots(pins,need,token) {
       }
       return [sun/6,(sun+unknown)/6];
     });
-    if(values.some(([lo,hi])=>hi-lo>1))continue;
     const cell={...p,i,values,near:pinName(nearest),distance,...scoreLight(values,need)};
-    grid.cells[i]=cell;
-    if(!grid.best || cell.score>grid.best.score || (cell.score===grid.best.score && distance<grid.best.distance)) grid.best=cell;
+    if(values.some(([lo,hi])=>hi-lo>1)){partial.push(cell);continue;}
+    addSpot(grid,cell);
   }
   if(token!==fitRun)return;
-  if(!grid.best)return spotNotice('Faltan direcciones de sol. Completa un escaneo antes de elegir un sitio.');
+  // Better an answer with its margin than none, as long as at least half of the sun's path has been measured.
+  if(!grid.best) {
+    const path=months.reduce((n,rays)=>n+rays.length,0)/6;
+    for(const cell of partial) if(cell.values.reduce((n,[lo,hi])=>n+hi-lo,0)<=path/2) addSpot(grid,cell);
+    grid.partial=!!grid.best;
+  }
+  if(!grid.best) {
+    const pin=pins.includes(point())?point():pins[0], n=24-pin.scan.low.filter(v=>v==null).length;
+    return spotNotice('Al escaneo le faltan medidas: tiene '+n+' de 24 direcciones, y no alcanza para saber cuánto sol da.',
+      'Volver a escanear',()=>{clearPlantFit();plan.active=plan.points.indexOf(pin);refresh(false);beginAtPin(true);});
+  }
   if(!priorView)priorView={...view3};
   Object.assign(view3,fitHome);
   fitGrid=grid;
   spotNotice(plan.example?'Ejemplo · Escanea tu terraza para ver resultados reales.':
-    !knownScale?'Escala provisional · Confirma las distancias para afinar la estimación.':'');
+    grid.partial?'Resultado aproximado: al escaneo le faltan direcciones por medir.':
+    'Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.');
   $('promptMap').textContent='Toca el suelo para comparar zonas.';
   if(model && !model.fitLayer) rebuild3();
   describeSpot(grid.best);
+}
+
+function addSpot(grid,cell) {
+  grid.cells[cell.i]=cell;
+  const best=grid.best;
+  if(!best || cell.score>best.score || (cell.score===best.score && cell.distance<best.distance)) grid.best=cell;
 }
 
 function mountFitGrid() {
@@ -235,7 +261,7 @@ function describeSpot(cell) {
   $('plantResult').querySelector('details').hidden=false;
   const best=cell===g.best;
   $('spotTitle').textContent=(best?(cell.matches>=9?'Mejor zona':'Mejor alternativa'):'Zona seleccionada')+' · '+cell.near;
-  $('spotInfo').textContent=needText[g.need]+' de sol directo al día. Coincide en '+cell.matches+' de 12 meses.'+
+  $('spotInfo').textContent=needText[g.need]+' de sol directo al día. Coincide en '+(g.partial?'al menos ':'')+cell.matches+' de 12 meses.'+
     (g.best.matches<9?' Ninguna zona llega a 9 meses.':'');
   const hours=v=>v.toFixed(1).replace('.',',');
   $('monthlyLight').replaceChildren(...cell.values.map(([lo,hi],i)=>{

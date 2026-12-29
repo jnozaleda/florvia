@@ -216,3 +216,7 @@ body #modal:not(.flow) button.primary {background:var(--accent);color:#fff;borde
 /* The example must not look like the person's own terrace. */
 #exampleTag {position:absolute;left:10px;bottom:10px;z-index:2;padding:6px 12px;border-radius:10px;font-size:14px;font-weight:700;color:#2b1d00;background:#ffc861;pointer-events:none}
 #exampleTag[hidden] {display:none}
+/* Why a plant has no answer yet, and what to do about it */
+#plantNotice.stop {padding:14px;border-radius:14px;background:var(--warn-soft);color:var(--text);font-size:15px}
+body main #plantNotice button {display:block;width:100%;min-height:44px;margin-top:12px;background:var(--accent);color:#fff;font-size:15px}
+@media (prefers-color-scheme:dark) {body main #plantNotice button {color:#101b12}}
