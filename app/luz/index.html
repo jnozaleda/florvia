@@ -1,12 +1,13 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data:; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
+<link rel="preload" href="florvia.css" as="style">
 <title>Florvia · Mapa de luz</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f5ee;color:#201f1b;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header{width:min(1060px,93%);margin:auto}header,.row,.brand,button,.legend{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}header{height:74px;border-bottom:1px solid #dcd7ce}.brand{font-weight:750;font-size:24px;letter-spacing:-1px}button,input,select{font:inherit;color:inherit;border:1px solid #d7d2ca;border-radius:12px;padding:10px 13px;background:transparent;min-width:0}button{font-weight:600;cursor:pointer;justify-content:center;transition:.18s;font-size:14px;min-height:43px}button:active{transform:scale(.97)}button:hover{border-color:#ff651a}.primary{background:#ff681f;color:#181411;border:0;padding:14px 20px;font-size:16px}svg{width:21px;height:21px;flex:none}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;letter-spacing:-.055em}h2{font-size:21px;letter-spacing:-.04em}small,.sub,footer{font-size:14px;color:#68635b}.intro{margin:32px 0 22px}.tag{background:#ece6da;padding:5px 9px;border-radius:8px;font-size:13px;font-weight:600}.panel{background:#16191b;color:#fffaf1;border-radius:23px;padding:24px;animation:show .4s ease-out}@keyframes show{from{opacity:.3;transform:translateY(6px)}}.legend{font-size:13px;flex-wrap:wrap;gap:15px;color:#ddd}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}.plot{position:relative;margin:24px 0 0 41px}canvas{display:block;width:100%;height:clamp(240px,34vh,362px);touch-action:pan-y;cursor:crosshair;border-radius:6px}.hours{position:absolute;left:-42px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;color:#b6b8bb;font-size:12px}.months{display:grid;grid-template-columns:repeat(12,1fr);margin:5px 0 0 41px}.months button{color:#ccc;border:0;padding:0;font-size:13px;min-height:32px}.months button.on{color:#ff924e;background:#37302c}.panel .sub{color:#bec0c2;margin-top:12px}.details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:26px 0}.box{border-top:1px solid #ccc6ba;padding-top:18px}.big{font-size:35px;font-weight:650;letter-spacing:-1.6px}.bar{height:16px;border-radius:5px;overflow:hidden;margin:12px 0 7px;display:flex}.times{font-size:13px;color:#666;margin-bottom:12px}footer{padding:10px 0 40px}dialog{background:#faf8f2;width:min(510px,96vw);border:0;border-radius:20px;padding:20px;color:inherit;max-height:96dvh}dialog::backdrop{background:#101010ad}dialog[open]{animation:show .22s}dialog p,dialog .row,dialog details{margin-bottom:13px}label{display:block;flex:1;font-size:14px}input,select{width:100%;font-size:16px;background:white;margin-top:4px}input[type=range]{accent-color:#f65f13;padding:0}.full{width:100%;margin:10px 0}summary{cursor:pointer;font-weight:bold;padding:10px 0}.view{height:clamp(145px,26dvh,310px);position:relative;border-radius:15px;overflow:hidden;background:#212529;color:white}video{width:100%;height:100%;object-fit:cover}.aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #1118;display:grid;place-items:center;font-size:32px;text-shadow:0 1px 3px black}.read{position:absolute;bottom:7px;left:8px;background:#111b;padding:5px 10px;border-radius:10px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0}.grid button{font-size:12px;padding:2px;display:block}.grid .done{background:#eee3cf}.grid .active{border:2px solid #ff681f}.error{color:#993900;font-size:14px}#date{width:153px;margin:0;padding:7px}#status{max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#review{margin-top:16px}.panel h2{font-size:19px}
 @media(max-width:680px){header{height:62px}.intro{margin:21px 0 16px;flex-wrap:wrap}.intro button{width:100%}.panel{padding:16px 12px;border-radius:18px}.panel .row{align-items:flex-start;flex-direction:column}.plot{margin-left:34px;margin-top:14px}.hours{left:-33px;font-size:11px}.months{margin-left:34px}.months button{font-size:12px}.details{grid-template-columns:1fr;gap:22px;margin-top:20px}.legend{gap:10px;font-size:12px}.panel .sub{font-size:13px}dialog{padding:14px}.brand{font-size:21px}#status{font-size:13px;padding:9px}.row{gap:7px}#date{width:145px}}
 .view.live{height:clamp(210px,39dvh,410px);background:#121416}.live video{object-fit:contain}.live:before,#band{position:absolute;left:50%;width:3px;top:0;bottom:0;background:#ffffff55;pointer-events:none;transform:translateX(-50%);border-radius:8px;content:""}#band{width:7px;background:#ff681f;box-shadow:0 0 0 1px #17191c80}#track{display:flex;gap:2px;flex:1}#track i{height:20px;flex:1;background:#ded9cf;border-radius:3px}#track .filled{background:#ff681f}#track .current{outline:2px solid #222}#guide{min-height:3em;font-weight:600}button:disabled{opacity:.5;cursor:default}
 </style>
-<header><a class="brand" style="color:inherit;text-decoration:none;min-height:44px" href="../index.html#mapa-luz" aria-label="Volver a Florvia">‹<svg viewBox="0 0 32 32" style="width:32px;height:32px" fill="#ff651a"><path d="M15 30C15 16 6 20 2 8c14 0 14 12 14 12C16 9 19 3 31 2c-1 16-12 12-13 25v3Z"/></svg>Florvia</a><button id="status" onclick="locatePlan()"></button></header>
+<header><a class="brand" href="../index.html#mapa-luz" aria-label="Volver a Florvia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Florvia</a><button id="status" onclick="locatePlan()"></button></header>
 <main><div class="row intro"><div><h1>Mi terraza</h1><div style="margin-top:9px"><span id="mode" class="tag"></span> <small id="year"></small></div></div><button class="primary" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Añadir escaneo</button></div>
 <style>
 [hidden]{display:none!important}.tabs,.tools,.playback,.pinActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.tabs{margin-bottom:16px;border-bottom:1px solid #dcd7ce}.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;color:#68635b}.tabs .chosen{border-color:#ff681f;color:#151515}.tools button,.pinActions button{padding:9px 11px}.tools .chosen{background:#202325;color:white}.tools{margin:14px 0 8px}#board{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(295px,1fr);gap:22px;margin-bottom:22px}#scene{border-radius:16px;overflow:hidden;background:#d7d2c8;position:relative}#floor{height:auto;max-height:56vh;max-width:100%;margin:auto;width:auto;border-radius:0;touch-action:manipulation}#plan .panel{padding:17px}#plan .panel .row{flex-direction:row;align-items:center}#plan .panel button{color:#fff;border-color:#575957}#plan .panel input[type=date]{background:#2b3034;color:white;color-scheme:dark;max-width:155px;border:none;padding:7px}#plan .panel input[type=range]{margin:12px 0 5px}#plan .panel .times{color:#c3c4c6}#plan .panel .primary{color:#191919}.playback{justify-content:space-between;margin-top:12px}.playback button{flex:1;padding:9px}.pinActions{margin:10px 0}.pinActions button{flex:auto}#plan .sub{line-height:1.45}#help{margin-bottom:12px}#pinBox{margin:14px 0;border-top:1px solid #d7d2ca;padding-top:12px}#pinBox select{max-width:55%}#settings .row{margin-bottom:9px}#settings{border-top:1px solid #d7d2ca}#notice{color:#903000}#clock{font-size:25px}#plan .panel h2{font-size:18px}#floorWrap{position:relative;background:#dcd7cd}#floorWrap.zoom{overflow:auto;max-height:58vh}#floorWrap.zoom #floor{width:205%;max-width:none;max-height:none}#plan button{min-height:40px}#plan .legend{margin-top:12px}#plan .legend span{font-size:13px}#mapTitle{font-size:18px}#plan .primary{padding:9px 14px;font-size:15px}#plan .tools{gap:5px}#plan .tools button{font-size:14px}#plan .panel input{min-width:0}#note{margin-bottom:12px}#editPlan{padding:10px 0}.playback button.chosen{background:#ff681f;color:#171719!important}
@@ -86,6 +87,7 @@
 </div>
 <div id="welcomeImport" hidden><button class="full" onclick="document.getElementById('restoreFile').click()">Importar terraza del prototipo</button></div>
 <nav class="tabs" id="terraceTabs"><button id="mapTab" class="chosen" onclick="switchView(true)">Mi terraza</button><button id="yearTab" onclick="switchView(false)">Luz anual</button></nav>
+<div id="cloudBar"><span id="cloudText" role="status">Solo en este dispositivo</span><button id="cloudAction" disabled>Sincronizar</button></div>
 <p id="saved" role="status">Abriendo la terraza guardada…</p>
 <section id="plan"><style>
 #scanDock{position:fixed;bottom:0;left:0;right:0;z-index:600;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:#faf7effa;border-top:1px solid #ded9ce}
@@ -136,8 +138,6 @@ body:has(dialog[open]){overflow:hidden}
 #recalcError:empty{display:none}
 </style>
 <div id="board"><div>
-<button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
-<p id="recalcError" role="alert"></p>
 <div id="switch"><button data-view="flat">Plano 2D</button><button data-view="3d">Modelo 3D</button><button data-view="heat">Mapa de luz</button></div>
 <div class="panel"><div class="row"><h2 id="sky"></h2><b id="clock"></b></div>
 <style>
@@ -297,6 +297,8 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details>
 
 </div>
+<button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
+<p id="recalcError" role="alert"></p>
 <div id="drawing"><details id="drawPanel"><summary>Editar plano y medidas</summary>
 <div class="tools" id="tools"><button data-t="pin">Seleccionar</button><button data-t="scale">Escala</button><button data-t="wall">Muro</button><button data-t="north">Norte</button><button onclick="resetFlat()">Centrar plano</button></div>
 
@@ -345,7 +347,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div class="buttons"><button id="prExport" onclick="prReport()">Compartir resultados</button></div>
 </details>
 <details><summary>Compartir y copias</summary>
-<p class="sub">El modelo se guarda en este navegador. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
+<p class="sub">La copia se descarga en este dispositivo. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
 <div class="buttons"><button onclick="backup()">Descargar copia</button>
 <button onclick="document.getElementById('restoreFile').click()">Importar copia</button>
 <input hidden id="restoreFile" type="file" accept=".json,application/json"></div>
@@ -856,8 +858,8 @@ function persist(){
  const id=++writeId;$('saved').textContent='Guardando…'
  try{
  const tx=storeDB.transaction('plans','readwrite')
- tx.objectStore('plans').put(plan,2);tx.commit?.()
- tx.oncomplete=()=>{if(id===writeId){$('saved').textContent='Guardado en este navegador';$('saved').className=''}}
+ saveLocal(tx,plan);tx.commit?.()
+ tx.oncomplete=()=>{if(id===writeId){$('saved').textContent='Guardado en este navegador';$('saved').className=''; scheduleSync()}}
  tx.onabort=warnWrite
  }catch{warnWrite()}
 }
@@ -867,8 +869,7 @@ async function loadPlan(){
  try{
  const r=indexedDB.open('florviaPlans',1);r.onupgradeneeded=()=>r.result.createObjectStore('plans')
  storeDB=await idbResult(r)
- const st=storeDB.transaction('plans').objectStore('plans')
- ;[old,current]=await Promise.all([idbResult(st.get(1)),idbResult(st.get(2))])
+ current=await openLocal()
  }catch{storeDB=null}
  if(current)plan=current
  else {
@@ -882,7 +883,7 @@ async function loadPlan(){
  initialized=true
  $('plan').inert=false;document.querySelector('main').inert=false
  $('saved').textContent='Datos locales · Solo en este navegador'
- action='pin';refresh(!current)
+ action='pin';refresh(!current); if(storeDB)startCloud()
  if(!storeDB)warnWrite()
  if(!['#plan','#precision'].includes(location.hash))await setView('3d')
  if(location.hash==='#precision'){$('precision').open=true;$('precision').scrollIntoView()}
@@ -1107,7 +1108,7 @@ function refresh(saveIt=true,prepared=false){
  selectedScan=q||null
  $('year').textContent=Y+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone
  $('mode').textContent=plan.example?'Ejemplo':countS+(countS===1?' escaneo':' escaneos')
- document.querySelector('h1').textContent=$('plan').hidden?'Luz anual':'Mi terraza'
+ document.querySelector('h1').textContent='Mapa de luz'
  $('status').textContent='⌖ '+plan.lat.toFixed(3)+'°, '+plan.lon.toFixed(3)+'°'
  for(const id of ['points','annualSelect']){
  $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?' · sin ubicar':''),i)))
@@ -2596,7 +2597,10 @@ function renderBuild(open=false){
 }
 
 </script>
-<script src="integration.js"></script>
+
+<link rel="stylesheet" href="florvia.css">
+<script src="integration.js?v=2"></script>
+<script src="cloud.js"></script>
 <script>
 const planLoaded=loadPlan().catch(e=>{console.error(e);$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'})
 </script></html>

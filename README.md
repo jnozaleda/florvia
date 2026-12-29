@@ -115,3 +115,9 @@ El backlog vive en GitHub Issues, en el repositorio privado [jnozaleda/mygarden-
 
 ## Retomar el trabajo en otra sesión
 `node tools/contexto.mjs "lo que quieres hacer"` imprime un texto listo para pegar en un prompt: el contexto de `docs/CONTEXTO.md` más el estado real del repo (rama, versión, últimos cambios). Con `--copiar` lo copia al portapapeles. Si cambia algo importante del proyecto, actualiza `docs/CONTEXTO.md`.
+
+### Mapa de luz
+
+En Ajustes → Mapa de luz, la terraza se guarda en IndexedDB. Al activar la sincronización de la terraza, los dispositivos usan la misma clave del jardín en la cabecera X-Key. GET y PUT /terrace?revision= gestionan una copia completa de hasta 12 MB. La revisión evita sobrescribir cambios simultáneos. Cada dispositivo comprueba los cambios al abrir el mapa, al recuperar la conexión o el foco y cada minuto con el mapa visible. El enlace de solo lectura del jardín no la incluye. Al borrar los datos del servidor también se borra la terraza.
+
+Antes del primer despliegue del Worker, aplicar worker/terrace.sql a la base D1 florvia-usage. Pruebas con Node 24 o superior mediante node tools/test-terrace.mjs y node tools/test-terrace-sync.mjs.

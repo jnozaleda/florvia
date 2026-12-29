@@ -1,6 +1,6 @@
 // What the app and the private panel (panel/) show the same way: icons, labels and the AI answers as people saw them.
 // No state here: everything comes in as arguments.
-import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261229b";
+import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230b";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const localToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };

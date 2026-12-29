@@ -1,15 +1,15 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { setSky } from "./sky.js?v=20261229b";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261229b";
+import { setSky } from "./sky.js?v=20261230b";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230b";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261229b";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261229b";
-import { buildICS } from "./calendar.js?v=20261229b";
-import { scrubPlant } from "./clean.js?v=20261229b";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261229b";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261229b";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230b";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230b";
+import { buildICS } from "./calendar.js?v=20261230b";
+import { scrubPlant } from "./clean.js?v=20261230b";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230b";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230b";
 import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
@@ -708,6 +708,13 @@ function autoHint(p, season) {
 // ---------- Sync («clave del jardín», see sync.js) ----------
 // After each save the changes go up a few seconds later, in one request (the free KV allows ~1,000
 // writes a day); the garden comes down when the app opens or comes back to the foreground.
+// On disconnect the map remains usable offline, scoped to the garden just left.
+async function detachTerrace() {
+  const key = syncKey();
+  if (!key) return;
+  const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+  store.set("mj_local_terrace", "garden-" + Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2,"0")).join(""));
+}
 const syncKey = () => store.get("mj_sync", null)?.key ?? null;
 const gardenLink = (key) => `${appUrl()}#jardin=${key}`;
 function schedulePush() {
@@ -771,6 +778,8 @@ function syncSheet(message = null, enterKey = false) {
     <section class="card"><div class="sync-status ${syncStatus.error ? "warn" : ""}"><span class="dot"></span>${syncStatus.error ? "No se ha podido sincronizar: se reintentará" : syncStatus.at ? `Sincronizado ${ago(syncStatus.at)}` : "Sincronizando…"}</div>
       <p class="muted small">${n === 1 ? "1 planta" : `${n} plantas`}${syncStatus.devices ? ` · ${syncStatus.devices === 1 ? "1 dispositivo" : `${syncStatus.devices} dispositivos`}` : ""}</p></section>
     ${message ? `<p class="ai-status ok">${esc(message)}</p>` : ""}
+    <button class="btn secondary block" data-action="open-light">Mapa de luz</button>
+    <p class="muted small">En el mapa puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.</p>
     <div class="group-title">Clave del jardín</div>
     <div class="sync-key">${formatKey(key)}</div>
     <div class="sync-qr" id="syncQr"></div>
@@ -929,7 +938,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261229b";
+      sc.src = "vendor/qrcode.min.js?v=20261230b";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -3755,8 +3764,9 @@ const actions = {
     if (isNative || navigator.share) await shareAny({ title: "Florvia", text: "Únete a mi jardín en Florvia:", url });
     else { await navigator.clipboard?.writeText(url).catch(() => {}); syncSheet("Enlace copiado."); }
   },
-  "sync-off": () => {
+  "sync-off": async () => {
     if (!confirm("¿Dejar de sincronizar en este móvil? Tus plantas se quedan aquí, pero los cambios ya no llegarán a los otros móviles.")) return;
+    await detachTerrace();
     localStorage.removeItem("mj_sync");
     refreshUsageId();
     render();
@@ -3813,7 +3823,7 @@ const actions = {
     // What was paid for is kept on purpose (Privacidad): it isn't lost, but it is tied to the garden key, which this phone forgets.
     const paid = !me?.paid ? "" : isNative && me.paid.source === "apple" ? "\n\nTu plan Premium no se cancela ni se borra. Para volver a usarlo en este iPhone: Ajustes → Florvia Premium → Restaurar compras."
       : `\n\nTu plan Premium no se cancela ni se borra, pero va unido a la clave de tu jardín. Apúntala antes para poder recuperarlo: ${formatKey(syncKey() ?? "")}`;
-    if (!confirm(`Se borrará de nuestro servidor tu email, tu jardín sincronizado, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
+    if (!confirm(`Se borrará de nuestro servidor tu email, tu jardín y terraza sincronizados, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
     toast("Borrando…");
     const calls = [fetch(`${API}/usage/delete`, { method: "POST", headers: aiHeaders() })]; // the usage counts tied to this phone and garden
     const key = syncKey();
@@ -3828,6 +3838,7 @@ const actions = {
     for (const sh of store.get("mj_shares", [])) calls.push(fetch(`${API}/share/${sh.id}`, { method: "DELETE" }));
     const results = await Promise.allSettled(calls);
     if (results.some((r) => r.status === "rejected" || !r.value.ok)) return toast("No se ha podido borrar todo. Prueba otra vez.");
+    await detachTerrace();
     for (const k of ["mj_sync", "mj_shares", "mj_buy_key", "mj_email", "mj_email_later", "mj_email_skip", "mj_move"]) localStorage.removeItem(k);
     store.set("mj_device", crypto.randomUUID()); // a new anonymous id from the next time the app opens
     store.set("mj_events", []);
@@ -4222,6 +4233,12 @@ movePlan();
 loadWeather();
 
 // Only the explicit return from the light map can populate an unsaved zone draft.
+if (location.hash === "#sincronizar-terraza") {
+  history.replaceState(null, "", location.pathname);
+  state.tab = "more";
+  render();
+  syncSheet();
+}
 if (location.hash === "#mapa-luz") {
   history.replaceState(null, "", location.pathname);
   state.tab = "more";

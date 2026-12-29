@@ -1,3 +1,4 @@
+import { terrace } from "./terrace.js";
 import { dueTasks, nextWaits, whenLabel, weatherAlerts, weatherChecks, plantLabel, monthTasks, groupGardenTasks, rainCredits } from "../../app/rules.js";
 import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./apple.js";
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
@@ -2259,6 +2260,7 @@ async function gardenKey(key) {
 async function handleGardenDelete(env, headers, key) {
   if (!KEY_RE.test(key)) return json({ error: "key" }, 400, headers);
   await forgetEmails(env, key);
+  await env.DB.prepare("DELETE FROM terraces WHERE garden=?").bind(await gardenKey(key)).run();
   await env.CACHE.delete(await gardenKey(key));
   // Links left from the old Google sign-in (removed in December 2026): gk: lists the accounts of this garden, gid: holds its key.
   const gk = `gk:${(await sha(`gk:${key}`)).slice(0, 40)}`;
@@ -2964,6 +2966,11 @@ export default {
     if (apns && request.method === "POST") return handleApns(request, env, headers, apns[1] ?? "subscribe");
     if (pathname === "/place" && request.method === "POST") return handlePlace(request, env, headers, ctx);
     if (pathname === "/suggest" && request.method === "POST") return handleSuggest(request, env, headers, ctx);
+    if (pathname === "/terrace" && ["GET","PUT"].includes(request.method)) {
+      const key = request.headers.get("X-Key") || "";
+      if (!KEY_RE.test(key)) return json({error:"key"},400,headers);
+      return terrace(request, env, await gardenKey(key), headers);
+    }
     const garden = pathname.match(/^\/garden\/([^/]+)$/);
     if (garden && request.method === "DELETE") return handleGardenDelete(env, headers, garden[1]);
     if (garden && (request.method === "GET" || request.method === "PUT")) return handleGarden(request, env, headers, garden[1]);

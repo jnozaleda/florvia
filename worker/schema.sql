@@ -153,3 +153,11 @@ CREATE TABLE IF NOT EXISTS code_tries (id TEXT NOT NULL, hour TEXT NOT NULL, n I
 -- Chat messages used per person (src/chat.js, which also creates the table). id = garden or device hash; period = YYYY-MM, or «trial». Only the
 -- count: the conversation is never stored.
 CREATE TABLE IF NOT EXISTS chat_use (id TEXT NOT NULL, period TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (id, period));
+-- A single current version per garden. Split large floor plans below D1's row limit.
+CREATE TABLE IF NOT EXISTS terraces (
+  garden TEXT NOT NULL,
+  part INTEGER NOT NULL,
+  revision TEXT NOT NULL,
+  content TEXT NOT NULL,
+  PRIMARY KEY (garden, part)
+);
