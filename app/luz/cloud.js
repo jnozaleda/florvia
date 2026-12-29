@@ -2,7 +2,7 @@
 const gardenAccount = () => readStore('mj_sync', null)?.key || '';
 const account = gardenAccount();
 let localId = 2, revision = '', enabled = false, pending = false;
-let syncing = false, cloudTimer, conflict = false, generation = 0;
+let failed = false, syncing = false, cloudTimer, conflict = false, generation = 0;
 const cloudButton = $('cloudAction');
 function statusCloud(text, label = 'Actualizar') {
   $('cloudText').textContent = text;
@@ -113,7 +113,7 @@ async function syncTerrace(explicit = false) {
   if (!enabled && !plan.example && !explicit) return;
   if (explicit && !enabled && !confirm('¿Sincronizar la terraza? Quien tenga la clave del jardín podrá ver y editar el plano, las coordenadas, los escaneos y el modelo 3D.')) return;
   const start = generation;
-  syncing = true;
+  syncing = true; failed = false;
   statusCloud('Sincronizando…');
   try {
     const remote = await requestPlan('GET',revision);
@@ -166,6 +166,7 @@ async function syncTerrace(explicit = false) {
     }
     statusCloud(plan.example ? 'Se sincronizará tu primer escaneo' : 'Sincronizado con tu jardín');
   } catch (error) {
+    failed = true;
     document.querySelector('main').inert = false;
     if (error.message === '409') {
       conflict = true;
@@ -182,16 +183,22 @@ async function syncTerrace(explicit = false) {
 
 // Give a just-finished scan time to upload when returning to the garden.
 // Offline edits stay in IndexedDB and resume on the next visit.
-async function leaveMap(url) {
-  if (account && enabled && pending && !conflict && navigator.onLine) {
+async function leaveMap(url, tab) {
+  if (account && enabled && pending && !conflict && !failed && navigator.onLine) {
     const until = Date.now()+2500;
     while (syncing && Date.now()<until) await new Promise(resolve=>setTimeout(resolve,80));
     if (pending && !syncing && !conflict) {
       await Promise.race([syncTerrace(),new Promise(resolve=>setTimeout(resolve,2500))]);
     }
   }
-  location.assign(url);
+  if (!tab || !readFlag('mj_in_app')) return location.assign(url);
+  // The app is one step back, as it was: going back is immediate. If nothing happens, open it the usual way.
+  sessionStorage.setItem('mj_tab', tab);
+  const timer = setTimeout(() => { sessionStorage.removeItem('mj_tab'); location.assign(url); }, 500);
+  addEventListener('pagehide', () => clearTimeout(timer), {once: true});
+  history.back();
 }
+function readFlag(name) { try { return sessionStorage.getItem(name); } catch { return null; } }
 document.querySelector('header .brand').addEventListener('click', event => {
   if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
   event.preventDefault();
