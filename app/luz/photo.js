@@ -57,20 +57,19 @@ function metresToWall(p, j) {
   return Math.abs(p[size] - at) / factor();
 }
 // The input is part of the page: the iPhone forgets one made on the fly, and choosing a file did nothing.
-// One for photos and one for videos: with both kinds in the same field, an iPhone offered only photos.
-if (typeof document !== 'undefined') for (const id of ['photoFile', 'videoFile']) document.getElementById(id).onchange = e => {
+if (typeof document !== 'undefined') document.getElementById('photoFile').onchange = e => {
   const file = e.target.files[0];
   if (file) photoPlace(file);
 };
 // First, on the plan: where the person was, and which wall it is.
 function photoPlace(file) {
   const q = point();
-  let where = {x: q?.x ?? plan.w / 2, y: q?.y ?? plan.h / 2}, side = null;
-  show('¿Qué muro se ve?', `<p><b>1.</b> Toca en el plano dónde estabas. El punto naranja eres tú.</p>
+  let where = {x: q?.x ?? plan.w / 2, y: q?.y ?? plan.h / 2}, chosen = [];
+  show('¿Qué muros se ven?', `<p><b>1.</b> Toca en el plano dónde estabas. El punto naranja eres tú.</p>
     <div id="photoMap"><canvas></canvas><b></b></div>
-    <p><b>2.</b> Elige el muro que sale en la foto o el vídeo.</p>
+    <p><b>2.</b> Marca todos los muros que salen en la foto o el vídeo.</p>
     <div id="photoSides">${sides.map((s, j) => `<button type="button" data-side="${j}" aria-pressed="false" ${wallOn(j) ? '' : 'disabled'}>${s}</button>`).join('')}</div>
-    <button class="primary full" id="photoNext" disabled>Elige un muro para continuar</button>`);
+    <button class="primary full" id="photoNext" disabled>Marca un muro para continuar</button>`);
   const box = $('photoMap'), canvas = box.querySelector('canvas'), pin = box.querySelector('b');
   drawFloor(canvas);
   // The plan keeps its real shape, however long it is, and fits in a third of the screen.
@@ -87,16 +86,17 @@ function photoPlace(file) {
   const paintMap = () => {
     const c = canvas.getContext('2d');
     c.drawImage(plain, 0, 0);
-    if (side != null) {
+    for (const side of chosen) {
       const e = 9, [x, y, w, h] = [[0, 0, plan.w, 2*e], [plan.w - 2*e, 0, 2*e, plan.h], [0, plan.h - 2*e, plan.w, 2*e], [0, 0, 2*e, plan.h]][side];
       c.fillStyle = '#ff7825'; c.fillRect(x, y, w, h);
     }
     pin.style.left = where.x / plan.w * 100 + '%'; pin.style.top = where.y / plan.h * 100 + '%';
   };
   const choose = j => {
-    side = j;
-    for (const b of $('photoSides').children) b.setAttribute('aria-pressed', String(+b.dataset.side === j));
-    $('photoNext').disabled = false; $('photoNext').textContent = 'Continuar con el muro ' + sides[j].toLowerCase();
+    chosen = chosen.includes(j) ? chosen.filter(k => k !== j) : [...chosen, j].sort();
+    for (const b of $('photoSides').children) b.setAttribute('aria-pressed', String(chosen.includes(+b.dataset.side)));
+    $('photoNext').disabled = !chosen.length;
+    $('photoNext').textContent = !chosen.length ? 'Marca un muro para continuar' : chosen.length === 1 ? 'Continuar con el muro ' + sides[chosen[0]].toLowerCase() : 'Continuar con ' + chosen.length + ' muros';
     paintMap();
   };
   paintMap();
@@ -106,26 +106,52 @@ function photoPlace(file) {
     paintMap();
   };
   $('photoSides').onclick = e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.side); };
-  $('photoNext').onclick = () => photoLines(file, side, Math.max(.3, metresToWall(where, side)), q?.eye ?? plan.eye);
+  $('photoNext').onclick = () => {
+    const job = {file, url: URL.createObjectURL(file), eye: q?.eye ?? plan.eye, at: 0, done: [], turn: Promise.resolve(),
+      walls: chosen.map(side => ({side, d: Math.max(.3, metresToWall(where, side))}))};
+    $('photoFile').value = '';
+    modal.addEventListener('close', () => { job.worker?.terminate(); URL.revokeObjectURL(job.url); }, {once: true});
+    photoLines(job, 0);
+  };
 }
-// Then, on the picture: two lines that the detector places and the person corrects.
-async function photoLines(file, side, d, eye) {
-  const video = file.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(file.name), url = URL.createObjectURL(file);
-  show('Muro ' + sides[side].toLowerCase(), `${video ? '<p>Mueve la barra hasta que se vea el muro de abajo a arriba.</p><input type="range" id="photoTime" min="0" max="1" step="any" value="0" aria-label="Momento del vídeo">' : ''}
+// What the detector sees in a picture. One at a time, so that no answer is taken for another picture's.
+function askDetector(job, pixels, wanted) {
+  const run = async () => {
+    if (!wanted()) return null;
+    if (!job.worker) {
+      job.worker = new Worker('./vision/segment.js?v=3');
+      job.ready = new Promise((ok, no) => { job.worker.onmessage = e => e.data.ready ? ok() : no(); job.worker.onerror = no; });
+    }
+    await job.ready;
+    return new Promise((ok, no) => {
+      job.worker.onmessage = e => ok(e.data.results?.[0]);
+      job.worker.onerror = no;
+      job.worker.postMessage({images: [pixels], w: 225, h: 385}, [pixels]);
+    });
+  };
+  return job.turn = job.turn.then(run, run);
+}
+// Then, on the picture, wall by wall: two lines that the detector places and the person corrects.
+async function photoLines(job, step) {
+  const {file, url, eye} = job, {side, d} = job.walls[step], many = job.walls.length > 1, name = 'muro ' + sides[side].toLowerCase();
+  const video = file.type.startsWith('video/');
+  show('Muro ' + sides[side].toLowerCase() + (many ? ` · ${step + 1} de ${job.walls.length}` : ''), `${video ? '<p>Mueve la barra hasta que se vea el ' + name + ' de abajo a arriba.</p><input type="range" id="photoTime" min="0" max="1" step="any" value="0" aria-label="Momento del vídeo">' : ''}
     <div id="photoView"><canvas></canvas><div class="photoLine" id="photoTop" role="slider" tabindex="0" aria-label="Borde de arriba"><span>Borde de arriba</span></div><div class="photoLine" id="photoBase" role="slider" tabindex="0" aria-label="Línea de abajo"><span id="photoBaseName">Pie del muro</span></div></div>
     <p id="photoState" class="sub" role="status">Abriendo…</p>
     <label>La línea de abajo marca<select id="photoKnown"><option value="0">El pie del muro, en el suelo</option><option value="2.03">La parte de arriba de una puerta (2 m)</option><option value="x">Otra altura que conozco</option></select></label>
     <label id="photoOther" hidden>Altura de esa línea (m)<input id="photoKnownM" type="number" inputmode="decimal" min="0" max="20" step="any" value="1"></label>
     <div class="row"><label>Distancia al muro (m)<input id="photoD" type="number" inputmode="decimal" min=".3" max="50" step="any" value="${d.toFixed(1)}"></label><label>Altura del móvil (m)<input id="photoEye" type="number" inputmode="decimal" min=".05" max="5" step="any" value="${eye}"></label></div>
     <p id="photoResult" role="status"></p>
-    <button class="primary full" id="photoSave" disabled>Guardar altura</button>
+    <button class="primary full" id="photoSave" disabled>${step + 1 < job.walls.length ? 'Guardar y seguir con el muro ' + sides[job.walls[step + 1].side].toLowerCase() : 'Guardar altura'}</button>
+    ${many ? '<button class="full" id="photoSkip">Saltar este muro</button>' : ''}
     <p class="sub">La foto o el vídeo no salen del móvil ni se guardan. Solo se guarda la altura. Usa la cámara 1×.</p>`);
   const view = $('photoView'), canvas = view.querySelector('canvas'), lines = {top: .2, base: .8};
   // A line counts once the detector or the person has placed it.
   let placed = {};
-  let lens = video ? 28 : 26, moved = false, height = null, worker = null, asked = 0, media;
+  let lens = video ? 28 : 26, moved = false, height = null, asked = 0, media;
   const alive = () => view.isConnected;
-  $('photoFile').value = $('videoFile').value = '';
+  // The picture still shows the wall before this one: wait for the person instead of measuring the wrong wall.
+  let old = step > 0;
   function result() {
     if (!alive()) return;
     $('photoTop').style.top = lines.top * 100 + '%'; $('photoBase').style.top = lines.base * 100 + '%';
@@ -139,32 +165,22 @@ async function photoLines(file, side, d, eye) {
   }
   function detect() {
     if (moved) return;
+    if (old) { $('photoState').textContent = video ? 'Busca el ' + name + ' con la barra.' : 'Arrastra las dos líneas hasta el ' + name + '.'; return; }
     const small = document.createElement('canvas'), id = ++asked;
     small.width = 225; small.height = 385;
     const c = small.getContext('2d');
     c.drawImage(canvas, 0, 0, 225, 385);
     const pixels = c.getImageData(0, 0, 225, 385).data.buffer;
     $('photoState').textContent = 'Buscando el muro…';
-    const done = data => {
-      if (!alive() || id !== asked) return;
-      const found = data?.results && !moved ? wallLines(data.results[0]) : {};
+    const wanted = () => alive() && id === asked;
+    askDetector(job, pixels, wanted).catch(() => null).then(seen => {
+      if (!wanted()) return;
+      const found = seen && !moved ? wallLines(seen) : {};
       if (found.top != null) { lines.top = found.top; placed.top = true; }
       if (found.base != null && $('photoKnown').value === '0') { lines.base = found.base; placed.base = true; }
       $('photoState').textContent = found.top != null || found.base != null ? 'Comprueba las líneas y arrástralas si no coinciden.' : 'Arrastra las dos líneas hasta su sitio.';
       result();
-    };
-    try {
-      if (!worker) {
-        worker = new Worker('./vision/segment.js?v=3');
-        worker.ready = new Promise((ok, no) => { worker.onmessage = e => e.data.ready ? ok() : no(); worker.onerror = no; });
-      }
-      worker.ready.then(() => {
-        if (id !== asked || !alive()) return;
-        worker.onmessage = e => done(e.data);
-        worker.onerror = () => done();
-        worker.postMessage({images: [pixels], w: 225, h: 385}, [pixels]);
-      }, () => done());
-    } catch { done(); }
+    });
   }
   function paintMedia(w, h) {
     if (!alive()) return;
@@ -182,22 +198,29 @@ async function photoLines(file, side, d, eye) {
   }
   $('photoKnown').onchange = () => { placed.base = false; result(); };
   for (const id of ['photoKnownM', 'photoD', 'photoEye']) $(id).oninput = result;
-  modal.addEventListener('close', () => { worker?.terminate(); URL.revokeObjectURL(url); }, {once: true});
   $('photoSave').onclick = () => {
     saveWallHeight(side, Math.round(height * 10) / 10);
-    cacheHeat = null; closeModal(); refresh();
-    $('statusLine').textContent = 'Muro ' + sides[side].toLowerCase() + ' · ' + height.toFixed(1).replace('.', ',') + ' m de alto.';
+    job.done.push(sides[side] + ' ' + height.toFixed(1).replace('.', ',') + ' m');
+    cacheHeat = null; refresh();
+    next();
   };
+  if (many) $('photoSkip').onclick = next;
+  function next() {
+    if (video && media) { job.at = media.currentTime; media.onerror = null; media.removeAttribute('src'); media.load(); }
+    if (step + 1 < job.walls.length) return photoLines(job, step + 1);
+    closeModal();
+    if (job.done.length) $('statusLine').textContent = 'Altura de los muros: ' + job.done.join(', ') + '.';
+  }
   const failed = () => { if (alive()) $('photoState').textContent = 'No se pudo abrir este archivo. Prueba con otra foto o con una captura del vídeo.'; };
   try {
     if (video) {
       media = document.createElement('video');
       Object.assign(media, {muted: true, playsInline: true, preload: 'auto', src: url});
       media.onerror = failed;
-      media.onloadeddata = () => { $('photoTime').max = Math.max(.1, media.duration - .1); media.currentTime = Math.min(.1, media.duration / 2); };
+      media.onloadeddata = () => { $('photoTime').max = Math.max(.1, media.duration - .1); media.currentTime = job.at || Math.min(.1, media.duration / 2); $('photoTime').value = job.at; };
       media.onseeked = () => paintMedia(media.videoWidth, media.videoHeight);
       setTimeout(() => { if (!canvas.dataset.ready) failed(); }, 15000);
-      $('photoTime').oninput = e => { moved = false; placed = {}; media.currentTime = +e.target.value; };
+      $('photoTime').oninput = e => { moved = old = false; placed = {}; media.currentTime = +e.target.value; };
       // The iPhone only reads a video that is on the page and has been told to play.
       media.className = 'photoSource';
       view.append(media);

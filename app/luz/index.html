@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=3">
-<link rel="stylesheet" href="florvia.css?v=19">
+<link rel="stylesheet" href="florvia.css?v=18">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -57,7 +57,7 @@
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <div id="noWalls" hidden><b>Faltan los muros</b><p id="noWallsWhy"></p><button onclick="rectangle()">Escribir las medidas</button></div>
-<div id="addPhoto" role="group" aria-labelledby="addPhotoName" hidden><span id="addPhotoName">Medir un muro con</span><label>Foto<input id="photoFile" type="file" accept="image/*"></label><label>Vídeo<input id="videoFile" type="file" accept="video/*"></label></div>
+<label id="addPhoto" hidden>Medir muros con foto o vídeo<input id="photoFile" type="file" accept="image/*,video/*"></label>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
 <strong id="spotTitle"></strong><p id="spotInfo"></p>
