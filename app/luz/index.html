@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
-<link rel="stylesheet" href="map.css?v=2">
-<link rel="stylesheet" href="florvia.css?v=14">
+<link rel="stylesheet" href="map.css?v=3">
+<link rel="stylesheet" href="florvia.css?v=15">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -52,7 +52,7 @@
 
 </div>
 <span id="exampleTag" hidden>Ejemplo · No es tu terraza</span>
-<button id="viewToggle" onclick="setView(view==='3d'?'flat':'3d')"></button></div>
+<div id="mapChips"><button id="treeCompare" hidden onclick="compareTrees()"></button><button id="viewToggle" onclick="setView(view==='3d'?'flat':'3d')"></button></div></div>
 <button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
@@ -75,7 +75,7 @@
 <div class="row"><button id="tapGps" class="minor" onclick="locatePlan()">Revisar ubicación</button><button class="minor" onclick="discardMark()">Quitar marca</button></div><p id="tapError" role="status"></p>
 </div></div>
 
-<div id="treeBar"><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
+<p id="treeNote" hidden></p>
 <details id="sunPanel" ontoggle="if(!this.open)pausePlan()"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
 <p class="hint" id="legend7"></p>
 <div id="timeControls">
@@ -116,7 +116,7 @@
 </details><details name="manual-tools" id="settings"><summary>Plano y medidas</summary>
 <input hidden id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif,application/pdf,.pdf">
 
-<div class="buttons"><button onclick="rectangle()">Dibujar terraza</button></div>
+<div class="buttons"><button onclick="rectangle()">Dibujar terraza</button><button onclick="wallHeights()">Altura de los muros</button></div>
 <div class="row"><label>Norte desde arriba (° ↻)<input id="north" type="number" step="any"></label><label>Ancho del plano (m)<input id="widthM" type="number" min=".1" max="10000" step="any"></label></div>
 <p id="dims" class="sub"></p>
 <div class="row"><label>Altura de la cámara (m)<input id="eye" type="number" min="0" max="100" step="any"></label><button onclick="locatePlan()">Ubicación</button></div><p class="sub" id="where"></p>
@@ -901,6 +901,28 @@ function applyPrManual(){
  rows.push({d:d.value===''?null:+d.value,h:h.value===''?null:+h.value})
  }
  plan.manual=rows;refresh()
+}
+// Heights typed by the person win over the measured ones; an empty box goes back to what the scans say.
+function wallHeights(){
+ if(!plan.metres)return rectangle()
+ const drawn=j=>plan.walls.find(w=>w.side===j)
+ show('Altura de los muros',`<form id="heights"><p>Cambia solo la que no esté bien. Las distancias siguen saliendo del escaneo.</p>
+ ${sides.map((side,j)=>'<label>Muro '+side.toLowerCase()+' (m)<input id="wh'+j+'" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="Sin medir" value="'+(drawn(j)?.h??prBounds[j]?.h??'')+'"></label>').join('')}
+ <p class="sub">Altura 0 deja el lado abierto. Vacío, se usa la del escaneo.</p><button class="primary full">Guardar</button></form>`)
+ const before=sides.map((_,j)=>$('wh'+j).value)
+ $('heights').onsubmit=e=>{
+ e.preventDefault()
+ for(let j=0;j<4;j++){
+ const v=$('wh'+j).value
+ if(v===before[j])continue
+ if(drawn(j))drawn(j).h=+v
+ else{
+ while(plan.manual.length<4)plan.manual.push(null)
+ plan.manual[j]={d:plan.manual[j]?.d??null,h:v===''?null:+v}
+ }
+ }
+ cacheHeat=null;closeModal();refresh()
+ }
 }
 // A scan with the turn looking down measures the room around it. Drawn walls, plans and typed measures always win.
 function roomFits(){
@@ -2025,7 +2047,7 @@ function treeStatus(){
  $('treeOpen').hidden=false
  $('treeOpen').textContent=n?(n===1?'Editar árbol':'Árboles ('+n+')'):'＋ Situar árbol'
  $('treeCompare').hidden=!n||treeHeat
- $('treeCompare').textContent=compareBare?'Ver con árboles':'Ver sin árboles'
+ $('treeCompare').textContent=compareBare?'Con árboles':'Sin árboles'
  $('treeCompare').setAttribute('aria-pressed',String(compareBare))
  $('treeNote').hidden=!n
  if(!n)return
@@ -2186,7 +2208,7 @@ function startVision(){
  a.canvas.width=225;a.canvas.height=385
  a.ctx=a.canvas.getContext('2d',{willReadFrequently:true})
  try{
- const worker=a.worker=new Worker('./vision/segment.js?v=2')
+ const worker=a.worker=new Worker('./vision/segment.js?v=3')
  worker.onerror=()=>visionFail(a)
  worker.onmessage=({data})=>{
  if(analyzer!==a)return
@@ -2196,7 +2218,7 @@ function startVision(){
  data.results.forEach((result,i)=>{
  const f=a.batch[i]
  const {heading,pitch,fov,aspect}=f
- const entry={heading,pitch,fov,aspect,mask:result.mask,w:result.w,h:result.h,area:result.area,sky:result.sky,wall:result.wall,building:result.building,plant:result.plant,awning:result.awning}
+ const entry={heading,pitch,fov,aspect,mask:result.mask,tone:result.tone,w:result.w,h:result.h,area:result.area,sky:result.sky,wall:result.wall,building:result.building,plant:result.plant,awning:result.awning}
  if(result.tree&&!f.phase){
  const box=result.tree,tan=Math.tan(fov*rad/2)
  const vertical=y=>pitch+Math.atan((1-2*y)*tan)/rad
@@ -2565,6 +2587,10 @@ function renderBuild(open=false){
  if(s.meanSun!=null)line('Sombras y luz anual recalculadas',(s.manualRun?'Sol directo en el punto '+letter(scans().indexOf(q))+' · ':'Sol directo al guardar · ')+(s.gaps?'al menos ':'')+duration(s.meanSun)+' al día de media.')
  const room=q.room
  if(room)line('Muros medidos con este escaneo','Distancias aproximadas, con el móvil a '+String(q.eye).replace('.',',')+' m del suelo.')
+ if(geom.some(w=>w.auto!=null)){
+ const fix=document.createElement('section'),btn=document.createElement('button')
+ btn.textContent='Cambiar la altura de un muro';btn.onclick=wallHeights;fix.append(btn);list.append(fix)
+ }
  if(q.scan.vision?.roofed)line('Techo u obstáculo alto','Tapa el sol en '+q.scan.vision.roofed+' de 24 direcciones. Cuenta como sombra.')
  const tip=s.measured<8?'Quedaron muchas direcciones sin medir. Si había un árbol encima, indícalo en «Árbol o cubierta».':!s.scale?'Fija la escala en «Plano y medidas» para calcular distancias reales.':!s.auto?'La estimación automática de muros está desactivada.':s.placed<2&&!room?'Escanea desde otra posición para estimar distancias.':!s.usedNew&&!room?'Este punto no aportó un cruce fiable. Prueba desde otro ángulo.':''
  if(tip)line('Para mejorar la precisión',tip,true)
@@ -2575,7 +2601,7 @@ function renderBuild(open=false){
 </script>
 
 
-<script src="dome.js?v=2"></script>
+<script src="dome.js?v=3"></script>
 <script src="integration.js?v=7"></script>
 <script src="cloud.js?v=5"></script>
 <script src="bar.js?v=4"></script>

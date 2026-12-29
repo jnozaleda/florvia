@@ -208,10 +208,6 @@ body:has(#plan:not([hidden])) .intro{display:none}
 #board #buildDone{min-height:44px;background:#fff3e5;border:0;color:#242222;font-size:14px;padding:8px 18px}
 
 
-#treeBar{display:flex;gap:8px;margin:9px 0}
-#treeBar button{flex:1;min-height:44px;font-size:15px;padding:8px}
-#treeBar #treeOpen{background:#e2efd9;color:#203a28;border:none}
-#treeBar #treeCompare[aria-pressed=true]{color:#ffac73}
 #treeForm .treeIntro,#treeForm .treeField{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #treeForm .treeIntro p,#treeNote{font-size:14px;line-height:1.35}
 #treeForm .treeIntro svg{flex:none;width:110px;height:104px}

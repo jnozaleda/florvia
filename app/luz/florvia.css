@@ -84,7 +84,6 @@ body #modal #confirmTrash {background:var(--danger);color:white}
 #board>#stage.expanded {background:var(--bg);padding-bottom:calc(16px + var(--safe-bottom,env(safe-area-inset-bottom)))}
 #board .expanded #orbit,#board .expanded #scene {height:calc(100dvh - 295px)}
 #board :is(#orbit,#scene):focus-visible {outline:3px solid var(--accent)}
-#board #treeBar #treeOpen,#board #treeBar #treeCompare[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
 #board #treeNote,#board #sunInfo {color:var(--text-2)}
 #modelCanvas:focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
 
@@ -92,7 +91,7 @@ body #modal #confirmTrash {background:var(--danger);color:white}
 body main,body header {max-width:620px}
 #plan #board {display:block}
 #board #mapTools #trashPoint {color:var(--danger);min-width:44px;background:transparent}
-#board #treeBar:has(#treeCompare[hidden]),#board #notice:empty {display:none}
+#board #notice:empty {display:none}
 #board #sunHeader {margin:0 0 8px}
 #board #sky {font-size:15px;color:var(--text)}
 #board #sunHeader #clock {display:none}
@@ -129,7 +128,7 @@ body main,body header {max-width:620px}
 #plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
 #plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
 #chooseNeed select {background:var(--card);margin-left:5px}
-#board.fitting :is(#noWalls,#trashPoint,#buildSummary,#pickList,#treeBar,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
+#board.fitting :is(#noWalls,#trashPoint,#buildSummary,#pickList,#treeCompare,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
 #plantResult {margin-top:12px}
 #plantResult p {color:var(--text-2);font-size:14px;margin:4px 0}
 #plantResult #spotLegend {display:flex;flex-wrap:wrap;gap:5px 12px;margin:10px 0;font-size:12px}
@@ -200,7 +199,9 @@ body #modal:not(.flow) {width:min(560px,100vw);max-width:100vw;max-height:92dvh;
 body #modal:not(.flow) button.primary {background:var(--accent);color:#fff;border:0}
 @media (prefers-color-scheme:dark) {body #modal:not(.flow) button.primary {color:#101b12}}
 #drawingBox {position:relative}
-#board .panel #viewToggle {position:absolute;top:10px;right:10px;z-index:2;min-height:36px;padding:6px 12px;border-radius:10px;font-size:14px;color:#fff;background:#151919b8}
+#mapChips {position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:6px}
+#board .panel #mapChips #treeCompare[aria-pressed=true] {background:var(--accent);color:#fff}
+#board .panel #mapChips button {min-height:36px;padding:6px 12px;border-radius:10px;font-size:14px;color:#fff;background:#151919b8}
 /* The year of the chosen point, folded like the options. */
 #board #annualView {margin:10px 0;padding:0 16px;background:var(--card);border-radius:16px}
 #board #annualView[open] {padding-bottom:14px}
@@ -225,7 +226,6 @@ body main #plantNotice button {display:block;width:100%;min-height:44px;margin-t
 #turnSteps span {flex:1;text-align:center;padding:6px 2px;border-radius:9px;font-size:13px;font-weight:600;background:#ffffff14;color:#ffffffb0}
 #turnSteps .done {color:#8fd6a4}
 #turnSteps [aria-current] {background:#ff7825;color:#1d1206}
-#board #treeBar #treeCompare {color:var(--accent);background:var(--accent-soft)}
 #noWalls {margin:10px 0;padding:14px;border-radius:14px;background:var(--warn-soft);color:var(--text)}
 #noWalls[hidden] {display:none}
 #noWalls p {margin:4px 0 0;font-size:14px;color:var(--text)!important}

@@ -11,7 +11,7 @@ let seed = 7;
 const noise = n => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - .5) * 2 * n; };
 
 // sides: distance and height towards heading, +90°, +180° and +270°. roof: {side, depth, h} sticks out from a wall.
-function look({eye, heading, sides, roof, tree, facade, pots}, az, el) {
+function look({eye, heading, sides, roof, tree, facade, pots, white}, az, el) {
   const dir = j => Math.cos((az - heading - 90 * j) * rad), up = Math.tan(el * rad);
   let wall = Infinity, side = -1;
   sides.forEach((s, j) => { const c = dir(j); if (c > 1e-6 && s.d / c < wall) { wall = s.d / c; side = j; } });
@@ -26,18 +26,21 @@ function look({eye, heading, sides, roof, tree, facade, pots}, az, el) {
     const reach = (roof.h - eye) / up, c = dir(roof.side);
     if (reach < wall && reach * c > sides[roof.side].d - roof.depth) return 6;
   }
-  if (eye + wall * up < sides[side].h) return 1;
+  // A smooth white wall that the model takes for the sky.
+  if (eye + wall * up < sides[side].h) return white === side && el > -25 ? 3.5 : 1;
   if (facade && facade.side === side && el < facade.el) return 2;
   return 3;
 }
 function scan(place, {pitches = [25, 60, -35], error = 0, wrong = 0} = {}) {
   const frames = [], w = 57, h = 97;
   for (const pitch of pitches) for (let az = 0; az < 360; az += pitch === 25 ? 20 : 30) {
-    const f = {heading: az, pitch, fov: 70, aspect: .5625, w, h, mask: new Uint8Array(w * h)};
+    const f = {heading: az, pitch, fov: 70, aspect: .5625, w, h, mask: new Uint8Array(w * h), tone: new Uint8Array(w * h * 3).fill(230)};
     const seen = {...f, heading: az + noise(error), pitch: pitch + noise(error)};
     for (let i = 0; i < w * h; i++) {
       const ray = box.pixelRay(seen, (i % w + .5) / w, (Math.floor(i / w) + .5) / h);
-      f.mask[i] = noise(1) > 1 - 2 * wrong ? 20 : look(place, ray.az, ray.el);
+      const seenAs = look(place, ray.az, ray.el);
+      f.mask[i] = noise(1) > 1 - 2 * wrong ? 20 : seenAs;
+      f.tone.fill(seenAs === 3 ? 180 : 205, i * 3, i * 3 + 2); // the wall is not as blue as the sky
     }
     frames.push(f);
   }
@@ -76,6 +79,12 @@ checkRoom(r, roofed, 1.5);
 assert.equal(r.low[1], 90);
 assert.ok(r.low[13] < 10, 'the open side stays open');
 near(r.high[13], Math.atan(1.2 / .8) / rad, 6, 'edge of the roof');
+
+// A tall white wall up close, taken for the sky from the level of the eyes up.
+for (const h of [2.6, 4.5]) {
+  const house = {eye: 1.4, heading: 20, sides: [{d: 1.2, h}, {d: 3, h: 1.1}, {d: 2.5, h: 1.1}, {d: 2.5, h: 1.8}], white: 0};
+  checkRoom(scan(house), house, 1.5);
+}
 
 // Furniture along the walls: less exact, but the walls are still there.
 checkRoom(scan({...open, pots: true}), open, 2);

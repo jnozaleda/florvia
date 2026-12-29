@@ -25,7 +25,14 @@ async function load(){
  const start=j*shape.at(-1)+i*70
  mask.set(labels.subarray(start,start+sw),j*sw)
  }
- return {...inspect(mask,sw,sh),mask:Uint8Array.from(mask),w:sw,h:sh}
+ // Average colour of each cell of the mask: it tells a white wall from the sky (dome.js).
+ const tone=new Uint8Array(sw*sh*3)
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)for(let c=0;c<3;c++){
+ let sum=0,n=0
+ for(let v=y*4;v<Math.min(h,y*4+4);v++)for(let u=x*4;u<Math.min(w,x*4+4);u++){sum+=pixels[(v*width+u+i*280)*4+c];n++}
+ tone[(y*sw+x)*3+c]=n?sum/n:0
+ }
+ return {...inspect(mask,sw,sh),mask:Uint8Array.from(mask),tone,w:sw,h:sh}
  })
  postMessage({results})
  }finally{out.dispose()}
