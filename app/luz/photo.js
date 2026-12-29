@@ -57,7 +57,8 @@ function metresToWall(p, j) {
   return Math.abs(p[size] - at) / factor();
 }
 // The input is part of the page: the iPhone forgets one made on the fly, and choosing a file did nothing.
-if (typeof document !== 'undefined') document.getElementById('photoFile').onchange = e => {
+// One for photos and one for videos: with both kinds in the same field, an iPhone offered only photos.
+if (typeof document !== 'undefined') for (const id of ['photoFile', 'videoFile']) document.getElementById(id).onchange = e => {
   const file = e.target.files[0];
   if (file) photoPlace(file);
 };
@@ -109,7 +110,7 @@ function photoPlace(file) {
 }
 // Then, on the picture: two lines that the detector places and the person corrects.
 async function photoLines(file, side, d, eye) {
-  const video = file.type.startsWith('video/'), url = URL.createObjectURL(file);
+  const video = file.type.startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(file.name), url = URL.createObjectURL(file);
   show('Muro ' + sides[side].toLowerCase(), `${video ? '<p>Mueve la barra hasta que se vea el muro de abajo a arriba.</p><input type="range" id="photoTime" min="0" max="1" step="any" value="0" aria-label="Momento del vídeo">' : ''}
     <div id="photoView"><canvas></canvas><div class="photoLine" id="photoTop" role="slider" tabindex="0" aria-label="Borde de arriba"><span>Borde de arriba</span></div><div class="photoLine" id="photoBase" role="slider" tabindex="0" aria-label="Línea de abajo"><span id="photoBaseName">Pie del muro</span></div></div>
     <p id="photoState" class="sub" role="status">Abriendo…</p>
@@ -124,7 +125,7 @@ async function photoLines(file, side, d, eye) {
   let placed = {};
   let lens = video ? 28 : 26, moved = false, height = null, worker = null, asked = 0, media;
   const alive = () => view.isConnected;
-  $('photoFile').value = '';
+  $('photoFile').value = $('videoFile').value = '';
   function result() {
     if (!alive()) return;
     $('photoTop').style.top = lines.top * 100 + '%'; $('photoBase').style.top = lines.base * 100 + '%';
