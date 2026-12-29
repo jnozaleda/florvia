@@ -2,6 +2,33 @@
 let lightContext;
 try { lightContext = JSON.parse(sessionStorage.getItem('mj_light')); } catch {}
 
+// The city chosen in the app. Same default as app.js while the person has not chosen one.
+function appCity() {
+  const loc = readStore('mj_loc', null);
+  return Number.isFinite(loc?.lat) && Number.isFinite(loc?.lon) ? {...loc, name: String(loc.name || 'tu ciudad')}
+    : {name: 'Madrid', lat: 40.4168, lon: -3.7038};
+}
+function movePlan({lat, lon}) { plan.lat = lat; plan.lon = lon; }
+// About 30 km: inside the same area the sun changes by a couple of minutes at most.
+function samePlace(a, b) {
+  return Math.abs(a.lat - b.lat) < .3 && Math.abs(a.lon - b.lon) * Math.cos(b.lat * Math.PI / 180) < .3;
+}
+function showPlace() {
+  const city = appCity(), same = samePlace(plan, city);
+  $('placeName').textContent = same ? city.name : 'Otra ubicación';
+  $('placeNote').hidden = same;
+  $('placeNote').querySelector('p').textContent = 'Las horas de sol se calculan para ' + plan.lat.toFixed(2).replace('.', ',') + '°, ' +
+    plan.lon.toFixed(2).replace('.', ',') + '°. La app está en ' + city.name + '.';
+  $('followCity').textContent = 'Usar ' + city.name;
+}
+function followCity() {
+  delete plan.placed;
+  movePlan(appCity());
+  refresh();
+  if ($('plan').hidden) render();
+}
+$('followCity').onclick = followCity;
+
 function updateZoneLink(q) {
   if (typeof lightContext?.zone !== 'string') return;
   $('zoneLink').hidden = false;

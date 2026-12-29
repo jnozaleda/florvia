@@ -665,7 +665,7 @@ function zoneSheet(zone) {
       <div class="seg" role="radiogroup" aria-label="Sol en ${esc(zone || "Sin zona")}">${[["sun", "Sol"], ["partial", "Media sombra"], ["shade", "Sombra"]].map(([v, t]) =>
         `<button type="button" role="radio" aria-checked="${zoneSun()[zone] === v}" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${v}">${t}</button>`).join("")}</div>
       <p class="muted small">Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.</p>
-      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">Abrir mapa de luz</button>
+      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">Medir el sol en Terraza</button>
       <div class="group-title">Riego</div>
       ${(() => {
         const n = state.data.plants.filter((p) => p.autoWater && (p.zone || "") === zone).length;
@@ -778,8 +778,8 @@ function syncSheet(message = null, enterKey = false) {
     <section class="card"><div class="sync-status ${syncStatus.error ? "warn" : ""}"><span class="dot"></span>${syncStatus.error ? "No se ha podido sincronizar: se reintentará" : syncStatus.at ? `Sincronizado ${ago(syncStatus.at)}` : "Sincronizando…"}</div>
       <p class="muted small">${n === 1 ? "1 planta" : `${n} plantas`}${syncStatus.devices ? ` · ${syncStatus.devices === 1 ? "1 dispositivo" : `${syncStatus.devices} dispositivos`}` : ""}</p></section>
     ${message ? `<p class="ai-status ok">${esc(message)}</p>` : ""}
-    <button class="btn secondary block" data-action="open-light">Mapa de luz</button>
-    <p class="muted small">En el mapa puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.</p>
+    <button class="btn secondary block" data-action="open-light">Abrir Terraza</button>
+    <p class="muted small">En Terraza puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.</p>
     <div class="group-title">Clave del jardín</div>
     <div class="sync-key">${formatKey(key)}</div>
     <div class="sync-qr" id="syncQr"></div>
@@ -1875,7 +1875,9 @@ function render() {
   $("fab").hidden = ["more", "chat"].includes(state.tab);
   document.querySelector('.tabbar [data-tab="chat"]').hidden = !chatOn();
   // Dot on Ajustes while some plant sheet has improvements to fetch.
-  document.querySelector('.tabbar [data-tab="more"]').classList.toggle("has-dot", pendingUpgrades().length > 0);
+  const dot = pendingUpgrades().length > 0;
+  document.querySelector('.tabbar [data-tab="more"]').classList.toggle("has-dot", dot);
+  store.set("mj_more_dot", dot); // the Terraza page draws the same bar
   $("main").innerHTML = state.tab === "plants" ? plantsView() : state.tab === "more" ? moreView() : state.tab === "chat" ? chatView() : todayView();
   chatBar();
   if (sheet.open && SHEET_VIEWS[sheet.dataset.view]) SHEET_VIEWS[sheet.dataset.view]();
@@ -2048,7 +2050,7 @@ function plantSheet(id) {
     ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>La tratamos como planta de interior</b><span class="muted small">Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?</span>
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">Sí, dentro</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">No, está fuera</button></div></div></section>` : ""}
     ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>Foto de referencia · ${esc(p.refPhoto.credit)}</figcaption></figure>`) : ""}
-    <button class="btn secondary block" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar sitio en la terraza 3D</button>
+    <button class="btn secondary block" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar sitio en Terraza</button>
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${aiStrip(p)}
     ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>Pregunta por ${esc(plantLabel(p))}</b><span class="muted small">Abre el chat con esta planta</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
@@ -3534,7 +3536,9 @@ const actions = {
     } catch {
       if (form) return toast("Guarda la zona y pulsa Terraza en la barra inferior.");
     }
-    location.assign("./luz/index.html?v=plant1");
+    // With this mark, the browser's own «back» restores the tab, the sheet and the unsaved zone text.
+    history.replaceState(null, "", "#mapa-luz");
+    location.assign("./luz/index.html?v=barra1");
   },
   "zone-open": (d) => zoneSheet(d.zone ?? ""),
   "welcome-install": () => installSheet(),
@@ -4239,6 +4243,21 @@ if (location.hash === "#sincronizar-terraza") {
   render();
   syncSheet();
 }
+// A tab tapped in the bar of the Terraza page.
+if (location.hash.startsWith("#ir-")) {
+  const tab = location.hash.slice(4);
+  history.replaceState(null, "", location.pathname);
+  sessionStorage.removeItem("mj_light");
+  if (["today", "plants", "chat", "more"].includes(tab)) state.tab = tab;
+  render();
+  if (state.tab === "chat") { track("chat_open"); chatBottom(); }
+}
+// The browser can bring the page back as it was, sheets included: only the mark is left over.
+addEventListener("pageshow", (e) => {
+  if (!e.persisted || location.hash !== "#mapa-luz") return;
+  history.replaceState(null, "", location.pathname);
+  sessionStorage.removeItem("mj_light");
+});
 if (location.hash === "#mapa-luz") {
   history.replaceState(null, "", location.pathname);
   let context;
@@ -4246,7 +4265,7 @@ if (location.hash === "#mapa-luz") {
     context = JSON.parse(sessionStorage.getItem("mj_light"));
     sessionStorage.removeItem("mj_light");
   } catch {}
-  state.tab = ["plants","more","today"].includes(context?.from) ? context.from : "today";
+  state.tab = ["plants","more","today","chat"].includes(context?.from) ? context.from : "today";
   render();
   if (context?.plant && plantById(context.plant)) plantSheet(context.plant);
   if (typeof context?.zone === "string" && state.data.plants.some(p => (p.zone || "") === context.zone)) {
