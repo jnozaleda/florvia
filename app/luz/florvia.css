@@ -131,3 +131,34 @@ body main,body header {max-width:620px}
 #board #sunPanel>summary {padding-bottom:5px}
 #board #sunPanel[open]>summary {padding-bottom:12px}
 #board #moreTools,#board #simulation {scroll-margin-bottom:calc(95px + env(safe-area-inset-bottom))}
+
+/* Plant placement */
+#plantChoice {display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:0 12px;color:var(--accent);background:var(--card);border-radius:14px}
+#plantChoice select {appearance:auto;flex:1;background:none;color:var(--text);font-size:16px;font-weight:600;min-height:50px;border:none;padding:0}
+#plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
+#plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
+#chooseNeed select {background:var(--card);margin-left:5px}
+#board.fitting :is(#trashPoint,#buildSummary,#pickList,#treeBar,#treeNote,#smartCard,#sunPanel,#choices,#pins3,#statusLine) {display:none!important}
+#plantResult {margin-top:12px}
+#plantResult p {color:var(--text-2);font-size:14px;margin:4px 0}
+#plantResult #spotLegend {display:flex;flex-wrap:wrap;gap:5px 12px;margin:10px 0;font-size:12px}
+#spotLegend span:before {display:inline-block;content:"";width:10px;height:10px;background:#24b468;margin-right:5px;border-radius:3px}
+#spotLegend span:nth-child(2):before {background:#eda64e}
+#spotLegend span:last-child:before {background:#84909c}
+#board #plantResult summary {padding:8px 0;font-size:14px;color:var(--accent)}
+#monthlyLight {display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:4px;font-size:13px;font-weight:550;margin-bottom:10px}
+#monthlyLight span {padding:6px;border-radius:7px;background:var(--track)}
+#board #moreTools #addPlan {width:100%;margin-bottom:10px}
+#board #advanced details {border-top:1px solid var(--hairline)}
+#board #advanced>summary {color:var(--text-2)}
+#board.fitting #mapGuide {display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+#board.fitting #mapTools {order:2;flex-shrink:0;margin:0}
+#board.fitting #headline {display:none}
+#board.fitting #promptMap {margin:0}
+#board.fitting:not(:has(.expanded)) #orbit {height:clamp(210px,30dvh,355px)}
+#board.fitting #plantResult {margin-top:8px}
+#board.fitting #plantResult #spotLegend {margin:6px 0}
+#board.fitting #switch {display:none}
+#board.fitting .expanded #orbit {height:calc(100dvh - 360px)}
+#board.fitting #plantChoice select {color:var(--accent)}
+#board.fitting #plantChoice #clearPlant {font-weight:500}

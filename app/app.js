@@ -1151,7 +1151,6 @@ function moreView() {
     <div class="group-title">General</div>
     <section class="card list-card settings">
       ${row("open-place", "pin", "#3b82f6", "Ubicación", esc(loc.name))}
-      ${row("open-light", "sun", "#ed711c", "Mapa de luz", "Mi terraza")}
       ${emailMode !== "off" || myEmail() ? row("email-open", "mail", "#2f8f4e", "Tu email", myEmail() ? `<span class="l-email">${esc(myEmail())}</span>` : me?.email ? `<span class="ok">${ICONS.circleCheck}Guardado</span>` : "Sin poner") : ""}
       ${row("open-sync", "sync", "#0a84ff", "Sincronizar", syncKey() ? `<span class="ok">${ICONS.circleCheck}Activada</span>` : "Desactivada")}
       ${row("open-share", "share", "#0a84ff", "Compartir mi jardín", "Solo ver")}
@@ -2046,6 +2045,7 @@ function plantSheet(id) {
     ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>La tratamos como planta de interior</b><span class="muted small">Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?</span>
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">Sí, dentro</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">No, está fuera</button></div></div></section>` : ""}
     ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>Foto de referencia · ${esc(p.refPhoto.credit)}</figcaption></figure>`) : ""}
+    <button class="btn secondary block" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar sitio en la terraza 3D</button>
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${aiStrip(p)}
     ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>Pregunta por ${esc(plantLabel(p))}</b><span class="muted small">Abre el chat con esta planta</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
@@ -3527,11 +3527,11 @@ const actions = {
     const form = $("zoneForm");
     try {
       const draft = form ? Object.fromEntries(new FormData(form)) : null;
-      sessionStorage.setItem("mj_light", JSON.stringify({ zone: d.zone, draft, loc: state.loc }));
+      sessionStorage.setItem("mj_light", JSON.stringify({ zone: d.zone, draft, loc: state.loc, from: state.tab, plant: d.plantId }));
     } catch {
-      if (form) return toast("Guarda la zona y abre el mapa desde Ajustes.");
+      if (form) return toast("Guarda la zona y pulsa Terraza en la barra inferior.");
     }
-    location.assign("./luz/index.html");
+    location.assign("./luz/index.html?v=plant1");
   },
   "zone-open": (d) => zoneSheet(d.zone ?? ""),
   "welcome-install": () => installSheet(),
@@ -3969,7 +3969,7 @@ const actions = {
 };
 
 document.addEventListener("click", (e) => {
-  const tab = e.target.closest(".tabbar button");
+  const tab = e.target.closest(".tabbar button[data-tab]");
   if (tab) { state.tab = tab.dataset.tab; render(); if (state.tab === "chat") { track("chat_open"); chatBottom(); } else scrollTo(0, 0); return; }
   if (e.target.closest("#placeBtn")) return placeSheet();
   const el = e.target.closest("[data-action]");
@@ -4238,13 +4238,14 @@ if (location.hash === "#sincronizar-terraza") {
 }
 if (location.hash === "#mapa-luz") {
   history.replaceState(null, "", location.pathname);
-  state.tab = "more";
-  render();
   let context;
   try {
     context = JSON.parse(sessionStorage.getItem("mj_light"));
     sessionStorage.removeItem("mj_light");
   } catch {}
+  state.tab = ["plants","more","today"].includes(context?.from) ? context.from : "today";
+  render();
+  if (context?.plant && plantById(context.plant)) plantSheet(context.plant);
   if (typeof context?.zone === "string" && state.data.plants.some(p => (p.zone || "") === context.zone)) {
     zoneSheet(context.zone);
     const form = $("zoneForm");
