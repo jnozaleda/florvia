@@ -69,7 +69,7 @@ function updatePlantFit() {
     fitRun++; fitKey=''; fitGrid=null;
     if(priorView)Object.assign(view3,priorView);
     priorView=null;
-    spotNotice(!show ? 'Abre Modelo 3D para ver dónde colocarla.' : '');
+    spotNotice(!show ? 'Abre Terraza 3D para ver dónde colocarla.' : '');
     return;
   }
   const pins = plan.points.filter(p => p.scan && !p.unplaced && (plan.example || !p.scan.demo) && p.scan.low.some(Number.isFinite));

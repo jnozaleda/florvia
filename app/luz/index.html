@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=1">
-<link rel="stylesheet" href="florvia.css?v=6">
+<link rel="stylesheet" href="florvia.css?v=7">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Florvia · Terraza</title>
@@ -14,13 +14,11 @@
  <p id="zoneHint" class="sub"></p>
  <button class="full" id="usePoint">Añadir horas de sol a la zona</button>
 </div>
-<nav class="tabs" id="terraceTabs"><button id="mapTab" class="chosen" onclick="switchView(true)">Mi terraza</button><button id="yearTab" onclick="switchView(false)">Luz anual</button></nav>
-<div id="cloudBar"><span id="cloudText" role="status">Solo en este dispositivo</span><button id="cloudAction" disabled>Sincronizar</button></div>
+<div id="switch" role="group" aria-label="Vista"><button data-view="3d">Terraza 3D</button><button data-view="flat">Plano</button><button data-view="year">Sol del año</button></div>
 <p id="saved" role="status">Abriendo la terraza guardada…</p>
 <section id="plan">
-<div id="scanDock"><button id="newScan" aria-label="Escanear un punto de la terraza" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Escanear</button></div>
 
-<div id="board"><div>
+<div id="board"><div id="stage">
 <div id="plantChoice">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 12C12 6 16 4 22 4c0 6-4 8-10 8M12 16C12 10 8 8 2 8c0 6 4 8 10 8"/></svg>
 <select id="findPlant" aria-label="Buscar sitio para una planta"><option value="">¿Dónde pongo mi planta?</option></select>
@@ -28,7 +26,6 @@
 </div>
 <p id="plantNotice" role="status" hidden></p>
 <div id="chooseNeed" hidden><label>¿Cuánta luz necesita? <select id="lightNeed"><option value="">Elige una opción</option><option value="sun">Pleno sol</option><option value="partial">Media sombra</option><option value="shade">Sombra</option></select></label></div>
-<div id="switch"><button data-view="flat">Plano 2D</button><button data-view="3d">Modelo 3D</button><button data-view="heat">Horas de sol</button></div>
 <div class="panel"><div class="row"><h2 id="sky"></h2><b id="clock"></b></div>
 
 
@@ -46,6 +43,7 @@
   </div>
   <p id="promptMap"></p>
 </div>
+<div id="floorMode" role="group" aria-label="Qué se ve en el plano"><button data-floor="flat">Sombras</button><button data-floor="heat">Horas de sol</button></div>
 <div id="scene"><div id="floorWrap"><canvas id="floor" aria-label="Plano de la terraza con sombras y puntos de escaneo"></canvas></div><div class="badges" id="pins2"></div></div>
 
 
@@ -55,6 +53,8 @@
 <div class="badges" id="pins3"></div><div id="compass">N</div></div>
 
 </div>
+
+<div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
@@ -90,8 +90,9 @@
 <p class="sub" id="viewHint"></p></div>
 <p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
 
-<details id="moreTools"><summary>Opciones de terraza</summary>
+<details id="moreTools"><summary>Opciones</summary>
 <aside>
+<div id="cloudHome"><div id="cloudBar"><span id="cloudText" role="status">Solo en este dispositivo</span><button id="cloudAction" disabled>Sincronizar</button></div></div>
 <p id="recalcError" role="alert"></p>
 <button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><button id="addPlan" onclick="$('upload').click()">Subir plano</button><details id="advanced" name="terrace-tools"><summary>Ajustes avanzados</summary><button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
 <div id="drawing"><details name="manual-tools" id="drawPanel"><summary>Dibujar en el plano</summary>
@@ -100,7 +101,7 @@
 <p id="help" class="sub"></p></details></div><details name="manual-tools" id="manage"><summary>Mis escaneos</summary><div id="pinBox"><div class="row"><label for="points">Punto</label><select id="points" aria-label="Punto activo"></select></div>
 <div id="pinInfo"><p class="sub" id="pinState"></p>
 <div class="buttons"><button onclick="editActive()" id="editPin">Editar punto</button><button onclick="moveHere()">Mover</button><button id="sharePin" onclick="shareScan(point())">Compartir escaneo</button></div></div>
-<div class="buttons"><button onclick="flatTool('pin');startPlace('add')">Marcar en plano</button><button onclick="importPoint()">Importar JSON</button><button onclick="scanByOffset()">Introducir distancias</button></div>
+<div class="buttons"><button onclick="flatTool('pin');startPlace('add')">Marcar en plano</button><button onclick="importPoint()">Importar un punto</button><button onclick="scanByOffset()">Introducir distancias</button></div>
 </div>
 </details><details name="manual-tools" id="settings"><summary>Plano y medidas</summary>
 <input hidden id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif,application/pdf,.pdf">
@@ -115,10 +116,10 @@
 <div class="buttons"><button onclick="flatTool('wall')">Dibujar muro</button><button id="undo" onclick="plan.walls.pop();refresh()">Deshacer muro</button></div>
 <div id="walls"></div>
 <div id="projection">
-<label class="flag"><input id="project" type="checkbox">Proyectar horizonte del punto activo</label>
+<label class="flag"><input id="project" type="checkbox">Usar los obstáculos vistos desde este punto</label>
 <label id="distanceLabel">Distancia aproximada a los obstáculos (m)<input type="number" id="distance" min=".2" max="500" step=".1"></label>
 
-<label class="flag"><input id="trace3" type="checkbox">Mostrar perfil en 3D</label>
+<label class="flag"><input id="trace3" type="checkbox">Dibujar esos obstáculos en 3D</label>
 <label class="flag"><input id="roof3" type="checkbox">Incluir posibles cubiertas en este punto</label>
 <p id="roofHint" class="sub"></p></div></details>
 <details name="manual-tools" id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
@@ -204,7 +205,7 @@ function render(){
  const profile=pointProfile(point())
  $('review').hidden=true
  $('shareYear').hidden=!point()?.scan||profile.demo
- $('annualNote').textContent=point()?'Muros y perfil del punto activo · '+point().eye+' m sobre el suelo.':'Selecciona una posición en Mi terraza para calcular la luz.'
+ $('annualNote').textContent=point()?'Muros y perfil del punto activo · '+point().eye+' m sobre el suelo.':'Selecciona una posición en el plano para calcular la luz.'
  $('coverYear').hidden=$('shareYear').hidden
  $('leafLegend').hidden=!trees().length&&!['evergreen','deciduous','awning'].includes(point()?.cover?.type)
  if(trees().length)$('annualNote').textContent+=' Incluye los árboles del plano. El verde indica posible luz filtrada.'
@@ -246,7 +247,7 @@ function pick(e){let r=$('chart').getBoundingClientRect();choose(Math.floor((e.c
 $('chart').onpointerdown=pick;$('chart').onpointermove=e=>{if(e.buttons)pick(e)}
 function show(title,html){
  modal.className=""
- modal.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="Cerrar" onclick="closeModal()">✕</button></div>'+html
+ modal.innerHTML='<div class="row"><h2>'+title+'</h2><button class="closeSheet" onclick="closeModal()">Cerrar</button></div>'+html
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -538,7 +539,18 @@ for(const [id,key] of [['project','project'],['trace3','trace'],['roof3','roof']
 $('points').onchange=$('annualSelect').onchange=e=>setPoint(+e.target.value)
 $('prHeading').onchange=()=>{plan.heading=wrap(Math.round(+$('prHeading').value));refresh()}
 $('useFit').onchange=()=>{plan.autoFit=$('useFit').checked;refresh()}
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view))
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.view==='year')return switchView(false)
+ if($('plan').hidden)switchView(true)
+ setView(b.dataset.view)
+})
+document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>setView(b.dataset.floor))
+// «Horas de sol» is a way of looking at the floor plan, so it belongs to that view.
+function markView(){
+ const current=$('plan').hidden?'year':view==='heat'?'flat':view
+ document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===current;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',String(on))})
+ document.querySelectorAll('[data-floor]').forEach(b=>{const on=b.dataset.floor===view;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',String(on))})
+}
 function locatePlan(){
  pausePlan();show('Ubicación de la terraza',`<button class="full" id="useCity"></button><button class="full" onclick="gps()">Usar mi ubicación</button><p class="sub" id="gpsmsg">Usa la zona horaria del dispositivo.</p><form id="placeForm"><div class="row"><label>Latitud<input type="number" step="any" min="-90" max="90" value="${plan.lat}" required id="lat"></label><label>Longitud<input type="number" step="any" min="-180" max="180" value="${plan.lon}" required id="lon"></label></div><button class="full primary">Guardar ubicación</button></form>`)
  const city=appCity()
@@ -694,7 +706,7 @@ function setPoint(i){
 function switchView(terrace){
  placement=null
  pausePlan();$('plan').hidden=!terrace;$('annualView').hidden=terrace
- $('mapTab').classList.toggle('chosen',terrace);$('yearTab').classList.toggle('chosen',!terrace)
+ markView()
  refresh(false)
 }
 async function setView(v){
@@ -955,7 +967,7 @@ function workspace(){
  $('shadeToggle').hidden=view!=='flat'
  const globe=view==='3d'
  $('threePage').hidden=!globe;$('scene').hidden=globe;$('drawing').hidden=view!=='flat';$('timeControls').hidden=view==='heat'
- document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('chosen',b.dataset.view===view))
+ markView()
  $('playDay').hidden=view==='heat'
  $('viewHint').textContent=globe?'Arrastra para girar. Con dos dedos, acerca o desplaza el modelo. El punto naranja es la cámara activa.':view==='heat'?'Horas potenciales de sol directo en el suelo para el día elegido. Cada celda resume intervalos de 15 minutos.':''
  if(globe)rebuild3()
@@ -1462,14 +1474,14 @@ function centerMap(){
  $('expandMap').focus({preventScroll:true})
 }
 function expandMap(){
- const on=$('switch').parentElement.classList.toggle('expanded')
+ const on=$('stage').classList.toggle('expanded')
  const button=$('expandMap')
  button.title=on?'Salir de pantalla completa':'Pantalla completa'
  button.setAttribute('aria-label',button.title)
  button.querySelector('path').setAttribute('d',on?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5')
- $('switch').parentElement.scrollTop=0
+ $('stage').scrollTop=0
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open&&$('switch').parentElement.classList.contains('expanded'))expandMap()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open&&$('stage').classList.contains('expanded'))expandMap()})
 let placement=null
 function moveHere(){
  if(!point()||point().scan?.demo)return scanFirst()
@@ -1511,6 +1523,10 @@ function commitPlace(){
 function guideMap(){
  const q=point(),s=scans(),next=letter(s.length),demo=q?.scan?.demo,ready=q&&!q.scan,heat=view==='heat',edit=action!=='pin'
  const pri=$('primary'),sec=$('secondary'),title=$('headline'),hint=$('promptMap')
+ // While a point is being placed there is already a button for the next step.
+ $('scanDock').hidden=!!placement||edit||ready
+ $('scanLabel').textContent=s.length?'Escanear otro punto':'Escanear mi terraza'
+ $('floorMode').hidden=view==='3d'||!!placement||edit
  if($('board').classList.contains('fitting')){
  title.textContent='Dónde colocarla'
  hint.textContent=fitGrid?'Toca el suelo para comparar zonas.':''
@@ -1567,7 +1583,7 @@ function selectMarker(i){
  placement=null;adjustingPin=null;plan.active=i;refresh()
  const q=point()
  if(!q.scan)return
- show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'switch\').parentElement.classList.contains(\'expanded\'))expandMap();switchView(false);$(\'yearTab\').scrollIntoView()">Ver luz anual</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
+ show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'stage\').classList.contains(\'expanded\'))expandMap();switchView(false);scrollTo(0,0)">Ver el sol del año</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
 }
 function resetFlat(){Object.assign(flatCam,{x:0,y:0,zoom:1});flatScale(1)}
 function flatScale(f,a,b=a){
@@ -1695,7 +1711,7 @@ function scanFirst(){
  clearPlantFit();$('moreTools').open=false;$('sunPanel').open=false
  if(previewTree){previewTree=null;refresh(false)}
  backToWork()
- if($('switch').parentElement.classList.contains('expanded'))expandMap()
+ if($('stage').classList.contains('expanded'))expandMap()
  placement=null;adjustingPin=null;targetPin=null;pendingPin=null;tool('pin')
  draft={lat:plan.lat,lon:plan.lon,low:Array(24).fill(null),high:Array(24).fill(90),fine:Array(120).fill(null)}
  prDraft={i:scans().length,eye:point()?.eye??plan.eye,fromPlan:true,fresh:true}
@@ -2439,10 +2455,10 @@ function renderBuild(open=false){
 </script>
 
 
-<script src="integration.js?v=5"></script>
-<script src="cloud.js"></script>
-<script src="bar.js?v=1"></script>
-<script src="placement.js?v=1"></script>
+<script src="integration.js?v=6"></script>
+<script src="cloud.js?v=2"></script>
+<script src="bar.js?v=2"></script>
+<script src="placement.js?v=2"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){

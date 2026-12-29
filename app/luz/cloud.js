@@ -8,6 +8,9 @@ function statusCloud(text, label = 'Actualizar') {
   $('cloudText').textContent = text;
   cloudButton.textContent = label;
   cloudButton.disabled = syncing;
+  // Sync lives in «Opciones», but anything the person must look at stays in sight.
+  if (label === 'Revisar' || label === 'Reintentar') $('switch').after($('cloudBar'));
+  else if (!syncing) $('cloudHome').append($('cloudBar'));
 }
 
 async function openLocal() {
