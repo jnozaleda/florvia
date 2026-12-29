@@ -1030,3 +1030,9 @@ body.in-chat { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 .chat-ask .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
 .chat-ask .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .chat-ask .body { flex: 1; min-width: 0; display: grid; }
+
+/* «¿Dónde está mejor?»: which zone and which spot of the terrace, one after the other */
+.place-steps { padding-bottom: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.place-steps > * { margin: 0; }
+.place-steps > .fit-row { align-self: stretch; }
+.place-steps > .btn + .sec { margin-top: 10px; }

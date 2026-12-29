@@ -2050,7 +2050,6 @@ function plantSheet(id) {
     ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>La tratamos como planta de interior</b><span class="muted small">Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?</span>
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">Sí, dentro</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">No, está fuera</button></div></div></section>` : ""}
     ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>Foto de referencia · ${esc(p.refPhoto.credit)}</figcaption></figure>`) : ""}
-    <button class="btn secondary block" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar sitio en Terraza</button>
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${aiStrip(p)}
     ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>Pregunta por ${esc(plantLabel(p))}</b><span class="muted small">Abre el chat con esta planta</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
@@ -2132,17 +2131,45 @@ function aiStrip(p) {
   const status = [place, ref].filter((x) => x?.text).map((x) => `<p class="ai-status ${x.running ? "" : x.ok ? "ok" : "warn"}">${x.running ? `<span class="spinner" aria-hidden="true"></span> ` : ""}${esc(x.text)}</p>`).join("");
   return `<section class="card ai-strip">
     <button type="button" class="dg-main" data-action="diag-open" data-id="${p.id}" ${off ? "disabled" : ""}><span aria-hidden="true">✦</span> ¿Qué le pasa?</button>
-    <div class="ai-pills">${allZones().length ? `<button type="button" class="ai-pill-btn" data-action="plant-place" data-id="${p.id}" ${place?.running || off ? "disabled" : ""}>${ICONS.pin}Dónde está mejor</button>` : ""}<button type="button" class="ai-pill-btn" data-action="plant-refresh" data-id="${p.id}" ${ref?.running || off ? "disabled" : ""}>${ICONS.refresh}Actualizar ficha</button></div>
+    <div class="ai-pills">${hasPlaceHelp(p) ? `<button type="button" class="ai-pill-btn" data-action="plant-place" data-id="${p.id}" ${place?.running ? "disabled" : ""}>${ICONS.pin}Dónde está mejor</button>` : ""}<button type="button" class="ai-pill-btn" data-action="plant-refresh" data-id="${p.id}" ${ref?.running || off ? "disabled" : ""}>${ICONS.refresh}Actualizar ficha</button></div>
     ${status}${off ? `<p class="muted small">La IA está apagada en este móvil (Ajustes → Asistente IA).</p>` : ""}</section>`;
 }
-// «¿Dónde está mejor?» result as a fold (only once it has been asked).
+// «¿Dónde está mejor?», in one place and in two steps: which zone (the AI compares them) and which spot of the terrace (the sun
+// measured by its scan, without AI). They answer different things, so both are shown instead of two buttons that seem to compete.
+const placeStale = (p) => (p.placeAdvice?.zone ?? "") !== (p.zone || "");
+const hasPlaceHelp = (p) => (allZones().length > 0 && !aiOff()) || !isIndoor(p);
 function placeAdviceFold(p, fold) {
-  const a = p.placeAdvice;
-  if (!a?.zones?.length) return "";
-  const stale = (a.zone ?? "") !== (p.zone || "");
-  const prev = a.best && a.best !== (p.zone || "") ? `Mejor en ${esc(a.best)}` : "Donde está le va bien";
-  return fold("place", `¿Dónde está mejor?${aiMark(true)}`, `<span class="pf-line">${prev}${stale ? " · ha cambiado de zona" : ""}</span>`,
-    `<p class="muted small"><span class="ai-mark">✦</span> Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` para «${esc(a.zone || "sin zona")}»: ha cambiado de zona, vuelve a valorar` : ""}.</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}`);
+  const a = p.placeAdvice?.zones?.length ? p.placeAdvice : null;
+  if (!a && !hasPlaceHelp(p)) return "";
+  const stale = a && placeStale(p);
+  const busy = Boolean(plantPlace?.running);
+  const prev = !a ? isIndoor(p) ? "Compara tus zonas" : allZones().length && !aiOff() ? "Compara tus zonas o busca el punto exacto" : "Busca el punto exacto de la terraza" : a.best && a.best !== (p.zone || "") ? `Mejor en ${esc(a.best)}` : "Donde está le va bien";
+  const ask = allZones().length && !aiOff() ? `<button type="button" class="btn small secondary" data-action="plant-place-ask" data-id="${p.id}" ${busy ? "disabled" : ""}>${a ? "Volver a comparar" : "Comparar mis zonas"}</button>` : "";
+  const zones = a || ask ? `<div class="sec start">Qué zona ${aiMark(true)}</div>
+    ${a ? `<p class="muted small">Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` para «${esc(a.zone || "sin zona")}»: ha cambiado de zona, vuelve a comparar` : ""}.</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}` : `<p class="muted small">La IA compara tus zonas con lo que pide esta planta.</p>`}${ask}` : "";
+  const spot = isIndoor(p) ? "" : `<div class="sec start">Qué punto de la terraza</div>
+    <p class="muted small">Te enseña en 3D dónde recibe el sol que pide, según tu escaneo.</p>
+    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar en Terraza</button>`;
+  return fold("place", "¿Dónde está mejor?", `<span class="pf-line">${prev}${stale ? " · ha cambiado de zona" : ""}</span>`, `<div class="place-steps">${zones}${spot}</div>`);
+}
+// Bring the answer into view: it lands below the buttons.
+function showPlaceFold() {
+  requestAnimationFrame(() => {
+    const el = document.querySelector('.pf[data-k="place"]');
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("pf-flash");
+    setTimeout(() => el.classList.remove("pf-flash"), 1800);
+  });
+}
+// The button asks the AI only when there is something new to ask; otherwise it opens what is already known.
+function openPlantPlace(id) {
+  const p = plantById(id);
+  if (!p) return;
+  if (allZones().length && !aiOff() && (!p.placeAdvice?.zones?.length || placeStale(p))) return askPlantPlace(id);
+  plantUi.open.add("place");
+  plantSheet(id);
+  showPlaceFold();
 }
 function diagRead() {
   if (!diag) return;
@@ -2369,15 +2396,9 @@ async function askPlantPlace(id) {
     p.placeAdvice = { at: localToday(), zone: p.zone || "", zones: res.zones, best: res.best, bestWhy: res.bestWhy, seasonal: res.seasonal, summary: res.summary };
     save();
     plantPlace = null;
-    plantUi.open.add("place"); // open the answer and bring it into view: it lands below the buttons
+    plantUi.open.add("place");
     redraw();
-    requestAnimationFrame(() => {
-      const el = document.querySelector('.pf[data-k="place"]');
-      if (!el) return;
-      el.scrollIntoView({ block: "center" });
-      el.classList.add("pf-flash");
-      setTimeout(() => el.classList.remove("pf-flash"), 1800);
-    });
+    showPlaceFold();
     return;
   } catch (err) {
     plantPlace = { id, ok: false, at: Date.now(), text: aiErrorText(err.message) };
@@ -3493,7 +3514,8 @@ const actions = {
   "open-feedback": () => { fb = null; feedbackSheet(); },
   "fb-type": (d) => { fbRead(); fb.type = d.t; fb.state = "idle"; feedbackSheet(); },
   "fb-send": () => feedbackSend(),
-  "plant-place": (d) => askPlantPlace(d.id),
+  "plant-place": (d) => openPlantPlace(d.id),
+  "plant-place-ask": (d) => askPlantPlace(d.id),
   "pf-photo": () => { plantUi.big = !plantUi.big; plantSheet(plantUi.id); },
   "pf-month": () => { plantUi.monthAll = !plantUi.monthAll; plantSheet(plantUi.id); },
   "diag-open": (d) => { diag = { id: d.id, symptoms: [], note: "", photo: null, state: "idle", saved: false }; if (!me) loadMe(); diagSheet(); },
