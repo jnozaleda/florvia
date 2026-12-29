@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
-<link rel="preload" href="florvia.css?v=3" as="style">
+<link rel="preload" href="florvia.css?v=4" as="style">
 <title>Florvia · Mapa de luz</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f5ee;color:#201f1b;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header{width:min(1060px,93%);margin:auto}header,.row,.brand,button,.legend{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}header{height:74px;border-bottom:1px solid #dcd7ce}.brand{font-weight:750;font-size:24px;letter-spacing:-1px}button,input,select{font:inherit;color:inherit;border:1px solid #d7d2ca;border-radius:12px;padding:10px 13px;background:transparent;min-width:0}button{font-weight:600;cursor:pointer;justify-content:center;transition:.18s;font-size:14px;min-height:43px}button:active{transform:scale(.97)}button:hover{border-color:#ff651a}.primary{background:#ff681f;color:#181411;border:0;padding:14px 20px;font-size:16px}svg{width:21px;height:21px;flex:none}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;letter-spacing:-.055em}h2{font-size:21px;letter-spacing:-.04em}small,.sub,footer{font-size:14px;color:#68635b}.intro{margin:32px 0 22px}.tag{background:#ece6da;padding:5px 9px;border-radius:8px;font-size:13px;font-weight:600}.panel{background:#16191b;color:#fffaf1;border-radius:23px;padding:24px;animation:show .4s ease-out}@keyframes show{from{opacity:.3;transform:translateY(6px)}}.legend{font-size:13px;flex-wrap:wrap;gap:15px;color:#ddd}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}.plot{position:relative;margin:24px 0 0 41px}canvas{display:block;width:100%;height:clamp(240px,34vh,362px);touch-action:pan-y;cursor:crosshair;border-radius:6px}.hours{position:absolute;left:-42px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;color:#b6b8bb;font-size:12px}.months{display:grid;grid-template-columns:repeat(12,1fr);margin:5px 0 0 41px}.months button{color:#ccc;border:0;padding:0;font-size:13px;min-height:32px}.months button.on{color:#ff924e;background:#37302c}.panel .sub{color:#bec0c2;margin-top:12px}.details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:26px 0}.box{border-top:1px solid #ccc6ba;padding-top:18px}.big{font-size:35px;font-weight:650;letter-spacing:-1.6px}.bar{height:16px;border-radius:5px;overflow:hidden;margin:12px 0 7px;display:flex}.times{font-size:13px;color:#666;margin-bottom:12px}footer{padding:10px 0 40px}dialog{background:#faf8f2;width:min(510px,96vw);border:0;border-radius:20px;padding:20px;color:inherit;max-height:96dvh}dialog::backdrop{background:#101010ad}dialog[open]{animation:show .22s}dialog p,dialog .row,dialog details{margin-bottom:13px}label{display:block;flex:1;font-size:14px}input,select{width:100%;font-size:16px;background:white;margin-top:4px}input[type=range]{accent-color:#f65f13;padding:0}.full{width:100%;margin:10px 0}summary{cursor:pointer;font-weight:bold;padding:10px 0}.view{height:clamp(145px,26dvh,310px);position:relative;border-radius:15px;overflow:hidden;background:#212529;color:white}video{width:100%;height:100%;object-fit:cover}.aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #1118;display:grid;place-items:center;font-size:32px;text-shadow:0 1px 3px black}.read{position:absolute;bottom:7px;left:8px;background:#111b;padding:5px 10px;border-radius:10px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0}.grid button{font-size:12px;padding:2px;display:block}.grid .done{background:#eee3cf}.grid .active{border:2px solid #ff681f}.error{color:#993900;font-size:14px}#date{width:153px;margin:0;padding:7px}#status{max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#review{margin-top:16px}.panel h2{font-size:19px}
@@ -83,7 +83,6 @@
  <p id="zoneHint" class="sub"></p>
  <button class="full" id="usePoint">Añadir horas de sol a la zona</button>
 </div>
-<div id="welcomeImport" hidden><button class="full" onclick="document.getElementById('restoreFile').click()">Importar terraza del prototipo</button></div>
 <nav class="tabs" id="terraceTabs"><button id="mapTab" class="chosen" onclick="switchView(true)">Mi terraza</button><button id="yearTab" onclick="switchView(false)">Luz anual</button></nav>
 <div id="cloudBar"><span id="cloudText" role="status">Solo en este dispositivo</span><button id="cloudAction" disabled>Sincronizar</button></div>
 <p id="saved" role="status">Abriendo la terraza guardada…</p>
@@ -203,6 +202,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
   <div id="mapTools">
     <strong id="headline"></strong>
     <button id="recenter" hidden onclick="centerMap()">Centrar</button>
+    <button id="trashPoint" hidden onclick="removePin()" aria-label="Eliminar punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></svg></button>
     <button id="expandMap" aria-label="Pantalla completa" title="Pantalla completa" onclick="expandMap()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
@@ -247,9 +247,9 @@ body:has(#plan:not([hidden])) .intro{display:none}
 #board #buildDone{min-height:44px;background:#fff3e5;border:0;color:#242222;font-size:14px;padding:8px 18px}
 </style>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
-<div id="smartCard" hidden aria-live="polite"></div><div id="treePlayback"></div><button hidden id="treeMode" onclick="toggleTreeHeat()">Sombra de los árboles</button><div hidden id="treeScale"><div></div><p><span>0 h</span><span>2 h</span><span>4 h</span><span>6 h o más</span></p><span id="treeReadout" role="status">Toca el plano para consultar las horas de sombra.</span></div>
+<div id="smartCard" hidden aria-live="polite"></div><button hidden id="treeMode" onclick="toggleTreeHeat()">Sombra de los árboles</button><div hidden id="treeScale"><div></div><p><span>0 h</span><span>2 h</span><span>4 h</span><span>6 h o más</span></p><span id="treeReadout" role="status">Toca el plano para consultar las horas de sombra.</span></div>
 <div id="statusLine" role="status"></div>
-<div id="choices"><button id="secondary"></button><button class="primary" id="primary"></button><button id="trashPoint" hidden onclick="removePin()" aria-label="Eliminar punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></svg></button></div>
+<div id="choices"><button id="secondary"></button><button class="primary" id="primary"></button></div>
 <div id="pickList" aria-label="Mis puntos"></div>
 <div id="tapBar" hidden><p id="tapHow"></p>
 <div id="tapAction" hidden>
@@ -266,10 +266,6 @@ body:has(#plan:not([hidden])) .intro{display:none}
 #treeForm .treeIntro,#treeForm .treeField{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #treeForm .treeIntro p,#treeNote{font-size:14px;line-height:1.35}
 #treeForm .treeIntro svg{flex:none;width:110px;height:104px}
-#treePlayback:not(:empty){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0}
-#treePlayback button{min-height:44px;padding:8px 12px}
-#treePlayback .playback{margin:0;flex:1}
-#treePlayback #treeNote{font-size:13px;margin:0}
 #treeScale{font-size:13px;margin:7px 0;color:#e3e3da}
 #treeScale div{background:linear-gradient(90deg,#f6edcc,#166153);height:9px;border-radius:4px}
 #treeScale p{display:flex;justify-content:space-between;margin:3px 0}
@@ -284,8 +280,8 @@ body:has(#plan:not([hidden])) .intro{display:none}
 #treeNote{color:#c6dcb7;margin:5px 0}
 #locateMap b.treeMark{background:#547d3b;color:white}
 </style>
-<div id="treeBar"><button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
-<details id="sunPanel"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
+<div id="treeBar"><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
+<details id="sunPanel" ontoggle="if(!this.open)pausePlan()"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
 <p class="hint" id="legend7"></p>
 <div id="timeControls">
 <input id="minute" type="range" min="0" max="287" value="168" aria-label="Hora del día">
@@ -293,24 +289,26 @@ body:has(#plan:not([hidden])) .intro{display:none}
 
 </div>
 <div class="row"><input type="date" id="pdate" aria-label="Fecha del plano"><button onclick="todayPlan()">Ahora</button></div>
-<input id="yd" type="range" min="0" aria-label="Día del año"><div class="row times"><span>Ene</span><span>Abr</span><span>Jul</span><span>Oct</span><span>Dic</span></div>
-<div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details>
+<details id="simulation" ontoggle="if(!this.open)pausePlan()"><summary>Ver el paso del tiempo</summary><input id="yd" type="range" min="0" aria-label="Día del año"><div class="row times"><span>Ene</span><span>Abr</span><span>Jul</span><span>Oct</span><span>Dic</span></div>
+<div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details></details>
 
 </div>
+<p class="sub" id="viewHint"></p></div>
+<p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
+
+<details id="moreTools"><summary>Más opciones</summary>
+<aside>
 <button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
 <p id="recalcError" role="alert"></p>
-<div id="drawing"><details id="drawPanel"><summary>Editar plano y medidas</summary>
+<button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><div id="drawing"><details name="terrace-tools" id="drawPanel"><summary>Dibujar en el plano</summary>
 <div class="tools" id="tools"><button data-t="pin">Seleccionar</button><button data-t="scale">Escala</button><button data-t="wall">Muro</button><button data-t="north">Norte</button><button onclick="resetFlat()">Centrar plano</button></div>
 
-<p id="help" class="sub"></p></details></div><p class="sub" id="viewHint"></p></div>
-<aside>
-<p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
-<details id="manage"><summary>Gestionar escaneos</summary><div id="pinBox"><div class="row"><h2>Escaneos</h2><select id="points" aria-label="Punto activo"></select></div>
+<p id="help" class="sub"></p></details></div><details name="terrace-tools" id="manage"><summary>Mis escaneos</summary><div id="pinBox"><div class="row"><label for="points">Punto</label><select id="points" aria-label="Punto activo"></select></div>
 <div id="pinInfo"><p class="sub" id="pinState"></p>
 <div class="buttons"><button onclick="editActive()" id="editPin">Editar punto</button><button onclick="moveHere()">Mover</button><button id="sharePin" onclick="shareScan(point())">Compartir escaneo</button></div></div>
 <div class="buttons"><button onclick="flatTool('pin');startPlace('add')">Marcar en plano</button><button onclick="importPoint()">Importar JSON</button><button onclick="scanByOffset()">Introducir distancias</button></div>
 </div>
-</details><details id="settings"><summary>Plano y medidas</summary>
+</details><details name="terrace-tools" id="settings"><summary>Plano y medidas</summary>
 <input hidden id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif,application/pdf,.pdf">
 
 <div class="buttons"><button onclick="$('upload').click()">Subir plano</button><button onclick="rectangle()">Dibujar terraza</button></div>
@@ -318,7 +316,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <p id="dims" class="sub"></p>
 <div class="row"><label>Altura de la cámara (m)<input id="eye" type="number" min="0" max="100" step="any"></label><button onclick="locatePlan()">Ubicación</button></div><p class="sub" id="where"></p>
 <div id="legacy"></div></details>
-<details id="wallSettings"><summary id="wallTitle">Muros y obstáculos</summary>
+<details name="terrace-tools" id="wallSettings"><summary id="wallTitle">Muros y obstáculos</summary>
 <label>Altura del nuevo muro (m)<input id="wallH" type="number" value="2.5" min=".1" max="500" step=".1"></label>
 <div class="buttons"><button onclick="flatTool('wall')">Dibujar muro</button><button id="undo" onclick="plan.walls.pop();refresh()">Deshacer muro</button></div>
 <div id="walls"></div>
@@ -329,7 +327,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <label class="flag"><input id="trace3" type="checkbox">Mostrar perfil en 3D</label>
 <label class="flag"><input id="roof3" type="checkbox">Incluir posibles cubiertas en este punto</label>
 <p id="roofHint" class="sub"></p></div></details>
-<details id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
+<details name="terrace-tools" id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
 <p id="prTip" class="sub"></p>
 <label class="flag"><input id="useFit" type="checkbox">Añadir muros estimados donde falten</label>
 <p id="prStatus" class="sub"></p>
@@ -346,8 +344,8 @@ body:has(#plan:not([hidden])) .intro{display:none}
 
 <div class="buttons"><button id="prExport" onclick="prReport()">Compartir resultados</button></div>
 </details>
-<details><summary>Compartir y copias</summary>
-<p class="sub">La copia se descarga en este dispositivo. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
+<details name="terrace-tools" id="backups"><summary>Compartir y copias</summary>
+<p class="sub">Puedes importar aquí una copia del prototipo. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
 <div class="buttons"><button onclick="backup()">Descargar copia</button>
 <button onclick="document.getElementById('restoreFile').click()">Importar copia</button>
 <input hidden id="restoreFile" type="file" accept=".json,application/json"></div>
@@ -355,7 +353,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div id="history7"></div>
 <button onclick="removePin()" id="removePoint">Eliminar punto activo</button>
 </details>
-</aside></div></section>
+</aside></details></div></section>
 <div id="annualView" hidden>
 <div class="row"><select id="annualSelect" aria-label="Punto para luz anual"></select><button id="shareYear" onclick="shareScan(point())">Compartir escaneo</button></div>
 <p id="annualNote" class="sub" style="margin:10px 0"></p><button id="coverYear" onclick="coverEditor()">Árbol o cubierta</button>
@@ -363,7 +361,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div class="plot"><div class="hours" id="hours"></div><canvas id="chart" width="1464" height="576" aria-label="Mapa anual por día y hora. Usa el selector de fecha para consultar un día."></canvas></div><div class="months" id="months"></div><p class="sub">Toca un día del mapa para ver sus horas de sol. Hora local del móvil.</p></section>
 <div class="details"><section class="box"><div class="row"><h2 id="day"></h2><input id="date" type="date" aria-label="Fecha"></div><div class="big" id="total"></div><div class="bar" id="bar"></div><div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div id="windows"></div></section>
 <section class="box"><h2 id="title"></h2><p id="summary" style="margin:12px 0"></p><p id="coverage" class="sub"></p><button id="review" onclick="edit()">Revisar obstáculos</button></section></div>
-</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. Los datos se guardan en este navegador. <span id="saveError"></span></footer></main>
+</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. <span id="saveError"></span></footer></main>
 <style>
 #coverEdit h3{margin:12px 0 4px;font-size:21px;letter-spacing:-.6px}
 #coverEdit p{margin:4px 0 12px;font-size:14px}
@@ -660,6 +658,7 @@ async function scanner(camera){
 function save(){
  if(!(prDraft?.turnDone&&prDraft.fresh)&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent='Marca al menos una dirección del horizonte.';return}
  if(analyzer&&analyzer.owner===prDraft)return waitVision()
+ if(prDraft?.fresh&&draft.low.some(Number.isFinite))return locateScan()
  if(prDraft&&(draft.low.includes(null)||draft.high.some(v=>v<90))){
  if(targetPin?.cover)prDraft.cover=targetPin.cover
  return coverEditor(true)
@@ -709,7 +708,7 @@ function tool(t){
  $('help').textContent={pin:'Toca una letra para elegir un punto o mantenla pulsada para moverlo.',scale:'Marca los dos extremos de una distancia conocida para fijar la escala.',wall:'Toca los extremos del muro. Cada segmento tiene su propia altura.',north:'Toca un origen y después otro punto en dirección al norte.',move:'Toca la nueva posición del punto seleccionado.'}[t]
  tapPanel();paint()
 }
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tool(b.dataset.t))
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);$('switch').scrollIntoView({block:'start'})})
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function mapTap(p,i=-1){
  pausePlan()
@@ -886,7 +885,7 @@ async function loadPlan(){
  action='pin';refresh(!current); if(storeDB)startCloud()
  if(!storeDB)warnWrite()
  if(!['#plan','#precision'].includes(location.hash))await setView('3d')
- if(location.hash==='#precision'){$('precision').open=true;$('precision').scrollIntoView()}
+ if(location.hash==='#precision'){$('moreTools').open=true;$('precision').open=true;$('precision').scrollIntoView()}
 }
 function setPoint(i){
  placement=null
@@ -908,7 +907,7 @@ async function setView(v){
  }
  refresh(false)
 }
-function flatTool(t){setView('flat');tool(t);$('drawPanel').open=true;$('switch').scrollIntoView({block:'start'})}
+function flatTool(t){setView('flat');tool(t);$('switch').scrollIntoView({block:'start'})}
 function backToWork(){if($('plan').hidden)switchView(true);pausePlan()}
 function editActive(){
  backToWork()
@@ -1122,8 +1121,8 @@ function refresh(saveIt=true,prepared=false){
  $('distanceLabel').hidden=!q?.project;$('distance').value=q?.distance??5
  $('roof3').closest('label').hidden=!!q?.cover
  $('roofHint').textContent=q?.cover?coverInfo(q.cover):(q?.scan?.high.filter(v=>v<90).length||0)+' posibles cubiertas. Solo afectan a la luz del punto. La proyección usa una distancia estimada.'
- $('wallTitle').textContent='Muros y obstáculos · '+geom.filter(w=>w.h>0).length
- $('precisionTitle').textContent='Precisión · '+countS+' escaneos'
+ $('wallTitle').textContent='Muros y obstáculos'
+ $('precisionTitle').textContent='Precisión del modelo'
  $('where').textContent=plan.lat.toFixed(4)+'°, '+plan.lon.toFixed(4)+'° · '+Intl.DateTimeFormat().resolvedOptions().timeZone
  $('widthM').value=plan.metres?+plan.metres.toFixed(4):'';$('eye').value=q?.eye??plan.eye;$('north').value=plan.north;$('prHeading').value=plan.heading
  $('dims').textContent=plan.metres?'Superficie del plano · '+plan.metres.toFixed(2)+' × '+(plan.metres*plan.h/plan.w).toFixed(2)+' m'+(plan.provisional?' · escala provisional':''):'Fija la escala para simular los muros.'
@@ -1712,12 +1711,12 @@ function guideMap(){
  $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
  $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
  smartPanel();renderBuild()
- $('choices').hidden=heat||!!(ready&&!placement&&!edit)
+ $('choices').hidden=heat||(!placement&&!edit&&!q?.unplaced)
  $('pickList').hidden=heat||!!placement||edit||plan.points.length<2
  $('pickList').replaceChildren()
  if(!$('pickList').hidden)plan.points.forEach((p,i)=>{
  const b=document.createElement('button')
- b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>setPoint(i)
+ b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>selectMarker(i)
  $('pickList').append(b)
  })
  pri.classList.add('primary');pri.hidden=false;pri.disabled=false;sec.hidden=false
@@ -1739,13 +1738,13 @@ function guideMap(){
  if(!s.length||demo||!q){
  if(trees().length){title.textContent='Mi terraza';hint.textContent='Cambia la hora o la fecha para ver la sombra.';sec.textContent='Subir plano';sec.onclick=()=>$('upload').click();pri.hidden=true;return}
  title.textContent=demo?'Prueba con tu terraza':'Tu primer escaneo'
- hint.textContent=demo?'Modelo de ejemplo. Escanea tu terraza y después indica dónde estabas.':'Escanea desde donde estás. Después podrás marcar el lugar.'
+ hint.textContent='Gira con el móvil para escanear. Después, marca dónde estabas.'
  sec.textContent='Subir plano';sec.onclick=()=>$('upload').click()
  pri.hidden=true;return
  }
  const n=letter(s.indexOf(q))
  title.textContent='Punto '+n+(q.unplaced?' · sin ubicar':'')
- hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':view==='3d'?'Arrastra para girar y usa dos dedos para acercar o alejar.':'Usa dos dedos para acercar o alejar el plano.'
+ hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':'Toca el punto para editarlo o mantenlo pulsado para moverlo.'
  const moveFirst=q.unplaced||s.length===1&&!q.marked
  const m=moveFirst?pri:sec,a=moveFirst?sec:pri
  m.textContent='Mover '+n;m.onclick=moveHere
@@ -1753,7 +1752,7 @@ function guideMap(){
  a.textContent=q.cover?'Editar cubierta':'Árbol o cubierta';a.onclick=()=>coverEditor()
  if(linkedTree(q))hint.textContent='Luz calculada con el árbol del plano.'
  else if(q.cover)hint.textContent=coverNames[q.cover.type]+' · '+(24-count(q.scan.low,null))+' de 24 direcciones medidas.'
- else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Si había un árbol, puedes indicarlo aquí.'
+ else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Toca el punto para revisar el escaneo.'
 }
 function selectMarker(i){
  placement=null;adjustingPin=null;plan.active=i;refresh()
@@ -1879,9 +1878,11 @@ function bindMap(g){
 }
 bindMap(false);bindMap(true)
 
-$('sunHeader').append($('sky'),$('clock'))
+$('simulation').querySelector('summary').after($('sunHeader'))
+$('sunHeader').append($('sky'),$('sunInfo'),$('clock'))
 function scanFirst(){
  if(!initialized||modal.open)return
+ $('moreTools').open=false;$('sunPanel').open=false
  if(previewTree){previewTree=null;refresh(false)}
  backToWork()
  if($('switch').parentElement.classList.contains('expanded'))expandMap()
@@ -1915,6 +1916,12 @@ function locateScan(tree=null){
  hint.textContent='Toca el suelo donde nace el árbol.'
  btn.textContent='Toca el plano para continuar'
  if(!modal.open)modal.showModal()
+ }
+ if(!tree&&n>0&&(n<24||draft.high.some(v=>v<90))){
+ const review=document.createElement('button')
+ review.textContent=n<24?n+'/24 · Revisar':'Revisar cubierta'
+ review.onclick=()=>{resize.disconnect();coverEditor(true)}
+ $('locateBadge').replaceWith(review)
  }
  if(!tree&&draft.vision?.tree)hint.textContent='Posible árbol detectado. Marca dónde estabas tú para verlo en 3D.'
  const source=document.createElement('canvas')
@@ -2081,13 +2088,10 @@ function linkedTree(p){return treeTag(p)&&trees().find(t=>t.id===p.treeId)}
 function treeStatus(){
  const n=trees().length
  if(!n||view!=='heat')treeHeat=false
- const bar=$('treePlayback'),play=$('playDay').parentElement
- if(n&&play.parentElement!==bar)bar.append(play,$('treeNote'))
- else if(!n&&play.parentElement===bar){$('sunPanel').append(play);$('treeBar').after($('treeNote'))}
  $('treeMode').hidden=!n||view!=='heat'
  $('treeMode').textContent=treeHeat?'Volver a horas de sol':'Ver sombra de los árboles'
  $('treeScale').hidden=!treeHeat
- $('treeOpen').hidden=view==='heat'
+ $('treeOpen').hidden=false
  $('treeOpen').textContent=n?(n===1?'Editar árbol':'Árboles ('+n+')'):'＋ Situar árbol'
  $('treeCompare').hidden=!n||treeHeat
  $('treeCompare').textContent=compareBare?'Ver con árboles':'Ver sin árboles'
@@ -2367,7 +2371,7 @@ function proposeTree(q){
 let previewTree=null
 function smartPanel(){
  const q=point(),s=q?.scan?.vision
- $('smartCard').hidden=!s||!!placement||action!=='pin'||view==='heat'
+ $('smartCard').hidden=!s?.tree||q.visionDismissed||!!linkedTree(q)||!!placement||action!=='pin'||view==='heat'
  if($('smartCard').hidden)return
  const card=$('smartCard')
  const tags={wall:'muro',plant:'plantas',sky:'cielo',building:'edificio',awning:'toldo'}
@@ -2564,13 +2568,14 @@ function runReconstruction(q,previous,manualRun=false){
  return showBuild(q,report)
 }
 async function showBuild(q,report){
+ $('moreTools').open=false
  const request=++buildRequest
  if(view!=='3d'||!renderer3)await setView('3d')
  else refresh(false,true)
  if(request!==buildRequest||point()!==q||(q.savedBuild||q.lastBuild)!==report||$('plan').hidden)return
  if(view!=='3d')previewTree=null
- renderBuild(true)
- const target=view==='3d'?$('orbit'):$('scene')
+ renderBuild(!!report.manualRun)
+ const target=$('mapGuide')
  target.scrollIntoView({block:'start'})
 }
 let buildRequest=0
@@ -2580,7 +2585,7 @@ function renderBuild(open=false){
  if(box.hidden)return
  if(box.dataset.key!==String(s.at)||open){box.open=open;box.dataset.key=String(s.at)}
  const noun=(n,s,p)=>n+' '+(n===1?s:p)
- $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Terraza actualizada':'Resumen del escaneo')+' · '+pinName(q)
+ $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Resumen del escaneo':'Terraza actualizada')+' · '+pinName(q)
  const list=$('buildList');list.replaceChildren()
  function line(label,info,warning=false){
  const row=document.createElement('div'),mark=document.createElement('b'),body=document.createElement('div'),head=document.createElement('strong')
@@ -2623,9 +2628,16 @@ function renderBuild(open=false){
 
 </script>
 
-<link rel="stylesheet" href="florvia.css?v=3">
-<script src="integration.js?v=2"></script>
+<link rel="stylesheet" href="florvia.css?v=4">
+<script src="integration.js?v=4"></script>
 <script src="cloud.js"></script>
 <script>
+$('moreTools').ontoggle=()=>{
+ if($('moreTools').open){
+  $('moreTools').scrollIntoView({block:'nearest'})
+ }else{
+  for(const section of $('moreTools').querySelectorAll('details[open]'))section.open=false
+ }
+}
 const planLoaded=loadPlan().catch(e=>{console.error(e);$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'})
 </script></html>

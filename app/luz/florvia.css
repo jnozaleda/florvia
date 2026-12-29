@@ -11,7 +11,7 @@ body {
 header, main { width:100%; max-width: 990px }
 @media(max-width:820px) { header,main {max-width:560px} }
 header {height:48px;border:0}
-header .brand, #status, #cloudAction, #welcomeImport button {
+header .brand, #status, #cloudAction {
   text-decoration:none; color:var(--accent); background:none; border:none;
   font-size:16px; letter-spacing:0; font-weight:550; padding:0; gap:0;
 }
@@ -27,8 +27,7 @@ h2,#board #mapGuide strong {font-size:19px;font-weight:700;letter-spacing:-.4px}
 small,.sub,footer,#saved {color:var(--text-2)}
 #saved:not(.error) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #cloudBar {display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--text-2);font-size:13px}
-#cloudAction,#welcomeImport button {font-size:14px;min-height:40px}
-#welcomeImport button {margin:0 auto 8px;background:var(--card);border-radius:12px;width:100%}
+#cloudAction {font-size:14px;min-height:40px}
 #terraceTabs,#board #switch {
   display:flex; background:var(--track); border-radius:12px; padding:3px;gap:3px;border:0;margin:0;
 }
@@ -99,3 +98,36 @@ body #modal #confirmTrash {background:var(--danger);color:white}
 #board #treeBar #treeOpen,#board #treeBar #treeCompare[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
 #board #treeNote,#board #sunInfo {color:var(--text-2)}
 #modelCanvas:focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
+
+/* The map and scan button are the main flow. Keep manual tools together. */
+body main,body header {max-width:620px}
+#plan #board {display:block}
+#board #mapTools #trashPoint {color:var(--danger);min-width:44px;background:transparent}
+#board #treeBar:has(#treeCompare[hidden]),#board #notice:empty {display:none}
+#board #sunHeader {margin:0 0 8px}
+#board #sky {font-size:15px;color:var(--text)}
+#board #sunHeader #clock {display:none}
+#board #sunPanel #result3 {background:var(--accent-soft);color:var(--text);font-size:14px}
+#board #sunPanel #result3.lit {background:var(--warn-soft);color:var(--warn)}
+#board #sunPanel :is(button,input[type=date]) {color:var(--text);background:var(--track)}
+#board #sunPanel #simulation summary {font-size:14px;color:var(--accent)}
+#board #sunPanel #simulation button.chosen {color:var(--accent);background:var(--accent-soft)}
+#board #moreTools {margin:10px 0 20px;background:var(--card);border-radius:16px;padding:0 16px}
+#board #moreTools>summary {font-size:16px;font-weight:600;list-style:none;display:flex;align-items:center;justify-content:space-between}
+#moreTools>summary::-webkit-details-marker {display:none}
+#moreTools>summary:after {content:"";width:8px;height:8px;border:solid var(--text-2);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:5px}
+#moreTools[open]>summary:after {transform:rotate(225deg)}
+#board #moreTools aside {margin:0;padding:0 0 5px}
+#board #moreTools aside>details,#board #moreTools #drawPanel {border:0;border-top:1px solid var(--hairline);background:none;border-radius:0;padding:0;margin:0}
+#board #moreTools details[open] {padding-bottom:12px}
+#board #moreTools #treeOpen,#board #moreTools #recalculate {width:100%;margin:0 0 10px;color:var(--accent);background:var(--accent-soft);font-size:15px}
+#board #moreTools input[type=checkbox] {accent-color:var(--accent)}
+#board #moreTools summary {font-size:15px}
+#board #moreTools :is(summary,button) {scroll-margin-bottom:100px}
+#board #pickList button {font-size:14px}
+#board #pickList {margin-bottom:0}
+#board #mapTools #trashPoint svg {width:19px}
+#board #sunPanel {margin-top:10px}
+#board #sunPanel>summary {padding-bottom:5px}
+#board #sunPanel[open]>summary {padding-bottom:12px}
+#board #moreTools,#board #simulation {scroll-margin-bottom:calc(95px + env(safe-area-inset-bottom))}
