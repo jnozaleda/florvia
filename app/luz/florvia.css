@@ -128,7 +128,7 @@ body main,body header {max-width:620px}
 #plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
 #plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
 #chooseNeed select {background:var(--card);margin-left:5px}
-#board.fitting :is(#noWalls,#trashPoint,#buildSummary,#pickList,#treeCompare,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
+#board.fitting :is(#noWalls,#addPhoto,#trashPoint,#buildSummary,#pickList,#treeCompare,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
 #plantResult {margin-top:12px}
 #plantResult p {color:var(--text-2);font-size:14px;margin:4px 0}
 #plantResult #spotLegend {display:flex;flex-wrap:wrap;gap:5px 12px;margin:10px 0;font-size:12px}
@@ -240,3 +240,23 @@ main::after {top:72px;height:430px}
 main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwards}
 @keyframes loaded {to {opacity:1}}
 @keyframes gone {to {opacity:0}}
+#trackHelp {margin:0;text-align:center;font-size:12px;color:#ffffffa0}
+/* Measuring a wall with a photo or a video */
+#board .panel #addPhoto {display:block;width:100%;min-height:44px;margin:8px 0 0;background:none;color:var(--accent);font-size:15px}
+#board .panel #addPhoto[hidden] {display:none}
+#photoMap {position:relative;width:fit-content;max-width:100%;margin:12px auto}
+#photoMap canvas {display:block;max-width:100%;max-height:36dvh;border-radius:12px}
+#photoMap b {position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;background:#ff7825;border:3px solid #fff;box-shadow:0 2px 8px #0006;pointer-events:none}
+#photoSides {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+#modal #photoSides button {min-height:48px;padding:6px 2px;font-size:15px}
+#modal #photoSides [aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
+#photoView {position:relative;width:fit-content;max-width:100%;margin:10px auto;overflow:hidden;border-radius:12px;background:#17191b}
+#photoView canvas {display:block;max-width:100%;max-height:50dvh}
+.photoLine {position:absolute;left:0;right:0;height:44px;margin-top:-22px;cursor:ns-resize;touch-action:none}
+.photoLine::before {content:"";position:absolute;left:0;right:0;top:20px;height:3px;background:#ff7825;box-shadow:0 0 0 1px #0007}
+.photoLine span {position:absolute;right:8px;top:10px;padding:3px 9px;border-radius:9px;background:#ff7825;color:#1d1206;font-size:12px;font-weight:700}
+#photoBase span {right:auto;left:8px}
+#modal #photoSides button:disabled {opacity:.4}
+#photoTime {width:100%}
+#modal .row:has(#photoD) {margin-top:14px}
+#photoResult {margin:12px 0;font-size:19px;font-weight:700;color:var(--text)}
