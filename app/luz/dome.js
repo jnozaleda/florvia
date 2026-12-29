@@ -6,7 +6,7 @@ const turnDiff = (a, b) => turn360(a - b + 180) - 180;
 const SKY = 1, ROOF = 2, NEAR = 3, FAR = 4, LEAF = 5, FLOOR = 6;
 // ADE20K labels, counting from 1. Whatever is not here (furniture, people…) is ignored.
 const domeKind = new Uint8Array(256);
-for (const [kind, ids] of [[SKY,[3]], [ROOF,[6,87,102,107]], [NEAR,[1,9,15,19,33,39,43]], [FAR,[2,17,26,49,85]],
+for (const [kind, ids] of [[SKY,[3]], [ROOF,[6,87,102,107]], [NEAR,[1,9,15,19,23,28,33,36,39,43,59,64,101,131,145]], [FAR,[2,17,26,49,85]],
   [LEAF,[5,18,73,126]], [FLOOR,[4,7,10,12,14,29,30,53,55]]]) for (const id of ids) domeKind[id] = kind;
 
 const BIN = 3, LOWEST = -75, BINS = 55;
@@ -36,6 +36,54 @@ function buildDome(frames) {
     for (let kind = 1; kind < 7; kind++) if (votes[at + kind] > top) { top = votes[at + kind]; best = kind; }
     return best;
   }));
+}
+
+// A plain white wall up close is often taken for the sky. The real sky is never below the horizon, so a patch of «sky» that
+// goes down there is a wall, and so is any other patch, in other frames, that looks in the same directions.
+function wallsNotSky(frames) {
+  const votes = new Int32Array(24 * BINS), sky = new Int32Array(24 * BINS), patches = [];
+  const cellOf = (f, i) => {
+    const {az, el} = pixelRay(f, (i % f.w + .5) / f.w, (Math.floor(i / f.w) + .5) / f.h);
+    const b = Math.floor((el - LOWEST) / BIN);
+    return {el, at: b >= 0 && b < BINS ? (Math.round(az / 15) % 24) * BINS + b : -1};
+  };
+  for (const f of frames) {
+    const seen = new Uint8Array(f.w * f.h);
+    // The edge between a wall and the sky above it shows in the colour, even if both are called sky.
+    const alike = (i, j) => !f.tone || [0, 1, 2].every(c => Math.abs(f.tone[i*3+c] - f.tone[j*3+c]) <= 7);
+    for (let i = 0; i < seen.length; i++) {
+      if (seen[i] || domeKind[f.mask[i]] !== SKY) continue;
+      const cells = [i];
+      seen[i] = 1;
+      for (let n = 0; n < cells.length; n++) {
+        const j = cells[n], x = j % f.w;
+        for (const k of [x ? j-1 : -1, x < f.w-1 ? j+1 : -1, j-f.w, j+f.w])
+          if (k >= 0 && k < seen.length && !seen[k] && domeKind[f.mask[k]] === SKY && alike(j, k)) { seen[k] = 1; cells.push(k); }
+      }
+      if (cells.length < 20) continue;
+      const rays = cells.map(j => cellOf(f, j));
+      patches.push({f, cells, at: rays.map(r => r.at), wall: rays.filter(r => r.el < -7).length > Math.max(10, cells.length * .04)});
+    }
+  }
+  // Votes of the other patches in each direction: wall already found, or still sky.
+  const mark = (p, list, n) => { for (const at of p.at) if (at >= 0) list[at] += n; };
+  for (const p of patches) mark(p, p.wall ? votes : sky, 1);
+  for (let more = true; more; ) {
+    more = false;
+    for (const p of patches) {
+      if (p.wall) continue;
+      mark(p, sky, -1);
+      p.wall = p.at.filter(at => at >= 0 && votes[at] > 4 && votes[at] > sky[at]).length > p.at.length * .6;
+      mark(p, p.wall ? votes : sky, 1);
+      more ||= p.wall;
+    }
+  }
+  const fixed = new Map();
+  for (const p of patches) if (p.wall) {
+    if (!fixed.has(p.f)) fixed.set(p.f, Uint8Array.from(p.f.mask));
+    for (const j of p.cells) fixed.get(p.f)[j] = 1;
+  }
+  return frames.map(f => fixed.has(f) ? {...f, mask: fixed.get(f)} : f);
 }
 
 // Where the sky starts and ends in one direction. {low:90} means that it is covered all the way up.
@@ -146,10 +194,17 @@ function wallHeight(column, facing, d, eye) {
     while (binFrom(b) < 30 && column[k][b] !== NEAR && column[k][b] !== FAR && column[k][b] !== SKY) b++;
     const first = column[k][b];
     if (first !== NEAR && first !== FAR) continue;
-    while (b < BINS && (column[k][b] === NEAR || first === FAR && column[k][b] === FAR)) b++;
+    const wall = v => v === NEAR || first === FAR && v === FAR;
+    while (b < BINS && wall(column[k][b])) b++;
+    // A plant, a lamp or a sill in front of the wall is not its end, if the wall goes on above.
+    for (let gap = b; gap < BINS && gap - b < 9 && (!column[k][gap] || column[k][gap] === LEAF); ) {
+      if (!wall(column[k][++gap])) continue;
+      for (b = gap; b < BINS && wall(column[k][b]); ) b++;
+      gap = b;
+    }
     // Up to overhead there is a roof that looks like the wall: one storey, not a tower.
-    if (binFrom(b) >= 72) { tops.push(2.7); continue; }
-    if (!column[k][b]) continue;
+    if (binFrom(b) >= 72 && !(binFrom(b) <= 81 && column[k].slice(b).filter(v => v === SKY).length > 1)) { tops.push(2.7); continue; }
+    if (!column[k][b] || column[k][b] === LEAF) continue; // its end is not seen
     const h = eye + reach * Math.tan(binFrom(b) * domeRad);
     if (h > .15) tops.push(Math.min(12, h));
   }
@@ -158,7 +213,7 @@ function wallHeight(column, facing, d, eye) {
 
 // Everything that the frames say about one scan. `scan` has its 24 low and high angles measured by colour.
 function readDome(frames, eye, scan) {
-  const usable = frames.filter(f => f.mask && [f.heading, f.pitch, f.fov, f.aspect].every(Number.isFinite));
+  const usable = wallsNotSky(frames.filter(f => f.mask && [f.heading, f.pitch, f.fov, f.aspect].every(Number.isFinite)));
   if (!usable.length) return null;
   const column = buildDome(usable), low = [...scan.low], high = [...scan.high];
   let filled = 0, roofed = 0;
