@@ -25,7 +25,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Florvia usa la cámara para identificar plantas y añadir fotos a tu jardín.</string>
+	<string>Florvia usa la cámara para identificar plantas, añadir fotos y escanear tu terraza.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>La orientación del móvil permite situar los obstáculos al escanear tu terraza.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Florvia usa tu ubicación aproximada para adaptar los cuidados y avisarte de lluvia, calor o heladas.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
