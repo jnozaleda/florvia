@@ -3,7 +3,7 @@
 <title>Florvia · Tu jardín, sin tener que acordarte de todo</title><meta name="description" content="Dime qué plantas tienes y te digo qué toca esta semana: regar, abonar, podar o proteger del frío, según tu clima.">
 <link rel="canonical" href="https://florvia.app/"><meta name="msvalidate.01" content="D30171914DF65342DCE3C359C026EB24">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Florvia","url":"https://florvia.app/","logo":"https://florvia.app/app/icon-512.png"},{"@type":"WebSite","name":"Florvia","url":"https://florvia.app/","inLanguage":"es"}]}</script>
-<meta name="theme-color" content="#0f4628"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/app/favicon-96.png" type="image/png" sizes="96x96"><link rel="icon" href="/app/favicon-48.png" type="image/png" sizes="48x48"><link rel="apple-touch-icon" href="app/icon-180.png">
+<meta name="apple-itunes-app" content="app-id=6852564164"><meta name="theme-color" content="#0f4628"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/app/favicon-96.png" type="image/png" sizes="96x96"><link rel="icon" href="/app/favicon-48.png" type="image/png" sizes="48x48"><link rel="apple-touch-icon" href="app/icon-180.png">
 <meta property="og:title" content="Florvia · Tu jardín, sin tener que acordarte de todo"><meta property="og:description" content="Dime qué plantas tienes y te digo qué toca esta semana: regar, abonar, podar o proteger del frío, según tu clima."><meta property="og:type" content="website"><meta property="og:url" content="https://florvia.app/"><meta property="og:image" content="https://florvia.app/app/og.png">
 <style>
 :root{color-scheme:light;--deep:#0f4628;--deep2:#0b3320;--leaf:#2f8f4e;--leaf-d:#23773f;--sage:#a9cba7;--mist:#e6efe3;--cream:#fbf9f4;--ink:#17261c;--mut:#5b6a5f;--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -104,6 +104,10 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 .ask{display:flex;align-items:center;gap:10px;max-width:480px;margin:18px 0 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 6px 6px 18px;color:#e6efe3;text-decoration:none;backdrop-filter:blur(8px)}
 .ask svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;flex:none}.ask span{flex:1;font-size:15.5px}.ask b{background:var(--leaf);color:#fff;border-radius:999px;padding:9px 16px;font-size:14.5px}
 .trust a{color:#e6efe3}
+/* On an iPhone (html.iphone, set by landing.js) the App Store goes first; elsewhere, the web app */
+.on-iphone{display:none}.iphone .on-iphone{display:inline}.iphone .off-iphone{display:none}
+@media(max-width:360px){.iphone .nav nav a.g{display:none}}
+.iphone .cta .store{order:-1;background:var(--cream);color:var(--deep);border-color:transparent}.iphone .cta .web{background:none;color:var(--cream);border-color:#ffffff55}
 .steps{display:grid;gap:16px;margin-top:30px}@media(min-width:800px){.steps{grid-template-columns:repeat(3,1fr)}}
 .step{padding:0;border:0;border-radius:22px;overflow:hidden}.step .in{padding:18px 20px 22px}.step:last-child{padding-bottom:0}
 .step:before,.step:after{display:none}
@@ -120,7 +124,7 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 </style></head><body><div class="bgplant" aria-hidden="true"><svg viewBox="0 0 260 400" preserveAspectRatio="xMaxYMax meet"><path class="soil" d="M165 394h80"/><path class="stem" pathLength="1" d="M205 394C216 300 150 190 80 40"/><g transform="translate(206 365) rotate(-25) scale(0.7)"><path class="lf" style="--t:0.06" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(203 335) rotate(200) scale(1.0)"><path class="lf" style="--t:0.13" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(193 295) rotate(-20) scale(0.8)"><path class="lf" style="--t:0.24" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(178 252) rotate(195) scale(1.1)"><path class="lf" style="--t:0.36" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(157 202) rotate(-15) scale(0.8)"><path class="lf" style="--t:0.51" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(136 157) rotate(200) scale(1.0)"><path class="lf" style="--t:0.64" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(113 109) rotate(185) scale(0.8)"><path class="lf" style="--t:0.78" d="M0 0C16-24 56-26 74-6 54 12 18 16 0 0Z"/></g><g transform="translate(80 40) rotate(-20)"><path class="bud" d="M0 0C-16-6-18-30 0-44 18-30 16-6 0 0Z"/></g></svg></div>
 
 <header class="site-nav"><div class="wrap">
- <div class="nav"><a class="brand" href="./"><img src="app/icon-rounded.png" width="38" height="38" alt="">Florvia</a><nav><a class="l" href="/explorar/">Explorar plantas</a><a class="l" href="#como">Cómo funciona</a><a class="l g" href="/es/guias/">Guías</a><a class="l" href="#precios">Precios</a><a class="l" href="#preguntas">Preguntas</a><a class="l" href="#contacto">Contacto</a><a class="btn cream small" href="app/">Abrir</a></nav></div>
+ <div class="nav"><a class="brand" href="./"><img src="app/icon-rounded.png" width="38" height="38" alt="">Florvia</a><nav><a class="l" href="/explorar/">Explorar plantas</a><a class="l" href="#como">Cómo funciona</a><a class="l g" href="/es/guias/">Guías</a><a class="l" href="#precios">Precios</a><a class="l" href="#preguntas">Preguntas</a><a class="l" href="#contacto">Contacto</a><a class="btn cream small" href="app/" data-iphone="https://apps.apple.com/app/id6852564164"><span class="off-iphone">Abrir</span><span class="on-iphone">Descargar</span></a></nav></div>
 </div></header>
 
 <section class="hero">
@@ -131,7 +135,7 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
    <p class="eyebrow">Tu jardín, al día</p>
    <h1 class="serif">Tu jardín, sin tener que <em>acordarte de todo.</em></h1>
    <p class="lead">Dime qué plantas tienes y te digo qué toca esta semana: regar, abonar, podar o proteger del frío, según tu clima.</p>
-   <div class="cta"><a class="btn cream" href="app/">Abrir Florvia</a><a class="btn ghost" href="/explorar/">Explorar plantas</a></div>
+   <div class="cta"><a class="btn cream web" href="app/"><span class="off-iphone">Abrir Florvia</span><span class="on-iphone">Usar en el navegador</span></a><a class="btn ghost store" href="https://apps.apple.com/app/id6852564164"><span class="off-iphone">App para iPhone</span><span class="on-iphone">Descargar en el App Store</span></a></div>
    <a class="ask" href="/explorar/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>¿Qué planta tienes? Búscala sin instalar nada</span><b>Buscar</b></a>
    <div class="trust"><span>Primer mes de Premium gratis</span><a href="#instalar">Cómo instalar la app</a><span>Sin contraseñas</span><span>Móvil y ordenador</span></div>
   </div>
@@ -162,15 +166,15 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 </div></div>
 
 <section class="band"><div class="wrap"><h2 class="serif">Hecha para usarla sin complicarte.</h2><div class="cols">
-<div><b>Sin tiendas</b><p>Se instala desde el navegador, en la pantalla de inicio de tu móvil.</p></div>
+<div><b>Donde tú quieras</b><p>En iPhone, con su app del App Store. En Android y en el ordenador, desde el navegador.</p></div>
 <div><b>Sin contraseñas</b><p>Mira y explora sin dar datos. Para guardar tus plantas basta con tu email.</p></div>
 <div><b>Con cabeza, no con ruido</b><p>Si no hay nada que hacer, no te avisa de nada.</p></div></div></div></section>
 
 <div class="wrap">
 <section class="sec" id="instalar"><h2 class="serif">Cómo instalarla</h2>
-<p style="color:var(--mut);max-width:38em;margin:0">Florvia es una web que se instala en la pantalla de inicio: no hay que pasar por ninguna tienda.</p>
+<p style="color:var(--mut);max-width:38em;margin:0">En iPhone, descárgala del App Store. En Android se instala desde el navegador, sin pasar por ninguna tienda.</p>
 <div class="install">
-<div><h3>iPhone (Safari)</h3><ol><li>Abre <a href="app/">florvia.app/app</a> en Safari.</li><li>Pulsa <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.</li><li>Ábrela desde el icono. Así podrás activar el aviso diario.</li></ol></div>
+<div><h3>iPhone</h3><ol><li>Abre <a href="https://apps.apple.com/app/id6852564164">Florvia en el App Store</a> y pulsa <b>Obtener</b>.</li><li>Ábrela y añade tu primera planta.</li><li>Activa <b>Aviso diario</b> en Ajustes.</li></ol><p style="margin:14px 0 0"><a class="btn green small" href="https://apps.apple.com/app/id6852564164">Descargar en el App Store</a></p><p class="fine" style="margin-top:14px">¿Ya la usabas desde Safari? En la app, pulsa <b>Ya tengo un jardín</b> y entra con tu email o con la clave de tu jardín.</p></div>
 <div><h3>Android (Chrome)</h3><ol><li>Abre <a href="app/">florvia.app/app</a> en Chrome.</li><li>Menú <b>⋮</b> → <b>Instalar aplicación</b> (o <b>Añadir a pantalla de inicio</b>).</li></ol></div>
 </div></section>
 
@@ -216,7 +220,7 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 <p class="opts"><span>1 € al mes</span><span>9,99 € al año</span><span>20 € de por vida · plazas limitadas</span></p></div>
 </div>
 <p class="plans-note">Sin tarjeta ni registro: empiezas con todo incluido. Pasado el primer mes sigues con el plan gratuito o eliges Premium.</p>
-<p class="more"><a href="app/">Empezar mi mes gratis →</a><a href="#contacto">¿Dudas sobre los planes?</a></p></section>
+<p class="more"><a href="app/" data-iphone="https://apps.apple.com/app/id6852564164">Empezar mi mes gratis →</a><a href="#contacto">¿Dudas sobre los planes?</a></p></section>
 
 <section class="sec" id="preguntas"><div class="faq"><div><h2 class="serif">Preguntas frecuentes</h2><p style="color:var(--mut)">¿No está la tuya? <a href="#contacto">Escríbenos</a>.</p></div>
 <div>
@@ -224,9 +228,9 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 <details><summary>¿Necesito crear una cuenta?</summary><p>No hay contraseñas. Para explorar no te pedimos nada. Al guardar tu primera planta te pedimos el email y te enviamos un código: así tu jardín queda guardado y lo recuperas en cualquier móvil.</p></details>
 <details><summary>¿Dónde se guardan mis plantas?</summary><p>En tu móvil. Solo se suben a nuestro servidor si activas la sincronización, y puedes borrarlas desde Ajustes → «Borrar mis datos del servidor».</p></details>
 <details><summary>¿Cómo sabe lo que toca hacer?</summary><p>Con la ficha de cada planta (riego y abono por estación, propuestos por una IA y que puedes ajustar) y la previsión del tiempo de tu zona.</p></details>
-<details><summary>¿Funciona en Android y en el ordenador?</summary><p>Sí. En Android se instala desde Chrome; en el ordenador funciona en el navegador.</p></details>
+<details><summary>¿Funciona en iPhone, Android y ordenador?</summary><p>Sí. En iPhone, con <a href="https://apps.apple.com/app/id6852564164">la app del App Store</a>. En Android se instala desde Chrome; en el ordenador funciona en el navegador.</p></details>
 <details><summary>¿Puedo usarla en varios móviles?</summary><p>Sí: activa la sincronización en Ajustes → Sincronizar y en el otro móvil entra con tu email o con la clave de tu jardín.</p></details>
-<details><summary>No me llegan los avisos</summary><p>En iPhone los avisos solo funcionan con la app instalada en la pantalla de inicio y abierta desde su icono. Después, activa «Aviso diario» en Ajustes.</p></details>
+<details><summary>No me llegan los avisos</summary><p>En iPhone, usa la app del App Store y activa «Aviso diario» en Ajustes. Si la usas desde Safari, los avisos solo llegan con Florvia añadida a la pantalla de inicio y abierta desde su icono.</p></details>
 </div></div></section>
 
 <section class="contact" id="contacto"><div><h2 class="serif">¿Dudas o ideas?</h2><p>Te respondemos por correo. Cuéntanos qué te preguntas o qué no te funciona.</p><p style="font-size:15px">O escribe directamente a <a href="mailto:hello@florvia.app?subject=Duda%20sobre%20Florvia"><b>hello@florvia.app</b></a></p></div>
@@ -241,6 +245,6 @@ section[id]{scroll-margin-top:84px}.site-nav{position:sticky;top:0;z-index:50;ma
 </div>
 </main>
 <footer><div class="wrap"><span>© Florvia</span><span><a href="/es/guias/">Guías</a> · <a href="/es/plantas/">Plantas</a> · <a href="/privacidad/">Privacidad</a> · <a href="mailto:hello@florvia.app">hello@florvia.app</a></span></div></footer>
-<script src="/img/estilo/plantas.js?v=20261010e" defer></script><script src="landing.js?v=20261007a"></script>
+<script src="/img/estilo/plantas.js?v=20261010e" defer></script><script src="landing.js?v=20261229a"></script>
 <script src="track.js" defer></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "cd9bc3ff11584cc581667c0cadb41c7a"}'></script><!-- End Cloudflare Web Analytics --></body></html>

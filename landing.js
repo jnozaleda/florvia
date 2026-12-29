@@ -1,3 +1,9 @@
+// On an iPhone the landing leads to the App Store: html.iphone switches the texts and the button order (index.html), and links with data-iphone go there.
+if (/iPhone|iPod/.test(navigator.userAgent)) {
+  document.documentElement.classList.add("iphone");
+  document.querySelectorAll("a[data-iphone]").forEach((a) => { a.href = a.dataset.iphone; });
+}
+
 // Contact form of the landing: sends the message to the Worker's comment channel (type "question"), where it
 // reaches Noza by email and push. The hidden field «website» is a trap for bots.
 const form = document.getElementById("contactForm");
