@@ -128,7 +128,7 @@ body main,body header {max-width:620px}
 #plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
 #plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
 #chooseNeed select {background:var(--card);margin-left:5px}
-#board.fitting :is(#noWalls,#addPhoto,#trashPoint,#buildSummary,#pickList,#treeCompare,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
+#board.fitting :is(#noWalls,#addPhoto,#trashPoint,#buildSummary,#pickList,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
 #plantResult {margin-top:12px}
 #plantResult p {color:var(--text-2);font-size:14px;margin:4px 0}
 #plantResult #spotLegend {display:flex;flex-wrap:wrap;gap:5px 12px;margin:10px 0;font-size:12px}
@@ -242,7 +242,7 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 @keyframes gone {to {opacity:0}}
 #trackHelp {margin:0;text-align:center;font-size:12px;color:#ffffffa0}
 /* Measuring a wall with a photo or a video */
-#board .panel #addPhoto {display:block;width:100%;min-height:44px;margin:8px 0 0;background:none;color:var(--accent);font-size:15px}
+#board .panel #addPhoto {position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:8px 0 0;cursor:pointer;font-weight:600;background:none;color:var(--accent);font-size:15px}
 #board .panel #addPhoto[hidden] {display:none}
 #photoMap {position:relative;width:fit-content;max-width:100%;margin:12px auto}
 #photoMap canvas {display:block;max-width:100%;max-height:36dvh;border-radius:12px}
@@ -260,3 +260,6 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 #photoTime {width:100%}
 #modal .row:has(#photoD) {margin-top:14px}
 #photoResult {margin:12px 0;font-size:19px;font-weight:700;color:var(--text)}
+#addPhoto input {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#addPhoto:focus-within {outline:2px solid var(--accent);border-radius:10px}
+.photoSource {position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}

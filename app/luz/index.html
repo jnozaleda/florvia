@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=3">
-<link rel="stylesheet" href="florvia.css?v=16">
+<link rel="stylesheet" href="florvia.css?v=17">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -57,7 +57,7 @@
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <div id="noWalls" hidden><b>Faltan los muros</b><p id="noWallsWhy"></p><button onclick="rectangle()">Escribir las medidas</button></div>
-<button id="addPhoto" hidden onclick="photoMeasure()">Medir un muro con foto o vídeo</button>
+<label id="addPhoto" hidden>Medir un muro con foto o vídeo<input id="photoFile" type="file" accept="image/*,video/*"></label>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
 <strong id="spotTitle"></strong><p id="spotInfo"></p>
@@ -1002,7 +1002,7 @@ function pointProfile(p){
  const s=p?.scan,low=s?[...s.low]:Array(24).fill(null),high=p?.roof&&s?[...s.high]:Array(24).fill(90)
  return {low,high,lat:plan.lat,lon:plan.lon,pin:p,demo:s?.demo}
 }
-function exposure(p,az,el,month){
+function exposure(p,az,el,month,bare=month==null&&compareBare){
  if(el<=0)return 0
  if(!p)return 3
  const k=Math.round(az/15)%24,s=p.scan
@@ -1016,7 +1016,7 @@ function exposure(p,az,el,month){
  if(t>0&&u>=0&&u<=1&&h>p.eye+t*rise)return 1
  }
  }
- const modelTrees=trees().length&&(month!=null||!compareBare)
+ const modelTrees=trees().length&&!bare
  const hit=modelTrees?treeLight(p,az,el,month??dayAt(selected).getMonth()):2
  if(p.treeOnly)return hit===2?2:4
  if(hit===1)return 1
@@ -1420,8 +1420,9 @@ function sync3(){
  const {az,el}=solar(selected,loc,t),k=Math.round(az/15)%24
  const dirVec=(az,el)=>new T.Vector3(sin((az+north)*rad)*cos(el*rad),sin(el*rad),-cos((az+north)*rad)*cos(el*rad))
  const daylight=el>0,v=dirVec(az,el)
- for(const {node,crown,t:tree} of model.trees){
- node.visible=!compareBare;crown.visible=foliage(tree,dayAt(selected).getMonth())
+ // While a spot for a plant is shown, the leaves let the floor be seen.
+ for(const {node,crown,leaves,t:tree} of model.trees){
+ node.visible=!compareBare;leaves.material.opacity=fitGrid?.3:1;leaves.material.depthWrite=!fitGrid;crown.visible=foliage(tree,dayAt(selected).getMonth())
  }
  light3.position.copy(v).multiplyScalar(5*R);light3.visible=daylight;light3.intensity=2.7
  hemi3.intensity=daylight?1.35:.54
@@ -2065,7 +2066,9 @@ function treeStatus(){
  $('treeNote').textContent=(compareBare?'Comparación sin árboles':n===1?(leaves?'Árbol con hojas':'Árbol sin hojas'):leaves+' de '+n+' con hojas')+' · '+dayAt(selected).getDate()+' '+names[m]+(view==='heat'?'':' · '+fmt(+$('minute').value))+(!plan.metres||plan.provisional?' · Escala provisional':'')
 }
 function compareTrees(){
- compareBare=!compareBare;cacheHeat=null;paint()
+ compareBare=!compareBare;cacheHeat=null
+ // With a plant chosen, the best spot is worked out again as if the trees were not there.
+ if($('findPlant').value==='')paint();else refresh(false)
 }
 function treeMenu(){
  pausePlan()
@@ -2191,7 +2194,7 @@ function makeTree3(T,t,W,D){
  branch(V(0,(t.base+.25*h)*(.75+.25*f),0),end,b*.46,b*.1)
  for(const dir of [-1,1])branch(end.clone().multiplyScalar(.96),end.clone().add(V(.17*r*sin(a+dir),h*.24,.17*r*cos(a+dir))),b*.12,b*.025)
  }
- const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({flatShading:true,roughness:1}),105)
+ const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({flatShading:true,roughness:1,transparent:true}),105)
  const dummy=new T.Object3D()
  for(let j=0;j<105;j++){
  const y=1-2*(j+.5)/105,l=Math.sqrt(1-y*y),a=j*2.39996,size=.205+.065*sin(j*9.1)
@@ -2201,7 +2204,7 @@ function makeTree3(T,t,W,D){
  }
  leaves.castShadow=true;leaves.receiveShadow=true;crown.add(leaves);crown.scale.set(r,h,r);crown.position.y=z
  node.add(crown);group3.add(node)
- return {t,node,crown}
+ return {t,node,crown,leaves}
 }
 
 // One transient camera sample per bearing. Keep only the angular summary.
@@ -2615,8 +2618,8 @@ function renderBuild(open=false){
 <script src="integration.js?v=7"></script>
 <script src="cloud.js?v=5"></script>
 <script src="bar.js?v=4"></script>
-<script src="placement.js?v=5"></script>
-<script src="photo.js?v=1"></script>
+<script src="placement.js?v=6"></script>
+<script src="photo.js?v=2"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){

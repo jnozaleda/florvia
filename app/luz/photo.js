@@ -56,12 +56,11 @@ function metresToWall(p, j) {
   const at = wall ? (wall.a[size] + wall.b[size]) / 2 : [0, plan.w, plan.h, 0][j];
   return Math.abs(p[size] - at) / factor();
 }
-function photoMeasure() {
-  const input = document.createElement('input');
-  input.type = 'file'; input.accept = 'image/*,video/*';
-  input.onchange = () => input.files[0] && photoPlace(input.files[0]);
-  input.click();
-}
+// The input is part of the page: the iPhone forgets one made on the fly, and choosing a file did nothing.
+if (typeof document !== 'undefined') document.getElementById('photoFile').onchange = e => {
+  const file = e.target.files[0];
+  if (file) photoPlace(file);
+};
 // First, on the plan: where the person was, and which wall it is.
 function photoPlace(file) {
   const q = point();
@@ -116,6 +115,7 @@ async function photoLines(file, side, d, eye) {
   let placed = {};
   let lens = video ? 28 : 26, moved = false, height = null, worker = null, asked = 0, media;
   const alive = () => view.isConnected;
+  $('photoFile').value = '';
   function result() {
     if (!alive()) return;
     $('photoTop').style.top = lines.top * 100 + '%'; $('photoBase').style.top = lines.base * 100 + '%';
@@ -160,6 +160,7 @@ async function photoLines(file, side, d, eye) {
     if (!alive()) return;
     const k = Math.min(1, 1100 / Math.max(w, h));
     canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+    canvas.dataset.ready = 1;
     canvas.getContext('2d').drawImage(media, 0, 0, canvas.width, canvas.height);
     result(); detect();
   }
@@ -185,8 +186,12 @@ async function photoLines(file, side, d, eye) {
       media.onerror = failed;
       media.onloadeddata = () => { $('photoTime').max = Math.max(.1, media.duration - .1); media.currentTime = Math.min(.1, media.duration / 2); };
       media.onseeked = () => paintMedia(media.videoWidth, media.videoHeight);
+      setTimeout(() => { if (!canvas.dataset.ready) failed(); }, 15000);
       $('photoTime').oninput = e => { moved = false; placed = {}; media.currentTime = +e.target.value; };
-      media.load();
+      // The iPhone only reads a video that is on the page and has been told to play.
+      media.className = 'photoSource';
+      view.append(media);
+      media.play()?.then(() => media.pause(), () => {});
     } else {
       lens = photoLens(await file.slice(0, 262144).arrayBuffer()) || lens;
       media = await decode(url);

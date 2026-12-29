@@ -84,7 +84,7 @@ function updatePlantFit() {
   }
   const pins = plan.points.filter(p => p.scan && !p.unplaced && (plan.example || !p.scan.demo) && p.scan.low.some(Number.isFinite));
   const key = JSON.stringify([need,plan.lat,plan.lon,plan.w,plan.h,plan.metres,plan.north,plan.provisional,
-    geom,trees(),pins.map(p=>[p.x,p.y,p.eye,p.scan.low,p.scan.high,p.cover,p.roof,p.treeId])]);
+    geom,trees(),compareBare,pins.map(p=>[p.x,p.y,p.eye,p.scan.low,p.scan.high,p.cover,p.roof,p.treeId])]);
   if (fitKey===key) return;
   fitKey=key;
   const token=++fitRun;
@@ -98,6 +98,13 @@ function updatePlantFit() {
     fitKey='';
     spotNotice('No se pudo calcular la luz. Revisa las medidas del plano.');
   });
+}
+
+// Without the trees, the leaves that the camera saw towards one of them stop counting as shade.
+function leafSeen(pin,k,el) {
+  const seen=pin.scan.vision?.seen, row=Math.floor((el-LOWEST)/BIN);
+  if(seen?.length!==24*BINS || Number(seen[k*BINS+Math.max(0,Math.min(BINS-1,row))])!==LEAF)return false;
+  return [15,30,45,60,75].some(up=>treeLight({x:pin.x,y:pin.y,eye:pin.eye},k*15,up,6)!==2);
 }
 
 // Score each month separately. A gap is never counted as shade or as guaranteed sun.
@@ -131,11 +138,12 @@ async function calculateSpots(pins,need,token) {
   const partial=[]; // spots with sun directions still unmeasured: only used when no spot is fully known
   const knownScale=plan.metres && !plan.provisional;
   const radius=knownScale?1.5*factor():.12*Math.min(width,height);
-  const masks=new Map();
+  const bare=compareBare && trees().length>0, masks=new Map();
   function mask(pin) {
     if(masks.has(pin))return masks.get(pin);
     const origin={x:pin.x,y:pin.y,eye:pin.eye};
     const result=months.map((rays,m)=>rays.map(({az,el,k})=>{
+      if(bare && leafSeen(pin,k,el))return 2;
       if(pin.scan.low[k]==null)return 3;
       // The walls and trees are evaluated again at the sample position. Only
       // carry over obstructions the model doesn't already explain at the pin.
@@ -162,7 +170,7 @@ async function calculateSpots(pins,need,token) {
       if(geom.some(({a,b,h})=>h>0 && side(a,b,p)*side(a,b,pin)<0 && side(p,pin,a)*side(p,pin,b)<0))continue;
       nearest=pin; distance=d;
     }
-    if(!nearest || trees().some(t=>dist(t,p)<trunkRadius(t)*factor()))continue;
+    if(!nearest || !bare && trees().some(t=>dist(t,p)<trunkRadius(t)*factor()))continue;
     p.eye=nearest.eye;
     const local=mask(nearest);
     const values=months.map((rays,m)=>{
@@ -171,7 +179,7 @@ async function calculateSpots(pins,need,token) {
         const code=local[m][j];
         if(code===1||code===4)continue;
         const {az,el}=rays[j];
-        const hit=exposure(p,az,el,m);
+        const hit=exposure(p,az,el,m,bare);
         if(hit===1 || hit===4)continue;
         if(code===3)unknown++; else sun++;
       }
@@ -196,7 +204,7 @@ async function calculateSpots(pins,need,token) {
   if(!priorView)priorView={...view3};
   Object.assign(view3,fitHome);
   fitGrid=grid;
-  spotNotice(plan.example?'Ejemplo · Escanea tu terraza para ver resultados reales.':
+  spotNotice(bare?'Simulación sin árboles: así sería el sol si no estuvieran.':plan.example?'Ejemplo · Escanea tu terraza para ver resultados reales.':
     grid.partial?'Resultado aproximado: al escaneo le faltan direcciones por medir.':
     'Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.');
   $('promptMap').textContent='Toca el suelo para comparar zonas.';
