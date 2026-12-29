@@ -11,7 +11,7 @@ let seed = 7;
 const noise = n => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - .5) * 2 * n; };
 
 // sides: distance and height towards heading, +90°, +180° and +270°. roof: {side, depth, h} sticks out from a wall.
-function look({eye, heading, sides, roof, tree, facade}, az, el) {
+function look({eye, heading, sides, roof, tree, facade, pots}, az, el) {
   const dir = j => Math.cos((az - heading - 90 * j) * rad), up = Math.tan(el * rad);
   let wall = Infinity, side = -1;
   sides.forEach((s, j) => { const c = dir(j); if (c > 1e-6 && s.d / c < wall) { wall = s.d / c; side = j; } });
@@ -19,6 +19,8 @@ function look({eye, heading, sides, roof, tree, facade}, az, el) {
     const off = (az - tree.az + 540) % 360 - 180, z = eye + tree.d * up;
     if (Math.abs(tree.d * Math.tan(off * rad)) < tree.r && Math.abs(off) < 80 && z > 0 && z < tree.h) return 5;
   }
+  // Things along the walls that hide where they meet the floor, except in some gaps.
+  if (pots && az % 45 < 30 && eye + wall * .85 * up < .5 && eye / -up > wall * .85) return 20;
   if (el < 0 && eye / -up < wall) return 4;
   if (roof && up > 0) {
     const reach = (roof.h - eye) / up, c = dir(roof.side);
@@ -74,6 +76,16 @@ checkRoom(r, roofed, 1.5);
 assert.equal(r.low[1], 90);
 assert.ok(r.low[13] < 10, 'the open side stays open');
 near(r.high[13], Math.atan(1.2 / .8) / rad, 6, 'edge of the roof');
+
+// Furniture along the walls: less exact, but the walls are still there.
+checkRoom(scan({...open, pots: true}), open, 2);
+
+// With what is kept, the room comes out the same, and another phone height scales it.
+r = scan(open);
+const kept = JSON.parse(JSON.stringify(box.packDome(r)));
+assert.deepEqual(JSON.stringify(box.unpackRoom(kept, 1.4)), JSON.stringify(r.room));
+near(box.unpackRoom(kept, 1.05).sides[0].d / r.room.sides[0].d, .75, .02, 'another height');
+assert.equal(box.unpackRoom({}, 1.4), null);
 
 // The house behind a low wall is not part of the wall, but it does hide the sky.
 const street = {...open, facade: {side: 1, el: 40}};

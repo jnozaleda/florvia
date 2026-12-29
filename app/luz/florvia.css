@@ -129,7 +129,7 @@ body main,body header {max-width:620px}
 #plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
 #plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
 #chooseNeed select {background:var(--card);margin-left:5px}
-#board.fitting :is(#trashPoint,#buildSummary,#pickList,#treeBar,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
+#board.fitting :is(#noWalls,#trashPoint,#buildSummary,#pickList,#treeBar,#treeNote,#smartCard,#sunPanel,#annualView,#viewToggle,#choices,#pins3,#statusLine) {display:none!important}
 #plantResult {margin-top:12px}
 #plantResult p {color:var(--text-2);font-size:14px;margin:4px 0}
 #plantResult #spotLegend {display:flex;flex-wrap:wrap;gap:5px 12px;margin:10px 0;font-size:12px}
@@ -226,3 +226,7 @@ body main #plantNotice button {display:block;width:100%;min-height:44px;margin-t
 #turnSteps .done {color:#8fd6a4}
 #turnSteps [aria-current] {background:#ff7825;color:#1d1206}
 #board #treeBar #treeCompare {color:var(--accent);background:var(--accent-soft)}
+#noWalls {margin:10px 0;padding:14px;border-radius:14px;background:var(--warn-soft);color:var(--text)}
+#noWalls[hidden] {display:none}
+#noWalls p {margin:4px 0 0;font-size:14px;color:var(--text)!important}
+#board .panel #noWalls button {width:100%;min-height:44px;margin-top:12px;background:var(--card);color:var(--accent);font-size:15px}
