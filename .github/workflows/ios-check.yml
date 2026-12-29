@@ -45,6 +45,10 @@ jobs:
         run: |
           # Solo en esta copia: al abrirse, la app llama al módulo de compras y escribe lo que contesta.
           echo '<script src="/prueba.js"></script>' >> ios/App/App/public/index.html
+          # Y no habla con el servidor de Florvia: cada ejecución estrena un iPhone simulado, que contaría como una persona nueva
+          # y mandaría a Noza un aviso de «App instalada». La dirección .invalid no existe nunca.
+          grep -rlF "https://api.florvia.app" ios/App/App/public --include='*.js' | xargs perl -pi -e 's#https://api\.florvia\.app#https://api.florvia.invalid#g'
+          ! grep -rF "https://api.florvia.app" ios/App/App/public --include='*.js' || { echo "La copia de prueba aún apunta al servidor real"; exit 1; }
           cat > ios/App/App/public/prueba.js <<'JS'
             window.addEventListener("load", async () => {
               const P = window.Capacitor?.Plugins?.FlorviaCompras;
