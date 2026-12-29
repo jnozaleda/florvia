@@ -25,7 +25,6 @@ function followCity() {
   delete plan.placed;
   movePlan(appCity());
   refresh();
-  if ($('plan').hidden) render();
 }
 $('followCity').onclick = followCity;
 

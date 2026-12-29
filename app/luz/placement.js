@@ -62,14 +62,14 @@ function updatePlantFit() {
   const need = plantNeed(plant) || $('lightNeed').value;
   $('clearPlant').hidden = false;
   $('chooseNeed').hidden = !!plantNeed(plant);
-  const show = view==='3d' && !$('plan').hidden;
+  const show = view==='3d';
   $('board').classList.toggle('fitting', show && !!need);
   $('plantResult').hidden = !show || !fitGrid;
   if (!show || !need) {
     fitRun++; fitKey=''; fitGrid=null;
     if(priorView)Object.assign(view3,priorView);
     priorView=null;
-    spotNotice(!show ? 'Abre Terraza 3D para ver dónde colocarla.' : '');
+    spotNotice(!show ? 'Pulsa «Ver en 3D» para ver dónde colocarla.' : '');
     return;
   }
   const pins = plan.points.filter(p => p.scan && !p.unplaced && (plan.example || !p.scan.demo) && p.scan.low.some(Number.isFinite));

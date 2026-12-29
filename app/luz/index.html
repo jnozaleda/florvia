@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=1">
-<link rel="stylesheet" href="florvia.css?v=7">
+<link rel="stylesheet" href="florvia.css?v=8">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Florvia · Terraza</title>
@@ -14,7 +14,6 @@
  <p id="zoneHint" class="sub"></p>
  <button class="full" id="usePoint">Añadir horas de sol a la zona</button>
 </div>
-<div id="switch" role="group" aria-label="Vista"><button data-view="3d">Terraza 3D</button><button data-view="flat">Plano</button><button data-view="year">Sol del año</button></div>
 <p id="saved" role="status">Abriendo la terraza guardada…</p>
 <section id="plan">
 
@@ -44,16 +43,14 @@
   <p id="promptMap"></p>
 </div>
 <div id="floorMode" role="group" aria-label="Qué se ve en el plano"><button data-floor="flat">Sombras</button><button data-floor="heat">Horas de sol</button></div>
-<div id="scene"><div id="floorWrap"><canvas id="floor" aria-label="Plano de la terraza con sombras y puntos de escaneo"></canvas></div><div class="badges" id="pins2"></div></div>
-
-
-<button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
+<div id="drawingBox"><div id="scene"><div id="floorWrap"><canvas id="floor" aria-label="Plano de la terraza con sombras y puntos de escaneo"></canvas></div><div class="badges" id="pins2"></div></div>
 <div id="threePage" hidden>
 <div id="orbit"><canvas id="modelCanvas" aria-label="Modelo tridimensional de la terraza. Arrastra para girar y pellizca para acercar."></canvas>
 <div class="badges" id="pins3"></div><div id="compass">N</div></div>
 
 </div>
-
+<button id="viewToggle" onclick="setView(view==='3d'?'flat':'3d')"></button></div>
+<button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
@@ -89,6 +86,15 @@
 </div>
 <p class="sub" id="viewHint"></p></div>
 <p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
+
+<details id="annualView" ontoggle="if(this.open)render()"><summary>Sol del año <span id="yearPoint"></span></summary>
+<div class="row"><select id="annualSelect" aria-label="Punto para luz anual"></select><button id="shareYear" onclick="shareScan(point())">Compartir escaneo</button></div>
+<p id="annualNote" class="sub" style="margin:10px 0"></p><button id="coverYear" onclick="coverEditor()">Árbol o cubierta</button>
+<section class="panel"><div class="row"><h2>Sol directo durante el año</h2><div class="legend"><span style="--c:#ff882f">Sol</span><span style="--c:#51606c">Sombra</span><span style="--c:#262b30">Noche</span><span style="--c:#91877b">Sin medir</span><span id="leafLegend" style="--c:#7bb78b">Luz filtrada</span></div></div>
+<div class="plot"><div class="hours" id="hours"></div><canvas id="chart" width="1464" height="576" aria-label="Mapa anual por día y hora. Usa el selector de fecha para consultar un día."></canvas></div><div class="months" id="months"></div><p class="sub">Toca un día del mapa para ver sus horas de sol. Hora local del móvil.</p></section>
+<div class="details"><section class="box"><div class="row"><h2 id="day"></h2><input id="date" type="date" aria-label="Fecha"></div><div class="big" id="total"></div><div class="bar" id="bar"></div><div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div id="windows"></div></section>
+<section class="box"><h2 id="title"></h2><p id="summary" style="margin:12px 0"></p><p id="coverage" class="sub"></p><button id="review" onclick="edit()">Revisar obstáculos</button></section></div>
+</details>
 
 <details id="moreTools"><summary>Opciones</summary>
 <aside>
@@ -149,14 +155,7 @@
 <button onclick="removePin()" id="removePoint">Eliminar punto activo</button>
 </details>
 </aside></details></div></section>
-<div id="annualView" hidden>
-<div class="row"><select id="annualSelect" aria-label="Punto para luz anual"></select><button id="shareYear" onclick="shareScan(point())">Compartir escaneo</button></div>
-<p id="annualNote" class="sub" style="margin:10px 0"></p><button id="coverYear" onclick="coverEditor()">Árbol o cubierta</button>
-<section class="panel"><div class="row"><h2>Sol directo durante el año</h2><div class="legend"><span style="--c:#ff882f">Sol</span><span style="--c:#51606c">Sombra</span><span style="--c:#262b30">Noche</span><span style="--c:#91877b">Sin medir</span><span id="leafLegend" style="--c:#7bb78b">Luz filtrada</span></div></div>
-<div class="plot"><div class="hours" id="hours"></div><canvas id="chart" width="1464" height="576" aria-label="Mapa anual por día y hora. Usa el selector de fecha para consultar un día."></canvas></div><div class="months" id="months"></div><p class="sub">Toca un día del mapa para ver sus horas de sol. Hora local del móvil.</p></section>
-<div class="details"><section class="box"><div class="row"><h2 id="day"></h2><input id="date" type="date" aria-label="Fecha"></div><div class="big" id="total"></div><div class="bar" id="bar"></div><div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div id="windows"></div></section>
-<section class="box"><h2 id="title"></h2><p id="summary" style="margin:12px 0"></p><p id="coverage" class="sub"></p><button id="review" onclick="edit()">Revisar obstáculos</button></section></div>
-</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. <span id="saveError"></span></footer></main>
+<footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. <span id="saveError"></span></footer></main>
 
   <nav class="tabbar" aria-label="Secciones">
     <button type="button" data-tab="today">
@@ -205,14 +204,14 @@ function render(){
  const profile=pointProfile(point())
  $('review').hidden=true
  $('shareYear').hidden=!point()?.scan||profile.demo
- $('annualNote').textContent=point()?'Muros y perfil del punto activo · '+point().eye+' m sobre el suelo.':'Selecciona una posición en el plano para calcular la luz.'
+ $('annualNote').textContent=point()?'Sol que recibe este punto, a '+String(point().eye).replace('.',',')+' m del suelo.':'Selecciona una posición en el plano para calcular la luz.'
  $('coverYear').hidden=$('shareYear').hidden
  $('leafLegend').hidden=!trees().length&&!['evergreen','deciduous','awning'].includes(point()?.cover?.type)
  if(trees().length)$('annualNote').textContent+=' Incluye los árboles del plano. El verde indica posible luz filtrada.'
  if(linkedTree(point()))$('annualNote').textContent+=' La copa se calcula según su posición en el plano.'
  else if(point()?.cover)$('annualNote').textContent+=' '+coverInfo(point().cover)
  $('hours').innerHTML=Array.from({length:7},(_,i)=>'<span>'+pad(i*4)+':00</span>').join('')
- $('months').innerHTML=names.map((m,i)=>'<button aria-label="'+m+'" onclick="choose('+idx(new Date(Y,i,15))+')">'+(innerWidth<620?m[0]:m)+'</button>').join('')
+ $('months').innerHTML=names.map((m,i)=>'<button aria-label="'+m+'" onclick="chooseDay('+idx(new Date(Y,i,15))+')">'+(innerWidth<620?m[0]:m)+'</button>').join('')
  days=Array.from({length:N},(_,i)=>solar(i,profile))
  base.width=N*4;base.height=576
  const c=base.getContext('2d')
@@ -222,8 +221,11 @@ function render(){
  $('date').min=Y+'-01-01';$('date').max=Y+'-12-31'
  choose(selected)
 }
+// The drawing and the year share the day: moving one moves the other.
+let yearDay=-1
+function chooseDay(i){pausePlan();choose(i);paint()}
 function choose(i){
- selected=Math.max(0,Math.min(N-1,i))
+ yearDay=selected=Math.max(0,Math.min(N-1,i))
  const d=dayAt(selected),a=days[selected],ctx=$('chart').getContext('2d'),missing=count(a,3)
  $('chart').width=base.width;ctx.drawImage(base,0,0);ctx.fillStyle='#fff';ctx.fillRect(selected*4,0,4,576)
  $('date').value=iso(d);$('day').textContent=selected===idx(now)?'Hoy':d.getDate()+' '+names[d.getMonth()]
@@ -235,15 +237,15 @@ function choose(i){
  bar+='<span style="flex:'+(end-j)+';background:'+colors[a[j]]+'"></span>';j=end}
  $('bar').innerHTML=bar;$('windows').textContent=(ranges.length?ranges.join('  ·  '):'Sin sol directo confirmado')+(missing?' · Sin medir '+duration(missing):'')
  if(count(a,4))$('windows').textContent+=' · Posible luz filtrada '+duration(count(a,4))
- $('title').textContent='Perfil de '+names[d.getMonth()].toLowerCase()+'.'
+ $('title').textContent='Media de '+d.toLocaleDateString('es',{month:'long'})
  let month=days.filter((_,j)=>dayAt(j).getMonth()===d.getMonth()),mean=v=>Math.round(month.reduce((s,x)=>s+count(x,v),0)/month.length)
- $('summary').textContent='Media diaria de '+duration(mean(2))+' de sol directo y '+duration(mean(1))+' de sombra.'+(mean(3)?' Quedan '+duration(mean(3))+' sin medir al día.':'')
+ $('summary').textContent='Al día, '+duration(mean(2))+' de sol directo y '+duration(mean(1))+' de sombra.'+(mean(3)?' Quedan '+duration(mean(3))+' sin medir al día.':'')
 
  if(mean(4))$('summary').textContent+=' Posible luz filtrada durante '+duration(mean(4))+' al día.'
  $('coverage').textContent=point()?.scan?(24-count(point().scan.low,null))+' de 24 direcciones medidas · '+geom.length+' muros en el modelo.':'Estimación según la geometría disponible.'
 }
-$('date').onchange=e=>{if(e.target.value&&e.target.validity.valid)choose(idx(new Date(e.target.value+'T12:00:00')))}
-function pick(e){let r=$('chart').getBoundingClientRect();choose(Math.floor((e.clientX-r.left)*N/r.width))}
+$('date').onchange=e=>{if(e.target.value&&e.target.validity.valid)chooseDay(idx(new Date(e.target.value+'T12:00:00')))}
+function pick(e){let r=$('chart').getBoundingClientRect();chooseDay(Math.floor((e.clientX-r.left)*N/r.width))}
 $('chart').onpointerdown=pick;$('chart').onpointermove=e=>{if(e.buttons)pick(e)}
 function show(title,html){
  modal.className=""
@@ -501,7 +503,7 @@ function tool(t){
  $('help').textContent={pin:'Toca una letra para elegir un punto o mantenla pulsada para moverlo.',scale:'Marca los dos extremos de una distancia conocida para fijar la escala.',wall:'Toca los extremos del muro. Cada segmento tiene su propia altura.',north:'Toca un origen y después otro punto en dirección al norte.',move:'Toca la nueva posición del punto seleccionado.'}[t]
  tapPanel();paint()
 }
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);$('switch').scrollIntoView({block:'start'})})
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);$('stage').scrollIntoView({block:'start'})})
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function mapTap(p,i=-1){
  pausePlan()
@@ -539,16 +541,10 @@ for(const [id,key] of [['project','project'],['trace3','trace'],['roof3','roof']
 $('points').onchange=$('annualSelect').onchange=e=>setPoint(+e.target.value)
 $('prHeading').onchange=()=>{plan.heading=wrap(Math.round(+$('prHeading').value));refresh()}
 $('useFit').onchange=()=>{plan.autoFit=$('useFit').checked;refresh()}
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
- if(b.dataset.view==='year')return switchView(false)
- if($('plan').hidden)switchView(true)
- setView(b.dataset.view)
-})
 document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>setView(b.dataset.floor))
 // «Horas de sol» is a way of looking at the floor plan, so it belongs to that view.
 function markView(){
- const current=$('plan').hidden?'year':view==='heat'?'flat':view
- document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===current;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',String(on))})
+ $('viewToggle').textContent=view==='3d'?'Ver plano':'Ver en 3D'
  document.querySelectorAll('[data-floor]').forEach(b=>{const on=b.dataset.floor===view;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',String(on))})
 }
 function locatePlan(){
@@ -556,7 +552,7 @@ function locatePlan(){
  const city=appCity()
  $('useCity').textContent='Usar '+city.name+', la ciudad de la app'
  $('useCity').onclick=()=>{closeModal();followCity()}
- $('placeForm').onsubmit=e=>{e.preventDefault();plan.placed=true;plan.lat=+$('lat').value;plan.lon=+$('lon').value;closeModal();refresh();if($('plan').hidden)render()}
+ $('placeForm').onsubmit=e=>{e.preventDefault();plan.placed=true;plan.lat=+$('lat').value;plan.lon=+$('lon').value;closeModal();refresh()}
 }
 let view='flat',geom=[],pr={pts:[],heading:0,manual:[]},prDraft=null,prFits=[],prBounds=[],fineSet=[],initialized=false,cacheHeat=null
 const idbResult=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
@@ -703,11 +699,8 @@ function setPoint(i){
  adjustingPin=null
  plan.active=i;first=null;action='pin';refresh()
 }
-function switchView(terrace){
- placement=null
- pausePlan();$('plan').hidden=!terrace;$('annualView').hidden=terrace
- markView()
- refresh(false)
+function openYear(){
+ $('annualView').open=true;$('annualView').scrollIntoView({block:'start'})
 }
 async function setView(v){
  if(v!=='3d'&&$('findPlant').value!=='')clearPlantFit()
@@ -719,8 +712,8 @@ async function setView(v){
  }
  refresh(false)
 }
-function flatTool(t){setView('flat');tool(t);$('switch').scrollIntoView({block:'start'})}
-function backToWork(){if($('plan').hidden)switchView(true);pausePlan()}
+function flatTool(t){setView('flat');tool(t);$('stage').scrollIntoView({block:'start'})}
+function backToWork(){pausePlan()}
 function editActive(){
  backToWork()
  const p=point()
@@ -838,7 +831,7 @@ function acceptPr(i,v){
  plan.active=plan.points.indexOf(p);targetPin=null;adjustingPin=null
  prDraft=null;closeModal()
  if(incoming)runReconstruction(p,previousWalls)
- else{refresh();$('switch').scrollIntoView({block:'start'})}
+ else{refresh();$('stage').scrollIntoView({block:'start'})}
 }
 function applyPrManual(){
  const rows=[]
@@ -906,7 +899,7 @@ function exposure(p,az,el,month){
  return edge<90&&el>=edge?(c.type==='solid'?1:4):hit
 }
 function refresh(saveIt=true,prepared=false){
- if(previewTree&&(saveIt||point()!==previewTree.q||view!=='3d'||$('plan').hidden))previewTree=null
+ if(previewTree&&(saveIt||point()!==previewTree.q||view!=='3d'))previewTree=null
  if(!initialized)return
  if(!prepared){updateFit();fitExtents();updateFit()}cacheHeat=null
  if(saveIt)persist()
@@ -924,6 +917,8 @@ function refresh(saveIt=true,prepared=false){
  $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?' · sin ubicar':''),i)))
  $(id).value=plan.active;$(id).hidden=!q
  }
+ $('annualSelect').hidden=plan.points.length<2
+ $('yearPoint').textContent=q?pinName(q):''
  $('pinInfo').hidden=!q;$('removePoint').hidden=!q
  $('sharePin').hidden=$('projection').hidden=!q?.scan||!!q.scan.demo
  $('editPin').textContent=q?.scan&&!q.scan.demo?'Editar punto':'Escanear aquí'
@@ -960,7 +955,8 @@ function refresh(saveIt=true,prepared=false){
  el.onclick=()=>{if(v.manualOnly){if(confirm('¿Intercambiar las medidas manuales con las guardadas?')){const old=plan.manual;plan.manual=v.manualOnly;v.manualOnly=old;refresh()}return}if(v.deleted)return restoreRemoval(v);if(v.point){plan.points.push({...structuredClone(v.point),unplaced:true});plan.active=plan.points.length-1;refresh()}}
  $('history7').append(el)
  }
- $('plan').hidden?render():workspace()
+ workspace()
+ if($('annualView').open)render()
 }
 function workspace(){
  updateCenter()
@@ -975,6 +971,7 @@ function workspace(){
 }
 function paint(){
  treeStatus()
+ if($('annualView').open&&days&&yearDay!==selected)choose(selected)
  const t=+$('minute').value,{az,el}=solar(selected,plan,t),q=point()
  $('yd').value=selected;$('pdate').value=iso(dayAt(selected));$('clock').textContent=view==='heat'?dayAt(selected).toLocaleDateString('es',{month:'short',day:'numeric'}):fmt(t)
  $('timeLabel').textContent=$('clock').textContent
@@ -1182,7 +1179,7 @@ function viewHome(top){Object.assign(view3,{angle:top?0:.46,pitch:top?1.569:.60,
 function orbitZoom(f){view3.zoom=Math.max(.25,Math.min(6,view3.zoom*f));draw3()}
 function draw3(){
  if(view==='3d')updateCenter()
- if(!model||$('plan').hidden||$('threePage').hidden||frame3)return
+ if(!model||$('threePage').hidden||frame3)return
  frame3=requestAnimationFrame(()=>{
  frame3=null
  const W=$('orbit').clientWidth,H=$('orbit').clientHeight
@@ -1286,7 +1283,7 @@ function rebuild3(){
  sync3()
 }
 function sync3(){
- if(!model||$('plan').hidden||$('threePage').hidden)return
+ if(!model||$('threePage').hidden)return
  const {R,W,D,location:loc,north,scan:s,opt}=model,t=+$('minute').value,T=engine
  const {az,el}=solar(selected,loc,t),k=Math.round(az/15)%24
  const dirVec=(az,el)=>new T.Vector3(sin((az+north)*rad)*cos(el*rad),sin(el*rad),-cos((az+north)*rad)*cos(el*rad))
@@ -1500,7 +1497,7 @@ function startPlace(kind,pos=null,focus=true){
  if(model)view3.zoom=.86*model.frame/Math.min($('orbit').clientWidth,$('orbit').clientHeight)*Math.min($('orbit').clientWidth/model.W,$('orbit').clientHeight/model.D)
  }
  else resetFlat()
- $('switch').scrollIntoView({block:'start'})
+ $('stage').scrollIntoView({block:'start'})
  }
  tapPanel();paint()
 }
@@ -1583,7 +1580,7 @@ function selectMarker(i){
  placement=null;adjustingPin=null;plan.active=i;refresh()
  const q=point()
  if(!q.scan)return
- show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'stage\').classList.contains(\'expanded\'))expandMap();switchView(false);scrollTo(0,0)">Ver el sol del año</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
+ show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'stage\').classList.contains(\'expanded\'))expandMap();openYear()">Ver el sol del año</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
 }
 function resetFlat(){Object.assign(flatCam,{x:0,y:0,zoom:1});flatScale(1)}
 function flatScale(f,a,b=a){
@@ -2353,7 +2350,7 @@ async function recalculateSaved(){
  pausePlan()
  try{
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- if(!plan.points.includes(q)||modal.open||$('plan').hidden)return
+ if(!plan.points.includes(q)||modal.open)return
  plan.active=plan.points.indexOf(q);adjustingPin=null;targetPin=null
  await runReconstruction(q,wallSnapshot(),true)
  }catch(e){
@@ -2398,7 +2395,7 @@ async function showBuild(q,report){
  const request=++buildRequest
  if(view!=='3d'||!renderer3)await setView('3d')
  else refresh(false,true)
- if(request!==buildRequest||point()!==q||(q.savedBuild||q.lastBuild)!==report||$('plan').hidden)return
+ if(request!==buildRequest||point()!==q||(q.savedBuild||q.lastBuild)!==report)return
  if(view!=='3d')previewTree=null
  renderBuild(!!report.manualRun)
  const target=$('mapGuide')
@@ -2455,10 +2452,10 @@ function renderBuild(open=false){
 </script>
 
 
-<script src="integration.js?v=6"></script>
-<script src="cloud.js?v=2"></script>
+<script src="integration.js?v=7"></script>
+<script src="cloud.js?v=3"></script>
 <script src="bar.js?v=2"></script>
-<script src="placement.js?v=2"></script>
+<script src="placement.js?v=3"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){
