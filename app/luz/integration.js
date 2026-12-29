@@ -3,7 +3,6 @@ let lightContext;
 try { lightContext = JSON.parse(sessionStorage.getItem('mj_light')); } catch {}
 
 function updateZoneLink(q) {
-  $('welcomeImport').hidden = !plan.example;
   if (typeof lightContext?.zone !== 'string') return;
   $('zoneLink').hidden = false;
   const usable = q?.scan && !q.scan.demo && q.scan.low.some(Number.isFinite);

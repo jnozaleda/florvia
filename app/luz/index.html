@@ -1,255 +1,72 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
-<link rel="preload" href="florvia.css" as="style">
+<link rel="stylesheet" href="map.css?v=1">
+<link rel="stylesheet" href="florvia.css?v=5">
+<meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Florvia · Mapa de luz</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f8f5ee;color:#201f1b;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header{width:min(1060px,93%);margin:auto}header,.row,.brand,button,.legend{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}header{height:74px;border-bottom:1px solid #dcd7ce}.brand{font-weight:750;font-size:24px;letter-spacing:-1px}button,input,select{font:inherit;color:inherit;border:1px solid #d7d2ca;border-radius:12px;padding:10px 13px;background:transparent;min-width:0}button{font-weight:600;cursor:pointer;justify-content:center;transition:.18s;font-size:14px;min-height:43px}button:active{transform:scale(.97)}button:hover{border-color:#ff651a}.primary{background:#ff681f;color:#181411;border:0;padding:14px 20px;font-size:16px}svg{width:21px;height:21px;flex:none}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;letter-spacing:-.055em}h2{font-size:21px;letter-spacing:-.04em}small,.sub,footer{font-size:14px;color:#68635b}.intro{margin:32px 0 22px}.tag{background:#ece6da;padding:5px 9px;border-radius:8px;font-size:13px;font-weight:600}.panel{background:#16191b;color:#fffaf1;border-radius:23px;padding:24px;animation:show .4s ease-out}@keyframes show{from{opacity:.3;transform:translateY(6px)}}.legend{font-size:13px;flex-wrap:wrap;gap:15px;color:#ddd}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}.plot{position:relative;margin:24px 0 0 41px}canvas{display:block;width:100%;height:clamp(240px,34vh,362px);touch-action:pan-y;cursor:crosshair;border-radius:6px}.hours{position:absolute;left:-42px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;color:#b6b8bb;font-size:12px}.months{display:grid;grid-template-columns:repeat(12,1fr);margin:5px 0 0 41px}.months button{color:#ccc;border:0;padding:0;font-size:13px;min-height:32px}.months button.on{color:#ff924e;background:#37302c}.panel .sub{color:#bec0c2;margin-top:12px}.details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:26px 0}.box{border-top:1px solid #ccc6ba;padding-top:18px}.big{font-size:35px;font-weight:650;letter-spacing:-1.6px}.bar{height:16px;border-radius:5px;overflow:hidden;margin:12px 0 7px;display:flex}.times{font-size:13px;color:#666;margin-bottom:12px}footer{padding:10px 0 40px}dialog{background:#faf8f2;width:min(510px,96vw);border:0;border-radius:20px;padding:20px;color:inherit;max-height:96dvh}dialog::backdrop{background:#101010ad}dialog[open]{animation:show .22s}dialog p,dialog .row,dialog details{margin-bottom:13px}label{display:block;flex:1;font-size:14px}input,select{width:100%;font-size:16px;background:white;margin-top:4px}input[type=range]{accent-color:#f65f13;padding:0}.full{width:100%;margin:10px 0}summary{cursor:pointer;font-weight:bold;padding:10px 0}.view{height:clamp(145px,26dvh,310px);position:relative;border-radius:15px;overflow:hidden;background:#212529;color:white}video{width:100%;height:100%;object-fit:cover}.aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #1118;display:grid;place-items:center;font-size:32px;text-shadow:0 1px 3px black}.read{position:absolute;bottom:7px;left:8px;background:#111b;padding:5px 10px;border-radius:10px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0}.grid button{font-size:12px;padding:2px;display:block}.grid .done{background:#eee3cf}.grid .active{border:2px solid #ff681f}.error{color:#993900;font-size:14px}#date{width:153px;margin:0;padding:7px}#status{max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#review{margin-top:16px}.panel h2{font-size:19px}
-@media(max-width:680px){header{height:62px}.intro{margin:21px 0 16px;flex-wrap:wrap}.intro button{width:100%}.panel{padding:16px 12px;border-radius:18px}.panel .row{align-items:flex-start;flex-direction:column}.plot{margin-left:34px;margin-top:14px}.hours{left:-33px;font-size:11px}.months{margin-left:34px}.months button{font-size:12px}.details{grid-template-columns:1fr;gap:22px;margin-top:20px}.legend{gap:10px;font-size:12px}.panel .sub{font-size:13px}dialog{padding:14px}.brand{font-size:21px}#status{font-size:13px;padding:9px}.row{gap:7px}#date{width:145px}}
-.view.live{height:clamp(210px,39dvh,410px);background:#121416}.live video{object-fit:contain}.live:before,#band{position:absolute;left:50%;width:3px;top:0;bottom:0;background:#ffffff55;pointer-events:none;transform:translateX(-50%);border-radius:8px;content:""}#band{width:7px;background:#ff681f;box-shadow:0 0 0 1px #17191c80}#track{display:flex;gap:2px;flex:1}#track i{height:20px;flex:1;background:#ded9cf;border-radius:3px}#track .filled{background:#ff681f}#track .current{outline:2px solid #222}#guide{min-height:3em;font-weight:600}button:disabled{opacity:.5;cursor:default}
-</style>
+
 <header><a class="brand" href="../index.html#mapa-luz" aria-label="Volver a Florvia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Florvia</a><button id="status" onclick="locatePlan()"></button></header>
-<main><div class="row intro"><div><h1>Mi terraza</h1><div style="margin-top:9px"><span id="mode" class="tag"></span> <small id="year"></small></div></div><button class="primary" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Añadir escaneo</button></div>
-<style>
-[hidden]{display:none!important}.tabs,.tools,.playback,.pinActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.tabs{margin-bottom:16px;border-bottom:1px solid #dcd7ce}.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;color:#68635b}.tabs .chosen{border-color:#ff681f;color:#151515}.tools button,.pinActions button{padding:9px 11px}.tools .chosen{background:#202325;color:white}.tools{margin:14px 0 8px}#board{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(295px,1fr);gap:22px;margin-bottom:22px}#scene{border-radius:16px;overflow:hidden;background:#d7d2c8;position:relative}#floor{height:auto;max-height:56vh;max-width:100%;margin:auto;width:auto;border-radius:0;touch-action:manipulation}#plan .panel{padding:17px}#plan .panel .row{flex-direction:row;align-items:center}#plan .panel button{color:#fff;border-color:#575957}#plan .panel input[type=date]{background:#2b3034;color:white;color-scheme:dark;max-width:155px;border:none;padding:7px}#plan .panel input[type=range]{margin:12px 0 5px}#plan .panel .times{color:#c3c4c6}#plan .panel .primary{color:#191919}.playback{justify-content:space-between;margin-top:12px}.playback button{flex:1;padding:9px}.pinActions{margin:10px 0}.pinActions button{flex:auto}#plan .sub{line-height:1.45}#help{margin-bottom:12px}#pinBox{margin:14px 0;border-top:1px solid #d7d2ca;padding-top:12px}#pinBox select{max-width:55%}#settings .row{margin-bottom:9px}#settings{border-top:1px solid #d7d2ca}#notice{color:#903000}#clock{font-size:25px}#plan .panel h2{font-size:18px}#floorWrap{position:relative;background:#dcd7cd}#floorWrap.zoom{overflow:auto;max-height:58vh}#floorWrap.zoom #floor{width:205%;max-width:none;max-height:none}#plan button{min-height:40px}#plan .legend{margin-top:12px}#plan .legend span{font-size:13px}#mapTitle{font-size:18px}#plan .primary{padding:9px 14px;font-size:15px}#plan .tools{gap:5px}#plan .tools button{font-size:14px}#plan .panel input{min-width:0}#note{margin-bottom:12px}#editPlan{padding:10px 0}.playback button.chosen{background:#ff681f;color:#171719!important}
-@media(max-width:820px){#board{display:block}#plan .panel{padding:12px}#plan aside{margin-top:14px}#floor{max-height:43vh}.tools button{padding:7px 9px}#plan .panel h2{font-size:16px}.tabs{margin-bottom:10px}#plan .panel .times{margin-bottom:5px}#help{font-size:13px}#mapTitle{font-size:16px}}
-</style>
-<style>
-#orbit{position:relative;background:radial-gradient(ellipse at 50% 55%,#414748,#232929 88%);border-radius:14px;overflow:hidden;height:clamp(345px,49vh,540px);margin:10px 0}
-#orbit canvas{width:100%;height:100%;touch-action:none;cursor:grab}
-#orbit canvas:active{cursor:grabbing}
-#viewButtons{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
-#viewButtons button{min-height:36px;background:#1a1e20e8}
-#compass{position:absolute;top:11px;left:11px;width:42px;height:42px;border-radius:50%;background:#151919a6;color:#fff;text-align:center;font-size:12px;font-weight:700;pointer-events:none}
-#compass:after{content:'';display:block;margin:auto;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:14px solid #ff7b32;width:0}
-#threePage #sunHour{font-size:23px}
-#threePage .lightRead{display:flex;gap:9px;align-items:center;font-size:14px;flex-wrap:wrap}
-#result3{font-weight:bold;background:#efe8d9;color:#181917;padding:4px 9px;border-radius:7px}
-#result3.lit{background:#ffb258}
-</style>
-<style>
-#precision input,#precision select{max-width:100%}
-#precision details{border-top:1px solid #d3cdc4;margin-top:12px}
-#precision .letter{background:#ff762e;color:#191919;min-width:30px;text-align:center;border-radius:20px;padding:4px;font-weight:700}
-#precision .fit{padding:11px 0;border-top:1px solid #d7d1c5}
-#precision .fit small{display:block}
-#precision .fit .number{font-size:19px;font-weight:700;letter-spacing:-.4px}
-#precision .warn{color:#a63d04}
-#precision .buttons{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
-#precision .buttons button{flex:auto}
-#precision table{border-collapse:collapse;font-size:14px;width:100%}
-#precision td,#precision th{text-align:left;padding:6px 3px;border-bottom:1px solid #ddd7ca}
-</style>
-<style>
-#switch{display:flex;padding:4px;background:#e8e4db;border-radius:14px;gap:4px;margin-bottom:12px}
-#switch button{flex:1;border:0;min-width:0;padding:9px 5px}
-#switch .chosen{background:#202425;color:white}
-#board{align-items:start;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr)}
-#board>div{min-width:0}
-#board aside{min-width:0}
-#board aside>details{border-top:1px solid #d5cfc4;padding:4px 0}
-#board .row{margin-bottom:8px}
-#board .tools{margin:8px 0}
-#board .panel .row{margin-bottom:0}
-#board .panel input[type=range]{margin:7px 0}
-#board .panel .times{margin:0 0 4px}
-#orbit{height:clamp(290px,44vh,500px)}
-#floor{max-height:47vh}
-#pinBox{margin:0 0 10px;padding:0;border:0}
-#points{max-width:65%;margin:0}
-#board select{font-weight:550}
-#board .sub{margin:7px 0}
-#precision .fit{padding:8px 0}
-#precision .fit .number{font-size:16px}
-#precision .fit .number small{font-weight:400}
-#board summary{font-size:16px}
-#board .buttons{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-#board .buttons button{flex:auto}
-#board .flag{display:flex;align-items:baseline;gap:7px;margin:10px 0}
-.flag input{width:auto;accent-color:#ff681f}
-#clock{font-variant-numeric:tabular-nums}
-#plan .panel .tools button{padding:6px 9px;min-height:36px;font-size:13px}
-#board .wallrow{display:flex;gap:6px;align-items:end;margin:8px 0}
-#board .wallrow button{min-height:44px}
-#saved{font-size:13px;color:#68635b;margin:8px 0 12px}.intro{margin:18px 0 14px}#terraceTabs{margin-bottom:0}#switch button{min-height:40px}#board .panel{animation:none}#board #floor{width:100%;height:auto;max-height:none}#floorWrap{max-height:52vh;overflow:auto}#floorWrap.zoom #floor{width:205%}#board #floorWrap.zoom #floor{width:205%}#plan .panel #floorWrap{display:grid;place-items:start center}#plan .panel #floorWrap.zoom{display:block}#board #floor{max-height:49vh;width:auto}#plan #floorWrap.zoom #floor{max-height:none}@media(max-width:820px){#board #floor{max-height:37vh}.intro{margin:12px 0}#saved{margin:6px 0 9px}}
-#saved.error{color:#aa3e05;font-weight:bold}
-#banner{padding:12px;background:#ede7d9;border-radius:12px;margin:10px 0}
-#prAudit{overflow:auto}
-#terraceTabs button{padding:10px 16px}
-#originMap{font-size:13px}
-#annualView select{max-width:220px}
-#board .hint{font-size:13px;color:#c3c4c6}
-@media(min-width:821px){#board>div{position:sticky;top:10px}}
-@media(max-width:820px){#board aside{margin:18px 0}.intro{margin:14px 0 10px}#switch button{font-size:14px;min-height:38px}#board .panel{padding:12px}#orbit{height:35vh;min-height:265px}#floor{max-height:37vh}#plan .panel .legend{margin-top:7px}#annualView .row{flex-wrap:wrap}}
-</style>
+<main><div class="row intro"><div><h1>Mapa de luz</h1><div style="margin-top:9px"><span id="mode" class="tag"></span> <small id="year"></small></div></div><button class="primary" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Añadir escaneo</button></div>
+
+
+
+
 <div id="zoneLink" hidden style="margin:12px 0;overflow-wrap:anywhere">
  <p id="zoneHint" class="sub"></p>
  <button class="full" id="usePoint">Añadir horas de sol a la zona</button>
 </div>
-<div id="welcomeImport" hidden><button class="full" onclick="document.getElementById('restoreFile').click()">Importar terraza del prototipo</button></div>
 <nav class="tabs" id="terraceTabs"><button id="mapTab" class="chosen" onclick="switchView(true)">Mi terraza</button><button id="yearTab" onclick="switchView(false)">Luz anual</button></nav>
 <div id="cloudBar"><span id="cloudText" role="status">Solo en este dispositivo</span><button id="cloudAction" disabled>Sincronizar</button></div>
 <p id="saved" role="status">Abriendo la terraza guardada…</p>
-<section id="plan"><style>
-#scanDock{position:fixed;bottom:0;left:0;right:0;z-index:600;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:#faf7effa;border-top:1px solid #ded9ce}
-#scanDock button,#saveLocation{background:#ff701e;color:#171612;border:0;width:100%;max-width:530px;display:flex;align-items:center;justify-content:center;gap:11px;min-height:58px;font-size:18px;border-radius:17px;font-weight:700;margin:auto}
-#scanDock svg{width:26px;height:26px}
-body:has(#plan:not([hidden])){padding-bottom:calc(95px + env(safe-area-inset-bottom))}
-#board>div.expanded{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
-body:has(dialog[open]){overflow:hidden}
-
-#modal.flow[open]{margin:0 auto;width:min(100%,760px);max-width:100%;height:100dvh;max-height:100dvh;background:#191e20;color:#fff;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));border-radius:0;display:flex;flex-direction:column;gap:10px;overflow:auto;animation:none}
-.flow .row{flex-shrink:0}
-.flow button{color:white;background:#2c3336;border-color:#555d60;min-height:44px}
-.flow button.primary{background:#ff701e;color:#141818;border:none}
-.flow h2{color:white;font-size:clamp(22px,5vw,28px);margin:0;letter-spacing:-.7px}
-.flow .row:first-child button{background:none;border:none;padding:6px}
-.flow .view.live{flex:1 0 180px;position:relative;background:#101416}
-.flow #guide{margin:0;font-size:15px;line-height:1.35;min-height:2.8em;text-align:center;color:#fff}
-.flow .sub,.flow label{color:#cecfcf}
-.flow #track i{background:#424a4d;height:12px}
-.flow #track .filled{background:#ff792c}
-.flow #track .current{outline:2px solid white}
-.flow .full,.flow details{margin:0}
-.flow #ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;background:#121b2099;width:clamp(84px,15dvh,140px);aspect-ratio:1;font-size:28px;letter-spacing:-1px;pointer-events:none}
-#ring svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg)}
-#modal.flow .scanHint{color:#e1e4e5;text-align:center;font-size:15px;margin:0}
-#locateHead{text-align:center}
-#locateHead p{color:#dadfdc;font-size:15px;margin:6px 0 0}
-#locateBadge{color:#ffcca7;font-size:14px;background:#303638;padding:6px 12px;border-radius:24px}
-#locateMap{position:relative;flex:1 0 160px;overflow:hidden;background:radial-gradient(ellipse,#34413d,#191e20 74%);touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
-#locateMap canvas{position:absolute;border-radius:4px;box-shadow:0 10px 22px #0004}
-#locateMap b{position:absolute;display:grid;place-items:center;transform:translate(-50%,-100%);width:40px;height:40px;border-radius:50% 50% 50% 0;rotate:0deg;background:#1c2929;color:white;font-size:18px;pointer-events:none;box-shadow:0 2px 6px #0005;border:3px solid white;transform:translate(-50%,calc(-100% - 8px)) rotate(-45deg)}
-#locateMap b span{transform:rotate(45deg)}
-#locateMap b.new{color:#161616;background:#ff711f}
-#locateMap button{position:absolute;bottom:0;right:0;font-size:14px}
-#modal #saveLocation:disabled{background:transparent;color:#e3e5e3;border:1px dashed #717b79;font-size:16px;opacity:1}
-@media(max-height:700px){#modal.flow[open]{gap:6px;padding-top:max(5px,env(safe-area-inset-top))}.flow .view.live{flex-basis:135px}.flow #guide{font-size:14px}}
-</style>
+<section id="plan">
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Escanear nuevo punto</button></div>
-<style>
-#board #recalculate{width:100%;display:flex;align-items:center;gap:9px;min-height:49px;margin:0 0 10px;padding:8px 13px;border:1px solid #c7d1bf;border-radius:14px;color:#213828;background:#e8f0df;font-size:15px;font-weight:650;text-align:left}
-#recalculate svg{width:20px;height:20px;flex:none}
-#recalculate small{margin-left:auto;font-size:13px;font-weight:500;color:#425b45}
-#board #recalculate:disabled{opacity:.68}
-#recalculate[aria-busy=true] svg{animation:cycle 1s linear infinite}
-@keyframes cycle{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#recalculate[aria-busy=true] svg{animation:none}}
-#recalcError{color:#ae3b16;font-size:14px}
-#recalcError:empty{display:none}
-</style>
+
 <div id="board"><div>
-<div id="switch"><button data-view="flat">Plano 2D</button><button data-view="3d">Modelo 3D</button><button data-view="heat">Mapa de luz</button></div>
+<div id="plantChoice">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 12C12 6 16 4 22 4c0 6-4 8-10 8M12 16C12 10 8 8 2 8c0 6 4 8 10 8"/></svg>
+<select id="findPlant" aria-label="Buscar sitio para una planta"><option value="">¿Dónde pongo mi planta?</option></select>
+<button id="clearPlant" hidden aria-label="Quitar planta">×</button>
+</div>
+<p id="plantNotice" role="status" hidden></p>
+<div id="chooseNeed" hidden><label>¿Cuánta luz necesita? <select id="lightNeed"><option value="">Elige una opción</option><option value="sun">Pleno sol</option><option value="partial">Media sombra</option><option value="shade">Sombra</option></select></label></div>
+<div id="switch"><button data-view="flat">Plano 2D</button><button data-view="3d">Modelo 3D</button><button data-view="heat">Horas de sol</button></div>
 <div class="panel"><div class="row"><h2 id="sky"></h2><b id="clock"></b></div>
-<style>
-#scene,#orbit{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#board #scene{height:clamp(265px,40dvh,500px)}
-#plan #board #floorWrap{display:flex;align-items:center;justify-content:center;height:100%;max-height:none;overflow:hidden}
-#board #floorWrap #floor{flex:none;max-height:100%;max-width:100%;width:auto;height:auto;touch-action:none}
-.badges{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.badges b{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;width:32px;height:32px;background:#182326;color:white;border:3px solid white;box-shadow:0 0 0 1px #17191c88,0 3px 8px #0006;font:700 16px system-ui}
-.badges b.active{background:#ff762c;color:#17191b;z-index:1}
-.badges b.moving{box-shadow:0 0 0 6px #ff782f88,0 3px 9px #0008;z-index:2}
-#mapTools{display:flex;gap:6px;margin:9px 0;align-items:center;flex-wrap:wrap}
-#mapTools button,#board #viewButtons button{font-size:13px;padding:5px 9px;min-height:38px}
-#mapTools #expandMap{margin-left:auto}
-#mapTools #viewButtons{position:static;gap:4px}#mapTools #viewButtons button{min-width:36px}#mapTools #flatZoom{display:flex;gap:4px}
-#mapTools #flatZoom button:first-child,#mapTools #flatZoom button:nth-child(2){font-size:20px;min-width:36px}
-#board>div.expanded{position:fixed;inset:0;height:100dvh;background:#17191b;overflow:auto;z-index:500;padding:max(8px,env(safe-area-inset-top)) 8px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain}
-#board .expanded #scene,#board .expanded #orbit{height:calc(100dvh - 295px);min-height:245px}
-#board .expanded .panel{padding:8px}
-body:has(.expanded){overflow:hidden}
-#pinMenu{display:grid;gap:8px}
-</style>
-<style>
-body:has(#plan:not([hidden])) .intro{display:none}
-#terraceTabs{margin-top:12px}
-#board .panel>.row:first-child,#viewHint{display:none}
-#board #mapGuide{margin:2px 0 10px}
-#mapGuide strong{font-size:20px;letter-spacing:-.6px}
-#mapGuide p{color:#d4d5d3;font-size:15px;line-height:1.35;margin:5px 0}
-#board #choices{display:flex;gap:8px;margin:12px 0}
-#choices button{flex:1;min-height:50px;font-weight:650;font-size:16px;padding:8px}
-#choices button.primary{background:#ff762c;color:#17191b;border:0}
-#choices button:disabled{opacity:.52}
-#board #mapTools button{min-height:43px;padding:6px 8px;font-size:14px}
-#board #mapTools #flatZoom button:nth-child(-n+2),#board #mapTools #viewButtons button:nth-child(-n+2){min-width:42px}
-#board #mapTools{gap:4px}
-#board .badges b{width:37px;height:37px;font-size:18px}
-#board .badges .preview{background:#ff762c;color:#161616;z-index:5;box-shadow:0 0 0 5px #ff782f66,0 3px 8px #0006}
-#board .badges b.old{opacity:.45}
-#pickList{display:flex;overflow:auto;gap:7px;margin:10px 0}
-#pickList button{flex:none;padding:7px 15px;min-height:44px}
-#pickList button[aria-pressed=true]{background:white;color:#1c1e1f}
-#board #sunPanel{border-top:1px solid #47494a;margin-top:12px}
-#board summary{cursor:pointer;font-weight:650;padding:13px 0}
-#board #sunPanel summary{color:#fff}
-#board #sunPanel summary span{color:#ff9657;float:right}
-#board #scene,#board #orbit{height:clamp(245px,36dvh,460px)}
-#board .expanded #scene,#board .expanded #orbit{height:calc(100dvh - 365px);min-height:210px}
-#board #orbit,#board #scene{margin:0}
-#board #drawing{padding:0}
-#board #pinBox h2{font-size:18px}
-#board #tapBar:has(#tapAction[hidden]){display:none}
-#board #statusLine{font-size:14px;color:#ffbb89;margin:5px 0}
-#statusLine:empty{display:none}
-#board #tapLens{font-size:16px}
-#board #tapAction .tapBtns label{font-size:13px}
-#board #tapBar #goScan{min-height:48px}
-@media(max-width:370px){#board #mapTools button{padding:5px;font-size:13px}#board #mapTools button:nth-child(-n+2){min-width:37px}}
-</style>
-<style>
-#board #choices #trashPoint{color:#ffbca8;background:#322723;border:1px solid #735044;display:grid;place-items:center;min-height:44px;width:46px;padding:0;flex:none}
-#trashPoint svg{width:22px;height:22px}
-#smartCard{background:#263b32;color:#edf6e9;border-radius:14px;padding:13px;margin:10px 0}
-#smartCard p,#smartCard small{color:#dbe5d8;font-size:14px;margin:5px 0}
-#smartCard .row{flex-wrap:wrap;gap:6px;margin:10px 0}
-#smartCard button{font-size:14px;min-height:44px;padding:6px 9px;flex:auto}
-#smartCard #acceptSmart{background:#c9e8af;color:#162c25;border:0}
-#modal #visionState{font-size:14px;line-height:1.25;color:#caf1b1;text-align:center}
-#undoRemoval{position:fixed;z-index:900;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,440px);display:flex;align-items:center;justify-content:space-between;background:#242a27;color:#fff;padding:6px 12px;border-radius:14px;box-shadow:0 6px 16px #0003}
-#undoRemoval button{background:none;color:#ffd2af;border:0;min-height:44px}
-#confirmTrash{background:#a6351a;color:white}
-</style>
-<div id="mapGuide"><div class="row"><strong id="headline"></strong></div><p id="promptMap"></p></div>
-<div id="mapTools"><div id="flatZoom"><button aria-label="Alejar plano" onclick="flatScale(.8)">−</button><button aria-label="Acercar plano" onclick="flatScale(1.25)">+</button><button onclick="resetFlat()">Centrar</button></div><div id="viewButtons"><button onclick="orbitZoom(.8)" aria-label="Alejar">−</button><button onclick="orbitZoom(1.25)" aria-label="Acercar">+</button><button onclick="viewHome(true)">Desde arriba</button><button onclick="viewHome(false)" title="Centrar y girar">3D</button></div><button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Sin sombras':'Ver sombras';paint()">Sin sombras</button><button id="expandMap" onclick="expandMap()">Ampliar</button></div>
+
+
+
+<div id="mapGuide">
+  <div id="mapTools">
+    <strong id="headline"></strong>
+    <button id="recenter" hidden onclick="centerMap()">Centrar</button>
+    <button id="trashPoint" hidden onclick="removePin()" aria-label="Eliminar punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></svg></button>
+    <button id="expandMap" aria-label="Pantalla completa" title="Pantalla completa" onclick="expandMap()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+      </svg>
+    </button>
+  </div>
+  <p id="promptMap"></p>
+</div>
 <div id="scene"><div id="floorWrap"><canvas id="floor" aria-label="Plano de la terraza con sombras y puntos de escaneo"></canvas></div><div class="badges" id="pins2"></div></div>
 
-<style>
-#tapBar{margin:9px 0 12px}
-#tapHow,#tapScale,#tapError{font-size:14px;color:#e1ded8;margin:6px 0}
-#tapAction{background:#292e31;border-radius:12px;padding:12px}
-#tapBar #tapInfo{font-size:13px;color:#dfddd6}
-#tapBar #tapLens{background:#171a1c;color:white;border:1px solid #676866;width:77px;padding:7px;margin:0}
-#tapBar label{display:flex;flex-direction:column;gap:4px;flex:none;font-size:13px}
-#tapBar #goScan{padding:10px 12px;min-height:44px;flex:1;font-size:16px;border:0;color:#171717}
-#tapBar .tapBtns{display:flex;align-items:end;gap:10px;margin:7px 0}
-#tapBar .minor{font-weight:500;min-height:34px;border:0;color:#ffe0c5;padding:3px 0;text-decoration:underline;font-size:13px}
-#tapBar #tapError{color:#ffb48a}
-#tapBar #tapError:empty{display:none}
-#tapBar #tapGps{color:#ffceab}
-</style>
+
+<button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
 <div id="threePage" hidden>
 <div id="orbit"><canvas id="modelCanvas" aria-label="Modelo tridimensional de la terraza. Arrastra para girar y pellizca para acercar."></canvas>
 <div class="badges" id="pins3"></div><div id="compass">N</div></div>
 
 </div>
-<style>
-#board #buildSummary{background:#242b2a;color:#fff;border:1px solid #39433e;border-radius:16px;margin:10px 0;padding:0 13px}
-#board #buildSummary summary{padding:13px 0;letter-spacing:-.25px;font-size:16px}
-#buildList section{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px 30px}
-#buildList section button{min-height:42px;padding:7px 12px;color:#ffe0bd;background:#40372f;border:1px solid #8a674e;font-size:14px}
-#buildList>div{display:flex;align-items:flex-start;gap:10px;border-top:1px solid #ffffff1a;padding:9px 0}
-#buildList b{display:grid;place-items:center;min-width:21px;height:21px;border-radius:50%;background:#c9e8af;color:#213929;font-size:14px}
-#buildList .issue b{background:#ffb479;color:#422707}
-#buildList strong{font-size:15px;display:block;line-height:1.35}
-#buildList small,#buildWhen{display:block;color:#ced5cf;font-size:13px;margin:3px 0;line-height:1.35}
-#buildSummary .row{padding:5px 0 10px}
-#board #buildDone{min-height:44px;background:#fff3e5;border:0;color:#242222;font-size:14px;padding:8px 18px}
-</style>
+
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
-<div id="smartCard" hidden aria-live="polite"></div><div id="treePlayback"></div><button hidden id="treeMode" onclick="toggleTreeHeat()">Sombra de los árboles</button><div hidden id="treeScale"><div></div><p><span>0 h</span><span>2 h</span><span>4 h</span><span>6 h o más</span></p><span id="treeReadout" role="status">Toca el plano para consultar las horas de sombra.</span></div>
+<section id="plantResult" aria-live="polite" hidden>
+<strong id="spotTitle"></strong><p id="spotInfo"></p>
+<div id="spotLegend"><span>Buen sitio</span><span>Menos adecuado</span><span>Sin datos</span></div>
+<details><summary>Sol por mes y criterio</summary><div id="monthlyLight"></div><p id="spotBasis"></p></details>
+</section>
+<div id="smartCard" hidden aria-live="polite"></div><button hidden id="treeMode" onclick="toggleTreeHeat()">Sombra de los árboles</button><div hidden id="treeScale"><div></div><p><span>0 h</span><span>2 h</span><span>4 h</span><span>6 h o más</span></p><span id="treeReadout" role="status">Toca el plano para consultar las horas de sombra.</span></div>
 <div id="statusLine" role="status"></div>
-<div id="choices"><button id="secondary"></button><button class="primary" id="primary"></button><button id="trashPoint" hidden onclick="removePin()" aria-label="Eliminar punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></svg></button></div>
+<div id="choices"><button id="secondary"></button><button class="primary" id="primary"></button></div>
 <div id="pickList" aria-label="Mis puntos"></div>
 <div id="tapBar" hidden><p id="tapHow"></p>
 <div id="tapAction" hidden>
@@ -258,34 +75,9 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <p id="tapScale">Puedes escanear ahora. Fija la escala una vez para calcular distancias. <button class="minor" onclick="flatTool('scale')">Fijar escala</button></p>
 <div class="row"><button id="tapGps" class="minor" onclick="locatePlan()">Revisar ubicación</button><button class="minor" onclick="discardMark()">Quitar marca</button></div><p id="tapError" role="status"></p>
 </div></div>
-<style>
-#treeBar{display:flex;gap:8px;margin:9px 0}
-#treeBar button{flex:1;min-height:44px;font-size:15px;padding:8px}
-#treeBar #treeOpen{background:#e2efd9;color:#203a28;border:none}
-#treeBar #treeCompare[aria-pressed=true]{color:#ffac73}
-#treeForm .treeIntro,#treeForm .treeField{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#treeForm .treeIntro p,#treeNote{font-size:14px;line-height:1.35}
-#treeForm .treeIntro svg{flex:none;width:110px;height:104px}
-#treePlayback:not(:empty){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0}
-#treePlayback button{min-height:44px;padding:8px 12px}
-#treePlayback .playback{margin:0;flex:1}
-#treePlayback #treeNote{font-size:13px;margin:0}
-#treeScale{font-size:13px;margin:7px 0;color:#e3e3da}
-#treeScale div{background:linear-gradient(90deg,#f6edcc,#166153);height:9px;border-radius:4px}
-#treeScale p{display:flex;justify-content:space-between;margin:3px 0}
-#treeMode{width:100%;margin:4px 0}
-#treeReadout{color:#d5ecbb;font-weight:600}
-#treeForm .treeField input{width:93px;margin:2px 0}
-#treeForm select{width:100%;margin:6px 0;font-size:16px}
-#treeForm #links:not(:empty){margin-top:14px}
-#treeForm #links p{margin:4px 0}
-#treeForm .row button{min-height:48px;flex:1}
-#treeForm #removeTree{color:#91362d}
-#treeNote{color:#c6dcb7;margin:5px 0}
-#locateMap b.treeMark{background:#547d3b;color:white}
-</style>
-<div id="treeBar"><button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
-<details id="sunPanel"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
+
+<div id="treeBar"><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
+<details id="sunPanel" ontoggle="if(!this.open)pausePlan()"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
 <p class="hint" id="legend7"></p>
 <div id="timeControls">
 <input id="minute" type="range" min="0" max="287" value="168" aria-label="Hora del día">
@@ -293,32 +85,34 @@ body:has(#plan:not([hidden])) .intro{display:none}
 
 </div>
 <div class="row"><input type="date" id="pdate" aria-label="Fecha del plano"><button onclick="todayPlan()">Ahora</button></div>
-<input id="yd" type="range" min="0" aria-label="Día del año"><div class="row times"><span>Ene</span><span>Abr</span><span>Jul</span><span>Oct</span><span>Dic</span></div>
-<div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details>
+<details id="simulation" ontoggle="if(!this.open)pausePlan()"><summary>Ver el paso del tiempo</summary><input id="yd" type="range" min="0" aria-label="Día del año"><div class="row times"><span>Ene</span><span>Abr</span><span>Jul</span><span>Oct</span><span>Dic</span></div>
+<div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details></details>
 
 </div>
-<button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
+<p class="sub" id="viewHint"></p></div>
+<p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
+
+<details id="moreTools"><summary>Opciones de terraza</summary>
+<aside>
 <p id="recalcError" role="alert"></p>
-<div id="drawing"><details id="drawPanel"><summary>Editar plano y medidas</summary>
+<button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><button id="addPlan" onclick="$('upload').click()">Subir plano</button><details id="advanced" name="terrace-tools"><summary>Ajustes avanzados</summary><button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
+<div id="drawing"><details name="manual-tools" id="drawPanel"><summary>Dibujar en el plano</summary>
 <div class="tools" id="tools"><button data-t="pin">Seleccionar</button><button data-t="scale">Escala</button><button data-t="wall">Muro</button><button data-t="north">Norte</button><button onclick="resetFlat()">Centrar plano</button></div>
 
-<p id="help" class="sub"></p></details></div><p class="sub" id="viewHint"></p></div>
-<aside>
-<p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
-<details id="manage"><summary>Gestionar escaneos</summary><div id="pinBox"><div class="row"><h2>Escaneos</h2><select id="points" aria-label="Punto activo"></select></div>
+<p id="help" class="sub"></p></details></div><details name="manual-tools" id="manage"><summary>Mis escaneos</summary><div id="pinBox"><div class="row"><label for="points">Punto</label><select id="points" aria-label="Punto activo"></select></div>
 <div id="pinInfo"><p class="sub" id="pinState"></p>
 <div class="buttons"><button onclick="editActive()" id="editPin">Editar punto</button><button onclick="moveHere()">Mover</button><button id="sharePin" onclick="shareScan(point())">Compartir escaneo</button></div></div>
 <div class="buttons"><button onclick="flatTool('pin');startPlace('add')">Marcar en plano</button><button onclick="importPoint()">Importar JSON</button><button onclick="scanByOffset()">Introducir distancias</button></div>
 </div>
-</details><details id="settings"><summary>Plano y medidas</summary>
+</details><details name="manual-tools" id="settings"><summary>Plano y medidas</summary>
 <input hidden id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif,application/pdf,.pdf">
 
-<div class="buttons"><button onclick="$('upload').click()">Subir plano</button><button onclick="rectangle()">Dibujar terraza</button></div>
+<div class="buttons"><button onclick="rectangle()">Dibujar terraza</button></div>
 <div class="row"><label>Norte desde arriba (° ↻)<input id="north" type="number" step="any"></label><label>Ancho del plano (m)<input id="widthM" type="number" min=".1" max="10000" step="any"></label></div>
 <p id="dims" class="sub"></p>
 <div class="row"><label>Altura de la cámara (m)<input id="eye" type="number" min="0" max="100" step="any"></label><button onclick="locatePlan()">Ubicación</button></div><p class="sub" id="where"></p>
 <div id="legacy"></div></details>
-<details id="wallSettings"><summary id="wallTitle">Muros y obstáculos</summary>
+<details name="manual-tools" id="wallSettings"><summary id="wallTitle">Muros y obstáculos</summary>
 <label>Altura del nuevo muro (m)<input id="wallH" type="number" value="2.5" min=".1" max="500" step=".1"></label>
 <div class="buttons"><button onclick="flatTool('wall')">Dibujar muro</button><button id="undo" onclick="plan.walls.pop();refresh()">Deshacer muro</button></div>
 <div id="walls"></div>
@@ -329,7 +123,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <label class="flag"><input id="trace3" type="checkbox">Mostrar perfil en 3D</label>
 <label class="flag"><input id="roof3" type="checkbox">Incluir posibles cubiertas en este punto</label>
 <p id="roofHint" class="sub"></p></div></details>
-<details id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
+<details name="manual-tools" id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
 <p id="prTip" class="sub"></p>
 <label class="flag"><input id="useFit" type="checkbox">Añadir muros estimados donde falten</label>
 <p id="prStatus" class="sub"></p>
@@ -346,8 +140,8 @@ body:has(#plan:not([hidden])) .intro{display:none}
 
 <div class="buttons"><button id="prExport" onclick="prReport()">Compartir resultados</button></div>
 </details>
-<details><summary>Compartir y copias</summary>
-<p class="sub">La copia se descarga en este dispositivo. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
+</details><details name="terrace-tools" id="backups"><summary>Compartir y copias</summary>
+<p class="sub">Puedes importar aquí una copia del prototipo. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
 <div class="buttons"><button onclick="backup()">Descargar copia</button>
 <button onclick="document.getElementById('restoreFile').click()">Importar copia</button>
 <input hidden id="restoreFile" type="file" accept=".json,application/json"></div>
@@ -355,7 +149,7 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div id="history7"></div>
 <button onclick="removePin()" id="removePoint">Eliminar punto activo</button>
 </details>
-</aside></div></section>
+</aside></details></div></section>
 <div id="annualView" hidden>
 <div class="row"><select id="annualSelect" aria-label="Punto para luz anual"></select><button id="shareYear" onclick="shareScan(point())">Compartir escaneo</button></div>
 <p id="annualNote" class="sub" style="margin:10px 0"></p><button id="coverYear" onclick="coverEditor()">Árbol o cubierta</button>
@@ -363,28 +157,8 @@ body:has(#plan:not([hidden])) .intro{display:none}
 <div class="plot"><div class="hours" id="hours"></div><canvas id="chart" width="1464" height="576" aria-label="Mapa anual por día y hora. Usa el selector de fecha para consultar un día."></canvas></div><div class="months" id="months"></div><p class="sub">Toca un día del mapa para ver sus horas de sol. Hora local del móvil.</p></section>
 <div class="details"><section class="box"><div class="row"><h2 id="day"></h2><input id="date" type="date" aria-label="Fecha"></div><div class="big" id="total"></div><div class="bar" id="bar"></div><div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div id="windows"></div></section>
 <section class="box"><h2 id="title"></h2><p id="summary" style="margin:12px 0"></p><p id="coverage" class="sub"></p><button id="review" onclick="edit()">Revisar obstáculos</button></section></div>
-</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. Los datos se guardan en este navegador. <span id="saveError"></span></footer></main>
-<style>
-#coverEdit h3{margin:12px 0 4px;font-size:21px;letter-spacing:-.6px}
-#coverEdit p{margin:4px 0 12px;font-size:14px}
-#coverTypes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-#coverTypes button{display:block;font-size:15px;text-align:left;line-height:1.2;padding:11px 9px;border-radius:13px;font-weight:650}
-#coverTypes small{display:block;color:#68635b;font-size:12px;font-weight:400;margin-top:5px}
-#coverTypes button[aria-pressed=true],#leafMonths button[aria-pressed=true]{background:#222827;color:white;border-color:#222827;box-shadow:inset 0 -3px #ff7121}
-#coverTypes [aria-pressed=true] small{color:#f3e8dd}
-#canopy{margin:16px 0 0;font-size:15px}
-#canopy select{display:block;margin:6px 0;width:100%;font-size:16px}
-#leafMonths{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
-#leafMonths button{min-height:42px;padding:2px;font-size:13px}
-#coverActions{position:sticky;bottom:-15px;display:flex;gap:8px;padding:12px 0 8px;background:#faf8f2}
-#coverActions button{min-height:48px}
-#saveCover{flex:1}
-#board #choices button{font-size:15px}
-#coverYear{margin:0 0 12px}
-#modal #scount{font-size:13px}
-#modal #ring{display:flex;align-items:center;justify-content:center;flex-direction:column}
-#ring small{color:white;letter-spacing:0;font-size:13px}
-</style>
+</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. <span id="saveError"></span></footer></main>
+
 <div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
 <script>
 
@@ -660,6 +434,7 @@ async function scanner(camera){
 function save(){
  if(!(prDraft?.turnDone&&prDraft.fresh)&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent='Marca al menos una dirección del horizonte.';return}
  if(analyzer&&analyzer.owner===prDraft)return waitVision()
+ if(prDraft?.fresh&&draft.low.some(Number.isFinite))return locateScan()
  if(prDraft&&(draft.low.includes(null)||draft.high.some(v=>v<90))){
  if(targetPin?.cover)prDraft.cover=targetPin.cover
  return coverEditor(true)
@@ -709,7 +484,7 @@ function tool(t){
  $('help').textContent={pin:'Toca una letra para elegir un punto o mantenla pulsada para moverlo.',scale:'Marca los dos extremos de una distancia conocida para fijar la escala.',wall:'Toca los extremos del muro. Cada segmento tiene su propia altura.',north:'Toca un origen y después otro punto en dirección al norte.',move:'Toca la nueva posición del punto seleccionado.'}[t]
  tapPanel();paint()
 }
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tool(b.dataset.t))
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);$('switch').scrollIntoView({block:'start'})})
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function mapTap(p,i=-1){
  pausePlan()
@@ -886,7 +661,7 @@ async function loadPlan(){
  action='pin';refresh(!current); if(storeDB)startCloud()
  if(!storeDB)warnWrite()
  if(!['#plan','#precision'].includes(location.hash))await setView('3d')
- if(location.hash==='#precision'){$('precision').open=true;$('precision').scrollIntoView()}
+ if(location.hash==='#precision'){$('moreTools').open=true;$('advanced').open=true;$('precision').open=true;$('precision').scrollIntoView()}
 }
 function setPoint(i){
  placement=null
@@ -900,6 +675,7 @@ function switchView(terrace){
  refresh(false)
 }
 async function setView(v){
+ if(v!=='3d'&&$('findPlant').value!=='')clearPlantFit()
  if(v==='heat'){placement=null;$('sunPanel').open=true}
  pausePlan();view=v;first=null;action='pin'
  if(v==='3d'){
@@ -908,7 +684,7 @@ async function setView(v){
  }
  refresh(false)
 }
-function flatTool(t){setView('flat');tool(t);$('drawPanel').open=true;$('switch').scrollIntoView({block:'start'})}
+function flatTool(t){setView('flat');tool(t);$('switch').scrollIntoView({block:'start'})}
 function backToWork(){if($('plan').hidden)switchView(true);pausePlan()}
 function editActive(){
  backToWork()
@@ -1099,6 +875,7 @@ function refresh(saveIt=true,prepared=false){
  if(!initialized)return
  if(!prepared){updateFit();fitExtents();updateFit()}cacheHeat=null
  if(saveIt)persist()
+ updatePlantFit()
  const q=point(),countS=scans().length
  syncRecalculate(countS)
  updateZoneLink(q)
@@ -1122,8 +899,8 @@ function refresh(saveIt=true,prepared=false){
  $('distanceLabel').hidden=!q?.project;$('distance').value=q?.distance??5
  $('roof3').closest('label').hidden=!!q?.cover
  $('roofHint').textContent=q?.cover?coverInfo(q.cover):(q?.scan?.high.filter(v=>v<90).length||0)+' posibles cubiertas. Solo afectan a la luz del punto. La proyección usa una distancia estimada.'
- $('wallTitle').textContent='Muros y obstáculos · '+geom.filter(w=>w.h>0).length
- $('precisionTitle').textContent='Precisión · '+countS+' escaneos'
+ $('wallTitle').textContent='Muros y obstáculos'
+ $('precisionTitle').textContent='Precisión del modelo'
  $('where').textContent=plan.lat.toFixed(4)+'°, '+plan.lon.toFixed(4)+'° · '+Intl.DateTimeFormat().resolvedOptions().timeZone
  $('widthM').value=plan.metres?+plan.metres.toFixed(4):'';$('eye').value=q?.eye??plan.eye;$('north').value=plan.north;$('prHeading').value=plan.heading
  $('dims').textContent=plan.metres?'Superficie del plano · '+plan.metres.toFixed(2)+' × '+(plan.metres*plan.h/plan.w).toFixed(2)+' m'+(plan.provisional?' · escala provisional':''):'Fija la escala para simular los muros.'
@@ -1153,8 +930,8 @@ function refresh(saveIt=true,prepared=false){
  $('plan').hidden?render():workspace()
 }
 function workspace(){
- $('viewButtons').hidden=view!=='3d'
- $('flatZoom').hidden=view==='3d';$('shadeToggle').hidden=view!=='flat'
+ updateCenter()
+ $('shadeToggle').hidden=view!=='flat'
  const globe=view==='3d'
  $('threePage').hidden=!globe;$('scene').hidden=globe;$('drawing').hidden=view!=='flat';$('timeControls').hidden=view==='heat'
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('chosen',b.dataset.view===view))
@@ -1371,6 +1148,7 @@ function boot3(){
 function viewHome(top){Object.assign(view3,{angle:top?0:.46,pitch:top?1.569:.60,zoom:1,x:0,y:0});draw3()}
 function orbitZoom(f){view3.zoom=Math.max(.25,Math.min(6,view3.zoom*f));draw3()}
 function draw3(){
+ if(view==='3d')updateCenter()
  if(!model||$('plan').hidden||$('threePage').hidden||frame3)return
  frame3=requestAnimationFrame(()=>{
  frame3=null
@@ -1435,18 +1213,19 @@ function rebuild3(){
  box(len+.08*unit,h,.105*unit,(a+c)/2,h/2,(b+d)/2,i===2?0xb7a69a:0xebdfcc).rotation.y=angle
  box(len+.12*unit,.045*unit,.145*unit,(a+c)/2,h,(b+d)/2,0xf5ebd7).rotation.y=angle
  })
+ if(fitGrid)mountFitGrid()
  model.trees=visibleTrees.map(t=>makeTree3(T,t,W,D))
  // Optical center and floor footprint.
  const orange=0xff6419
 
- if(pin){
+ if(!fitGrid&&pin){
  mesh(new T.CylinderGeometry(.13*unit,.13*unit,.02*unit,32),new T.MeshBasicMaterial({color:orange}),x,.02*unit,z,false)
  line([vec(x,0,z),vec(x,eye,z)],orange)
  mesh(new T.SphereGeometry(.095*unit,18,14),new T.MeshBasicMaterial({color:orange}),x,eye,z,false)
  mesh(new T.TorusGeometry(.20*unit,.015*unit,8,36),new T.MeshBasicMaterial({color:0xffffff}),x,.026*unit,z,false).rotation.x=Math.PI/2
 
  }
- plan.points.filter(p=>p!==pin).forEach(p=>{
+ if(!fitGrid)plan.points.filter(p=>p!==pin).forEach(p=>{
  const X=(p.x/plan.w-.5)*W,Z=(p.y/plan.h-.5)*D
  mesh(new T.CylinderGeometry(.13*unit,.13*unit,.025*unit,32),new T.MeshBasicMaterial({color:0x26afb6}),X,.02*unit,Z,false)
  line([vec(X,0,Z),vec(X,p.eye,Z)],0x26afb6)
@@ -1497,6 +1276,7 @@ function sync3(){
  }
  orb3=new T.Mesh(new T.SphereGeometry(R*.028,24,16),new T.MeshBasicMaterial({color:0xffbd4e}));arc3.add(orb3)
  }
+ arc3.visible=!fitGrid
  orb3.position.copy(v).multiplyScalar(R*.65);orb3.visible=daylight
  draw3()
 }
@@ -1648,9 +1428,24 @@ function prReport(){
 
 document.querySelector('main').inert=true
 const flatCam={x:0,y:0,zoom:1}
+function updateCenter(){
+ const cam=view==='3d'?view3:flatCam
+ const home=view==='3d'&&fitGrid?fitHome:{angle:.46,pitch:.6,zoom:1}
+ const rotated=view==='3d'&&(Math.abs(cam.angle-home.angle)>.001||Math.abs(cam.pitch-home.pitch)>.001)
+ $('recenter').hidden=!rotated && Math.abs(cam.zoom-home.zoom)<.001 && Math.abs(cam.x)<1 && Math.abs(cam.y)<1
+}
+function centerMap(){
+ if(view==='3d'&&fitGrid){Object.assign(view3,fitHome);draw3()}
+ else if(view==='3d')viewHome(false)
+ else resetFlat()
+ $('expandMap').focus({preventScroll:true})
+}
 function expandMap(){
  const on=$('switch').parentElement.classList.toggle('expanded')
- $('expandMap').textContent=on?'Salir':'Ampliar'
+ const button=$('expandMap')
+ button.title=on?'Salir de pantalla completa':'Pantalla completa'
+ button.setAttribute('aria-label',button.title)
+ button.querySelector('path').setAttribute('d',on?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5')
  $('switch').parentElement.scrollTop=0
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open&&$('switch').parentElement.classList.contains('expanded'))expandMap()})
@@ -1661,6 +1456,7 @@ function moveHere(){
  startPlace('move')
 }
 function startPlace(kind,pos=null,focus=true){
+ clearPlantFit()
  pausePlan()
  const q=point(),s=scans()
  placement={kind,pos,name:kind==='move'&&q?.scan?letter(s.indexOf(q)):letter(s.length)}
@@ -1694,16 +1490,21 @@ function commitPlace(){
 function guideMap(){
  const q=point(),s=scans(),next=letter(s.length),demo=q?.scan?.demo,ready=q&&!q.scan,heat=view==='heat',edit=action!=='pin'
  const pri=$('primary'),sec=$('secondary'),title=$('headline'),hint=$('promptMap')
+ if($('board').classList.contains('fitting')){
+ title.textContent='Dónde colocarla'
+ hint.textContent=fitGrid?'Toca el suelo para comparar zonas.':''
+ return
+ }
  $('statusLine').textContent=''
  $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
  $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
  smartPanel();renderBuild()
- $('choices').hidden=heat||!!(ready&&!placement&&!edit)
+ $('choices').hidden=heat||(!placement&&!edit&&!q?.unplaced)
  $('pickList').hidden=heat||!!placement||edit||plan.points.length<2
  $('pickList').replaceChildren()
  if(!$('pickList').hidden)plan.points.forEach((p,i)=>{
  const b=document.createElement('button')
- b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>setPoint(i)
+ b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>selectMarker(i)
  $('pickList').append(b)
  })
  pri.classList.add('primary');pri.hidden=false;pri.disabled=false;sec.hidden=false
@@ -1725,13 +1526,13 @@ function guideMap(){
  if(!s.length||demo||!q){
  if(trees().length){title.textContent='Mi terraza';hint.textContent='Cambia la hora o la fecha para ver la sombra.';sec.textContent='Subir plano';sec.onclick=()=>$('upload').click();pri.hidden=true;return}
  title.textContent=demo?'Prueba con tu terraza':'Tu primer escaneo'
- hint.textContent=demo?'Modelo de ejemplo. Escanea tu terraza y después indica dónde estabas.':'Escanea desde donde estás. Después podrás marcar el lugar.'
+ hint.textContent='Gira con el móvil para escanear. Después, marca dónde estabas.'
  sec.textContent='Subir plano';sec.onclick=()=>$('upload').click()
  pri.hidden=true;return
  }
  const n=letter(s.indexOf(q))
  title.textContent='Punto '+n+(q.unplaced?' · sin ubicar':'')
- hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':'Puedes cambiar su posición o escanear desde otro lugar.'
+ hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':'Toca el punto para editarlo o mantenlo pulsado para moverlo.'
  const moveFirst=q.unplaced||s.length===1&&!q.marked
  const m=moveFirst?pri:sec,a=moveFirst?sec:pri
  m.textContent='Mover '+n;m.onclick=moveHere
@@ -1739,7 +1540,7 @@ function guideMap(){
  a.textContent=q.cover?'Editar cubierta':'Árbol o cubierta';a.onclick=()=>coverEditor()
  if(linkedTree(q))hint.textContent='Luz calculada con el árbol del plano.'
  else if(q.cover)hint.textContent=coverNames[q.cover.type]+' · '+(24-count(q.scan.low,null))+' de 24 direcciones medidas.'
- else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Si había un árbol, puedes indicarlo aquí.'
+ else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Toca el punto para revisar el escaneo.'
 }
 function selectMarker(i){
  placement=null;adjustingPin=null;plan.active=i;refresh()
@@ -1755,7 +1556,7 @@ function flatScale(f,a,b=a){
  const mid=r[key]+r[len]/2,limit=Math.max(0,(size*z-r[len])/2)
  v[key]=Math.max(-limit,Math.min(limit,(b?b[key]-mid:0)+(v[key]-(a?a[key]-mid:0))*k))
  }
- v.zoom=z;floor.style.transform='translate('+v.x+'px,'+v.y+'px) scale('+z+')';badges(false)
+ v.zoom=z;if(view!=='3d')updateCenter();floor.style.transform='translate('+v.x+'px,'+v.y+'px) scale('+z+')';badges(false)
 }
 new ResizeObserver(()=>{if($('scene').clientWidth)flatScale(1)}).observe($('scene'))
 function badges(g){
@@ -1807,7 +1608,7 @@ function bindMap(g){
  if(hands.size>1){cancel();return}
  start=center();skip=false;pan=false;index=-1
  let best=23
- if(!placement&&action==='pin'&&view!=='heat')Array.from(layer.children).forEach((el,i)=>{
+ if(!$('board').classList.contains('fitting')&&!placement&&action==='pin'&&view!=='heat')Array.from(layer.children).forEach((el,i)=>{
  const r=el.getBoundingClientRect(),dx=r.x+r.width/2-start.x,dy=r.y+r.height/2-start.y,d=Math.hypot(dx,dy)
  if(!plan.points[i].scan?.demo&&d<best){best=d;index=i;offset={x:dx,y:dy}}
  })
@@ -1838,6 +1639,7 @@ function bindMap(g){
  clearTimeout(timer)
  if(skip||e.type!=='pointerup'||hands.size){cancel();return}
  const p=surface(g,{x:e.clientX,y:e.clientY})
+ if(!pan&&g&&$('board').classList.contains('fitting')){if(fitGrid&&p)inspectSpot(p);drag=null;dest=null;return}
  if(!pan&&treeHeat&&p)treeHours(p)
  if(drag&&dest){plan.active=index;adjustingPin=null;startPlace('move',dest,false)}
  else if(!pan&&view!=='heat'){
@@ -1851,13 +1653,25 @@ function bindMap(g){
  }
  drag=null;dest=null;badges(g)
  }
+ box.tabIndex=0
+ box.setAttribute('aria-label',g?'Modelo 3D':'Plano de la terraza')
+ box.setAttribute('aria-keyshortcuts','+ - 0')
+ box.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||!['+','=','-','0'].includes(e.key))return
+ e.preventDefault()
+ if(e.key==='0')return centerMap()
+ const factor=e.key==='-' ? 0.8 : 1.25
+ if(g)orbitZoom(factor);else flatScale(factor)
+ }
  box.onwheel=e=>{e.preventDefault();const f=Math.exp(-e.deltaY*.0015);if(g)orbitZoom(f);else flatScale(f,{x:e.clientX,y:e.clientY})}
 }
 bindMap(false);bindMap(true)
 
-$('sunHeader').append($('sky'),$('clock'))
+$('simulation').querySelector('summary').after($('sunHeader'))
+$('sunHeader').append($('sky'),$('sunInfo'),$('clock'))
 function scanFirst(){
  if(!initialized||modal.open)return
+ clearPlantFit();$('moreTools').open=false;$('sunPanel').open=false
  if(previewTree){previewTree=null;refresh(false)}
  backToWork()
  if($('switch').parentElement.classList.contains('expanded'))expandMap()
@@ -1891,6 +1705,12 @@ function locateScan(tree=null){
  hint.textContent='Toca el suelo donde nace el árbol.'
  btn.textContent='Toca el plano para continuar'
  if(!modal.open)modal.showModal()
+ }
+ if(!tree&&n>0&&(n<24||draft.high.some(v=>v<90))){
+ const review=document.createElement('button')
+ review.textContent=n<24?n+'/24 · Revisar':'Revisar cubierta'
+ review.onclick=()=>{resize.disconnect();coverEditor(true)}
+ $('locateBadge').replaceWith(review)
  }
  if(!tree&&draft.vision?.tree)hint.textContent='Posible árbol detectado. Marca dónde estabas tú para verlo en 3D.'
  const source=document.createElement('canvas')
@@ -2057,12 +1877,10 @@ function linkedTree(p){return treeTag(p)&&trees().find(t=>t.id===p.treeId)}
 function treeStatus(){
  const n=trees().length
  if(!n||view!=='heat')treeHeat=false
- const bar=$('treePlayback'),play=$('playDay').parentElement
- if(n&&play.parentElement!==bar)bar.append(play,$('treeNote'))
- else if(!n&&play.parentElement===bar){$('sunPanel').append(play);$('treeBar').after($('treeNote'))}
  $('treeMode').hidden=!n||view!=='heat'
  $('treeMode').textContent=treeHeat?'Volver a horas de sol':'Ver sombra de los árboles'
  $('treeScale').hidden=!treeHeat
+ $('treeOpen').hidden=false
  $('treeOpen').textContent=n?(n===1?'Editar árbol':'Árboles ('+n+')'):'＋ Situar árbol'
  $('treeCompare').hidden=!n||treeHeat
  $('treeCompare').textContent=compareBare?'Ver con árboles':'Ver sin árboles'
@@ -2151,7 +1969,7 @@ function treeForm(t){
  compareBare=false;closeModal();persist()
  $('sunPanel').open=true;viewHome(false)
  await setView('3d')
- $('mapTools').scrollIntoView({block:'start'})
+ $('mapGuide').scrollIntoView({block:'start'})
  }
 }
 // Ray from the receiver to the sun, intersecting a vertical trunk and an ellipsoid.
@@ -2342,7 +2160,7 @@ function proposeTree(q){
 let previewTree=null
 function smartPanel(){
  const q=point(),s=q?.scan?.vision
- $('smartCard').hidden=!s||!!placement||action!=='pin'||view==='heat'
+ $('smartCard').hidden=!s?.tree||q.visionDismissed||!!linkedTree(q)||!!placement||action!=='pin'||view==='heat'
  if($('smartCard').hidden)return
  const card=$('smartCard')
  const tags={wall:'muro',plant:'plantas',sky:'cielo',building:'edificio',awning:'toldo'}
@@ -2539,13 +2357,14 @@ function runReconstruction(q,previous,manualRun=false){
  return showBuild(q,report)
 }
 async function showBuild(q,report){
+ $('moreTools').open=false
  const request=++buildRequest
  if(view!=='3d'||!renderer3)await setView('3d')
  else refresh(false,true)
  if(request!==buildRequest||point()!==q||(q.savedBuild||q.lastBuild)!==report||$('plan').hidden)return
  if(view!=='3d')previewTree=null
- renderBuild(true)
- const target=view==='3d'?$('orbit'):$('scene')
+ renderBuild(!!report.manualRun)
+ const target=$('mapGuide')
  target.scrollIntoView({block:'start'})
 }
 let buildRequest=0
@@ -2555,7 +2374,7 @@ function renderBuild(open=false){
  if(box.hidden)return
  if(box.dataset.key!==String(s.at)||open){box.open=open;box.dataset.key=String(s.at)}
  const noun=(n,s,p)=>n+' '+(n===1?s:p)
- $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Terraza actualizada':'Resumen del escaneo')+' · '+pinName(q)
+ $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Resumen del escaneo':'Terraza actualizada')+' · '+pinName(q)
  const list=$('buildList');list.replaceChildren()
  function line(label,info,warning=false){
  const row=document.createElement('div'),mark=document.createElement('b'),body=document.createElement('div'),head=document.createElement('strong')
@@ -2598,9 +2417,19 @@ function renderBuild(open=false){
 
 </script>
 
-<link rel="stylesheet" href="florvia.css">
-<script src="integration.js?v=2"></script>
+
+<script src="integration.js?v=4"></script>
 <script src="cloud.js"></script>
+<script src="placement.js?v=1"></script>
 <script>
-const planLoaded=loadPlan().catch(e=>{console.error(e);$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'})
+$('moreTools').ontoggle=()=>{
+ if($('moreTools').open){
+  $('moreTools').scrollIntoView({block:'nearest'})
+ }else{
+  for(const section of $('moreTools').querySelectorAll('details[open]'))section.open=false
+ }
+}
+const planLoaded=loadPlan().catch(e=>{
+ console.error(e);$('saved').className='error';$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'
+}).then(()=>{if(initialized)setupPlantChoice()})
 </script></html>

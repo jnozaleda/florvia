@@ -1,0 +1,246 @@
+// Local, read-only comparison. Never add a plant or its details to the shared plan.
+let fitGrid = null, fitRun = 0, fitPlants = [], fitKey = '';
+const fitHome = {angle:.16,pitch:1.17,zoom:1.16,x:0,y:0};
+let priorView=null;
+const needText = {
+  sun: 'Pleno sol · 6 h o más',
+  partial: 'Media sombra · de 3 a menos de 6 h',
+  shade: 'Sombra · menos de 3 h',
+  sensitive: 'Sensible al sol · hasta 1 h'
+};
+function plantNeed(p) {
+  return p?.sunSensitive ? 'sensitive' : Object.hasOwn(needText,p?.sunNeed) ? p.sunNeed : '';
+}
+function setupPlantChoice() {
+  const select = $('findPlant');
+  const garden=readStore('mj_data',{});
+  fitPlants = Array.isArray(garden?.plants) ? garden.plants.filter(p=>p?.name) : [];
+  select.replaceChildren();
+  select.add(new Option(fitPlants.length?'¿Dónde pongo mi planta?':'Añade una planta a tu jardín',''));
+  select.disabled = !fitPlants.length;
+  $('plantChoice').hidden = !fitPlants.length;
+  fitPlants.forEach((p,i)=>{
+    const label = [p.nick || p.name,p.nick && p.name,p.zone].filter(Boolean).join(' · ');
+    select.add(new Option(label,String(i)));
+  });
+  const choose = () => {
+    $('lightNeed').value = '';
+    if (select.value === '') { clearPlantFit(); refresh(false); return; }
+    placement = null;
+    previewTree = null;
+    compareBare = false;
+    setView('3d');
+  };
+  select.onchange = choose;
+  $('lightNeed').onchange = () => refresh(false);
+  $('clearPlant').onclick = () => { clearPlantFit(); refresh(false); };
+  if (lightContext?.plant) {
+    const i = fitPlants.findIndex(p=>p.id === lightContext.plant);
+    if (i>=0) { select.value=String(i); choose(); }
+  }
+}
+function clearPlantFit() {
+  fitRun++;
+  if(priorView) Object.assign(view3,priorView);
+  priorView=null;
+  fitGrid = null;
+  fitKey = '';
+  $('findPlant').value = '';
+  $('plantResult').hidden = $('plantNotice').hidden = $('clearPlant').hidden = $('chooseNeed').hidden = true;
+  $('board').classList.remove('fitting');
+  if (model?.fitLayer) {
+    rebuild3();
+  }
+}
+function spotNotice(text) {
+  $('plantNotice').textContent = text;
+  $('plantNotice').hidden = !text;
+}
+function updatePlantFit() {
+  if ($('findPlant').value === '') return;
+  const plant = fitPlants[Number($('findPlant').value)];
+  const need = plantNeed(plant) || $('lightNeed').value;
+  $('clearPlant').hidden = false;
+  $('chooseNeed').hidden = !!plantNeed(plant);
+  const show = view==='3d' && !$('plan').hidden;
+  $('board').classList.toggle('fitting', show && !!need);
+  $('plantResult').hidden = !show || !fitGrid;
+  if (!show || !need) {
+    fitRun++; fitKey=''; fitGrid=null;
+    if(priorView)Object.assign(view3,priorView);
+    priorView=null;
+    spotNotice(!show ? 'Abre Modelo 3D para ver dónde colocarla.' : '');
+    return;
+  }
+  const pins = plan.points.filter(p => p.scan && !p.unplaced && (plan.example || !p.scan.demo) && p.scan.low.some(Number.isFinite));
+  const key = JSON.stringify([need,plan.lat,plan.lon,plan.w,plan.h,plan.metres,plan.north,plan.provisional,
+    geom,trees(),pins.map(p=>[p.x,p.y,p.eye,p.scan.low,p.scan.high,p.cover,p.roof,p.treeId])]);
+  if (fitKey===key) return;
+  fitKey=key;
+  const token=++fitRun;
+  fitGrid=null;
+  $('plantResult').hidden=true;
+  if (!pins.length) return spotNotice('Escanea y coloca un punto para comparar la luz de tu terraza.');
+  spotNotice('Calculando el sol de los 12 meses…');
+  calculateSpots(pins,need,token).catch(err=>{
+    if(token!==fitRun)return;
+    console.error(err);
+    fitKey='';
+    spotNotice('No se pudo calcular la luz. Revisa las medidas del plano.');
+  });
+}
+
+// Score each month separately. A gap is never counted as shade or as guaranteed sun.
+function scoreLight(months,need) {
+  let matches=0, penalty=0;
+  for (const [low,high] of months) {
+    const range = need==='sun' ? [6,24] : need==='partial' ? [3,6] : need==='shade' ? [0,3] : [0,1];
+    const inside = low>=range[0] && (need==='sensitive' ? high<=1 : high<range[1] || need==='sun');
+    if(inside) matches++;
+    penalty += Math.max(0,range[0]-low,high-range[1]) + (high-low)*.25;
+  }
+  return {matches,score:matches*1000-penalty};
+}
+
+async function calculateSpots(pins,need,token) {
+  // Three representative days per month, half-hour intervals centred near the midpoint.
+  const months = Array.from({length:12},(_,m)=>{
+    const rays=[];
+    for(const d of [5,15,25]) {
+      const day=idx(new Date(Y,m,d));
+      for(let t=2;t<288;t+=6) {
+        const {az,el}=solar(day,plan,t);
+        if(el>0) rays.push({az,el,k:Math.round(az/15)%24});
+      }
+    }
+    return rays;
+  });
+  const width=plan.w,height=plan.h,step=Math.max(width,height)/34;
+  const cols=Math.max(1,Math.round(width/step)),rows=Math.max(1,Math.round(height/step));
+  const grid={width,height,cols,rows,need,cells:[],best:null};
+  const knownScale=plan.metres && !plan.provisional;
+  const radius=knownScale?1.5*factor():.12*Math.min(width,height);
+  const masks=new Map();
+  function mask(pin) {
+    if(masks.has(pin))return masks.get(pin);
+    const origin={x:pin.x,y:pin.y,eye:pin.eye};
+    const result=months.map((rays,m)=>rays.map(({az,el,k})=>{
+      if(pin.scan.low[k]==null)return 3;
+      // The walls and trees are evaluated again at the sample position. Only
+      // carry over obstructions the model doesn't already explain at the pin.
+      const observed=exposure(pin,az,el,m);
+      const modeled=exposure(origin,az,el,m);
+      return modeled===1 || modeled===4 ? 2 : observed;
+    }));
+    masks.set(pin,result);
+    return result;
+  }
+  const side=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  let stamp=performance.now();
+  for(let i=0;i<cols*rows;i++) {
+    if(performance.now()-stamp>12) {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(token!==fitRun)return;
+      stamp=performance.now();
+    }
+    const p={x:(i%cols+.5)*width/cols,y:(Math.floor(i/cols)+.5)*height/rows};
+    let nearest=null,distance=Infinity;
+    for(const pin of pins) {
+      const d=dist(p,pin);
+      if(d>=distance || (!plan.example && d>radius))continue;
+      if(geom.some(({a,b,h})=>h>0 && side(a,b,p)*side(a,b,pin)<0 && side(p,pin,a)*side(p,pin,b)<0))continue;
+      nearest=pin; distance=d;
+    }
+    if(!nearest || trees().some(t=>dist(t,p)<trunkRadius(t)*factor()))continue;
+    p.eye=nearest.eye;
+    const local=mask(nearest);
+    const values=months.map((rays,m)=>{
+      let sun=0,unknown=0;
+      for(let j=0;j<rays.length;j++) {
+        const code=local[m][j];
+        if(code===1||code===4)continue;
+        const {az,el}=rays[j];
+        const hit=exposure(p,az,el,m);
+        if(hit===1 || hit===4)continue;
+        if(code===3)unknown++; else sun++;
+      }
+      return [sun/6,(sun+unknown)/6];
+    });
+    if(values.some(([lo,hi])=>hi-lo>1))continue;
+    const cell={...p,i,values,near:pinName(nearest),distance,...scoreLight(values,need)};
+    grid.cells[i]=cell;
+    if(!grid.best || cell.score>grid.best.score || (cell.score===grid.best.score && distance<grid.best.distance)) grid.best=cell;
+  }
+  if(token!==fitRun)return;
+  if(!grid.best)return spotNotice('Faltan direcciones de sol. Completa un escaneo antes de elegir un sitio.');
+  if(!priorView)priorView={...view3};
+  Object.assign(view3,fitHome);
+  fitGrid=grid;
+  spotNotice(plan.example?'Ejemplo · Escanea tu terraza para ver resultados reales.':
+    !knownScale?'Escala provisional · Confirma las distancias para afinar la estimación.':'');
+  $('promptMap').textContent='Toca el suelo para comparar zonas.';
+  if(model && !model.fitLayer) rebuild3();
+  describeSpot(grid.best);
+}
+
+function mountFitGrid() {
+  const T=engine,g=fitGrid;
+  const canvas=document.createElement('canvas');
+  canvas.width=g.cols;canvas.height=g.rows;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#84909c';ctx.fillRect(0,0,g.cols,g.rows);
+  for(const cell of g.cells) {
+    if(!cell)continue;
+    ctx.fillStyle=cell.matches>=9?'#24b468':'#eda64e';
+    ctx.fillRect(cell.i%g.cols,Math.floor(cell.i/g.cols),1,1);
+  }
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.magFilter=texture.minFilter=T.NearestFilter;
+  const layer=new T.Group();
+  group3.add(layer);model.fitLayer=layer;
+  const deck=new T.Mesh(new T.PlaneGeometry(model.W,model.D),new T.MeshBasicMaterial({map:texture,transparent:true,opacity:.84,depthWrite:false}));
+  deck.rotation.x=-Math.PI/2;
+  deck.position.y=Math.max(model.W,model.D)*.001;
+  layer.add(deck);
+  const size=Math.max(model.W,model.D)/34;
+  const ring=new T.Mesh(new T.RingGeometry(size*.66,size*.95,32),new T.MeshBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));
+  ring.rotation.x=-Math.PI/2;ring.renderOrder=10;
+  layer.add(ring);model.fitRing=ring;
+  markSpot(g.selected||g.best);
+}
+function markSpot(cell) {
+  if(model?.fitRing)model.fitRing.position.set(model.W*(cell.x/plan.w-.5),model.W*.003,model.D*(cell.y/plan.h-.5));
+}
+function inspectSpot(p) {
+  const g=fitGrid;
+  const cell=g.cells[Math.min(g.rows-1,Math.floor(p.y/plan.h*g.rows))*g.cols+Math.min(g.cols-1,Math.floor(p.x/plan.w*g.cols))];
+  if(!cell) {
+    $('spotTitle').textContent='Sin datos suficientes';
+    $('spotInfo').textContent='Escanea desde aquí para comparar esta zona.';
+    $('plantResult').querySelector('details').hidden=true;
+    model.fitRing.visible=false;
+    draw3();
+    return;
+  }
+  describeSpot(cell);
+}
+function describeSpot(cell) {
+  const g=fitGrid;
+  g.selected=cell;
+  if(model?.fitRing)model.fitRing.visible=true;
+  markSpot(cell);draw3();
+  $('plantResult').hidden=false;
+  $('plantResult').querySelector('details').hidden=false;
+  const best=cell===g.best;
+  $('spotTitle').textContent=(best?(cell.matches>=9?'Mejor zona':'Mejor alternativa'):'Zona seleccionada')+' · '+cell.near;
+  $('spotInfo').textContent=needText[g.need]+' de sol directo al día. Coincide en '+cell.matches+' de 12 meses.'+
+    (g.best.matches<9?' Ninguna zona llega a 9 meses.':'');
+  const hours=v=>v.toFixed(1).replace('.',',');
+  $('monthlyLight').replaceChildren(...cell.values.map(([lo,hi],i)=>{
+    const row=document.createElement('span');
+    row.textContent=names[i]+' '+hours(lo)+(hi>lo?'–'+hours(hi):'')+' h';
+    return row;
+  }));
+  $('spotBasis').textContent='Estimación a '+hours(cell.eye)+' m del suelo, a la altura del escaneo. Verde si cumple al menos 9 meses. Se simulan 3 días al mes cada 30 min, con cielo despejado. La luz filtrada no cuenta como sol directo. Los intervalos reflejan direcciones sin medir. '+(plan.example?'Modelo de ejemplo.':plan.provisional||!plan.metres?'Solo se estima cerca de cada punto.':'Se estima hasta 1,5 m de cada punto.')+' Criterios orientativos. No se valoran temperatura, viento ni riego.';
+}
