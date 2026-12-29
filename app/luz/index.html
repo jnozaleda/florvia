@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=3">
-<link rel="stylesheet" href="florvia.css?v=15">
+<link rel="stylesheet" href="florvia.css?v=16">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -57,6 +57,7 @@
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <div id="noWalls" hidden><b>Faltan los muros</b><p id="noWallsWhy"></p><button onclick="rectangle()">Escribir las medidas</button></div>
+<button id="addPhoto" hidden onclick="photoMeasure()">Medir un muro con foto o vídeo</button>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
 <strong id="spotTitle"></strong><p id="spotInfo"></p>
@@ -309,8 +310,14 @@ function progressScan(){
  if(prDraft){
  const pct=prDraft.turnDone&&!prDraft.phase?100:Math.min(99,Math.floor((prDraft.swept||0)/3.6))
  $('percent').textContent=pct+'%';$('arc').setAttribute('stroke-dasharray',pct+' 100')
- $('scount').textContent=prDraft.phase?'Vuelta '+(prDraft.phase+1)+' de 3':n+' / 24 medidas'
- $('track').hidden=!!prDraft.phase
+ // With the detector, every bar is one direction of this turn, orange once it has been seen. They fill from where the turn began.
+ if(analyzer&&!analyzer.failed){
+ const phase=prDraft.phase||0,step=turns[phase].step,total=360/step,from=analyzer.began?.[phase]??0
+ const seen=k=>analyzer.seen.has(phase*100+k),here=Number.isFinite(bearing)?Math.round(bearing/step)%total:-1
+ const order=Array.from({length:total},(_,i)=>(from+i)%total)
+ $('scount').textContent=order.filter(seen).length+' / '+total+' vistas'
+ $('track').innerHTML=order.map(k=>'<i class="'+(seen(k)?'filled ':'')+(k===here?'current':'')+'"></i>').join('')
+ }else $('scount').textContent=prDraft.phase?'Vuelta '+(prDraft.phase+1)+' de 3':n+' / 24 medidas'
  }
 }
 // One turn for each height. Together they see from the floor to overhead.
@@ -903,6 +910,12 @@ function applyPrManual(){
  plan.manual=rows;refresh()
 }
 // Heights typed by the person win over the measured ones; an empty box goes back to what the scans say.
+function saveWallHeight(j,h){
+ const drawn=plan.walls.find(w=>w.side===j)
+ if(drawn){drawn.h=h??0;return}
+ while(plan.manual.length<4)plan.manual.push(null)
+ plan.manual[j]={d:plan.manual[j]?.d??null,h}
+}
 function wallHeights(){
  if(!plan.metres)return rectangle()
  const drawn=j=>plan.walls.find(w=>w.side===j)
@@ -915,11 +928,7 @@ function wallHeights(){
  for(let j=0;j<4;j++){
  const v=$('wh'+j).value
  if(v===before[j])continue
- if(drawn(j))drawn(j).h=+v
- else{
- while(plan.manual.length<4)plan.manual.push(null)
- plan.manual[j]={d:plan.manual[j]?.d??null,h:v===''?null:+v}
- }
+ saveWallHeight(j,v===''?null:+v)
  }
  cacheHeat=null;closeModal();refresh()
  }
@@ -1654,6 +1663,7 @@ function guideMap(){
  }
  $('statusLine').textContent=''
  $('noWalls').hidden=!s.length||!!geom.length||heat||edit||!!placement||ready
+ $('addPhoto').hidden=!plan.metres||!geom.some(w=>w.auto!=null||w.side!=null)||demo||heat||edit||!!placement||ready
  $('noWallsWhy').textContent=s.some(p=>p.scan.vision?.floor)?'No se ha visto bien dónde se juntan el suelo y los muros. Repite el escaneo apuntando más abajo en la tercera vuelta, o escribe tú las medidas.':'Vuelve a escanear un punto dando las tres vueltas, o escribe tú las medidas.'
  $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
  $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
@@ -1847,7 +1857,7 @@ function liveStyle(){
  $('vid').parentElement.insertAdjacentHTML('beforeend','<strong id="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" fill="none" stroke="#ffffff55" stroke-width="5"/><circle id="arc" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="0 100" fill="none" stroke="#ff7825" stroke-linecap="round" stroke-width="6"/></svg><span id="percent"></span><small>del giro</small></strong>')
  $('scount').parentElement.style.margin='0'
  modal.querySelector('.sub').remove()
- $('guide').insertAdjacentHTML('beforebegin','<div id="visionState">Preparando la cámara…</div>')
+ $('guide').insertAdjacentHTML('beforebegin','<p id="trackHelp">Cada barrita es una dirección. Se pone naranja cuando la cámara ya la ha visto.</p><div id="visionState">Preparando la cámara…</div>')
  $('finish').textContent='Finalizar escaneo'
  modal.querySelector('details summary').insertAdjacentHTML('afterend','<label>Altura del móvil sobre el suelo (m)<input id="scanEye" type="number" step="any" min=".05" max="5" value="'+prDraft.eye+'" onchange="if(this.valueAsNumber>=.05&&this.valueAsNumber<=5)prDraft.eye=this.valueAsNumber;else this.value=prDraft.eye;eyeTitle()"></label><p class="sub">Con esta altura se calcula la distancia a los muros.</p>')
  eyeTitle()
@@ -2242,7 +2252,7 @@ function sampleScene(v){
  if(!a||a.failed||a.finishing||a.owner!==prDraft||!Number.isFinite(bearing))return
  const phase=prDraft.phase||0,step=turns[phase].step,k=phase*100+Math.round(bearing/step)%(360/step)
  if(a.seen.has(k))return
- a.seen.add(k)
+ a.seen.add(k);(a.began??={})[phase]??=k%100
  const aspect=v.videoWidth/v.videoHeight
  a.ctx.drawImage(v,0,0,225,385)
  const frame=a.ctx.getImageData(0,0,225,385),d=frame.data
@@ -2606,6 +2616,7 @@ function renderBuild(open=false){
 <script src="cloud.js?v=5"></script>
 <script src="bar.js?v=4"></script>
 <script src="placement.js?v=5"></script>
+<script src="photo.js?v=1"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){
