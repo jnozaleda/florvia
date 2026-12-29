@@ -20,6 +20,7 @@ Abre http://localhost:8767/app/ (o la configuración `mijardin` del panel de pre
 | `app/app.js` | Pantallas (Hoy, Plantas, Ajustes), fichas, formulario y guardado en `localStorage` |
 | `app/rules.js` | Reglas puras: estación actual (meteorológica, invertida en el hemisferio sur), próximo riego/abonado con el intervalo de esa estación y cómo lo cambia el tiempo (lluvia, calor, helada, viento). Umbrales en `LIMITS` |
 | `app/weather.js` | Previsión de Open-Meteo (sin clave), con los 7 días anteriores para saber lo que ha llovido |
+| `app/sky.js` | Cabecera de «Hoy»: dibuja el tiempo de este momento (lluvia, nieve, niebla, nubes, sol, luna) sobre la imagen de la estación |
 | `app/sync.js` | Sincronización: marcas de tiempo por planta/registro, fusión (igual que en el Worker), claves y llamadas a `/garden` |
 | `app/calendar.js` | Exporta los riegos y abonados como eventos repetidos `.ics` |
 | `app/sw.js` | Service worker: instalación y, en la fase 2, recepción del aviso diario |

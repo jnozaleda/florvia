@@ -12,11 +12,13 @@ async function getJSON(url) {
   return res.json();
 }
 
-// Returns { days: [{ date, max, min, rain, rainProb, gust, code, uv }], today: index of today }.
+// Returns { days: [{ date, max, min, rain, rainProb, gust, code, uv }], today: index of today, now: { code, night } }.
+// `now` is the weather of this moment (the header of «Hoy» uses it), or null if the service doesn't send it.
 export async function fetchWeather(loc) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
-    `&daily=${DAILY}&past_days=7&forecast_days=7&timezone=auto`;
-  const d = (await getJSON(url)).daily;
+    `&daily=${DAILY}&current=weather_code,is_day&past_days=7&forecast_days=7&timezone=auto`;
+  const json = await getJSON(url);
+  const d = json.daily;
   const days = d.time.map((date, i) => ({
     date,
     max: d.temperature_2m_max[i],
@@ -27,7 +29,9 @@ export async function fetchWeather(loc) {
     code: d.weather_code[i],
     uv: d.uv_index_max?.[i] ?? null,
   }));
-  return { days, today: 7 };
+  const cur = json.current;
+  const now = Number.isFinite(cur?.weather_code) ? { code: cur.weather_code, night: cur.is_day === 0 } : null;
+  return { days, today: 7, now };
 }
 
 // Coordinates typed or pasted by hand: «36.7213, -4.4214», «36,7213; -4,4214», «36.72°N 4.42°W» (Google Maps, WhatsApp…).
