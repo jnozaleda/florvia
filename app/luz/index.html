@@ -1,0 +1,2602 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data:; form-action 'none'">
+<title>Florvia · Mapa de luz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f5ee;color:#201f1b;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header{width:min(1060px,93%);margin:auto}header,.row,.brand,button,.legend{display:flex;align-items:center;gap:10px}header,.row{justify-content:space-between}header{height:74px;border-bottom:1px solid #dcd7ce}.brand{font-weight:750;font-size:24px;letter-spacing:-1px}button,input,select{font:inherit;color:inherit;border:1px solid #d7d2ca;border-radius:12px;padding:10px 13px;background:transparent;min-width:0}button{font-weight:600;cursor:pointer;justify-content:center;transition:.18s;font-size:14px;min-height:43px}button:active{transform:scale(.97)}button:hover{border-color:#ff651a}.primary{background:#ff681f;color:#181411;border:0;padding:14px 20px;font-size:16px}svg{width:21px;height:21px;flex:none}h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,46px);line-height:1.16;letter-spacing:-.055em}h2{font-size:21px;letter-spacing:-.04em}small,.sub,footer{font-size:14px;color:#68635b}.intro{margin:32px 0 22px}.tag{background:#ece6da;padding:5px 9px;border-radius:8px;font-size:13px;font-weight:600}.panel{background:#16191b;color:#fffaf1;border-radius:23px;padding:24px;animation:show .4s ease-out}@keyframes show{from{opacity:.3;transform:translateY(6px)}}.legend{font-size:13px;flex-wrap:wrap;gap:15px;color:#ddd}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}.plot{position:relative;margin:24px 0 0 41px}canvas{display:block;width:100%;height:clamp(240px,34vh,362px);touch-action:pan-y;cursor:crosshair;border-radius:6px}.hours{position:absolute;left:-42px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;color:#b6b8bb;font-size:12px}.months{display:grid;grid-template-columns:repeat(12,1fr);margin:5px 0 0 41px}.months button{color:#ccc;border:0;padding:0;font-size:13px;min-height:32px}.months button.on{color:#ff924e;background:#37302c}.panel .sub{color:#bec0c2;margin-top:12px}.details{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:26px 0}.box{border-top:1px solid #ccc6ba;padding-top:18px}.big{font-size:35px;font-weight:650;letter-spacing:-1.6px}.bar{height:16px;border-radius:5px;overflow:hidden;margin:12px 0 7px;display:flex}.times{font-size:13px;color:#666;margin-bottom:12px}footer{padding:10px 0 40px}dialog{background:#faf8f2;width:min(510px,96vw);border:0;border-radius:20px;padding:20px;color:inherit;max-height:96dvh}dialog::backdrop{background:#101010ad}dialog[open]{animation:show .22s}dialog p,dialog .row,dialog details{margin-bottom:13px}label{display:block;flex:1;font-size:14px}input,select{width:100%;font-size:16px;background:white;margin-top:4px}input[type=range]{accent-color:#f65f13;padding:0}.full{width:100%;margin:10px 0}summary{cursor:pointer;font-weight:bold;padding:10px 0}.view{height:clamp(145px,26dvh,310px);position:relative;border-radius:15px;overflow:hidden;background:#212529;color:white}video{width:100%;height:100%;object-fit:cover}.aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #1118;display:grid;place-items:center;font-size:32px;text-shadow:0 1px 3px black}.read{position:absolute;bottom:7px;left:8px;background:#111b;padding:5px 10px;border-radius:10px;font-size:14px}.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0}.grid button{font-size:12px;padding:2px;display:block}.grid .done{background:#eee3cf}.grid .active{border:2px solid #ff681f}.error{color:#993900;font-size:14px}#date{width:153px;margin:0;padding:7px}#status{max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#review{margin-top:16px}.panel h2{font-size:19px}
+@media(max-width:680px){header{height:62px}.intro{margin:21px 0 16px;flex-wrap:wrap}.intro button{width:100%}.panel{padding:16px 12px;border-radius:18px}.panel .row{align-items:flex-start;flex-direction:column}.plot{margin-left:34px;margin-top:14px}.hours{left:-33px;font-size:11px}.months{margin-left:34px}.months button{font-size:12px}.details{grid-template-columns:1fr;gap:22px;margin-top:20px}.legend{gap:10px;font-size:12px}.panel .sub{font-size:13px}dialog{padding:14px}.brand{font-size:21px}#status{font-size:13px;padding:9px}.row{gap:7px}#date{width:145px}}
+.view.live{height:clamp(210px,39dvh,410px);background:#121416}.live video{object-fit:contain}.live:before,#band{position:absolute;left:50%;width:3px;top:0;bottom:0;background:#ffffff55;pointer-events:none;transform:translateX(-50%);border-radius:8px;content:""}#band{width:7px;background:#ff681f;box-shadow:0 0 0 1px #17191c80}#track{display:flex;gap:2px;flex:1}#track i{height:20px;flex:1;background:#ded9cf;border-radius:3px}#track .filled{background:#ff681f}#track .current{outline:2px solid #222}#guide{min-height:3em;font-weight:600}button:disabled{opacity:.5;cursor:default}
+</style>
+<header><a class="brand" style="color:inherit;text-decoration:none;min-height:44px" href="../index.html#mapa-luz" aria-label="Volver a Florvia">‹<svg viewBox="0 0 32 32" style="width:32px;height:32px" fill="#ff651a"><path d="M15 30C15 16 6 20 2 8c14 0 14 12 14 12C16 9 19 3 31 2c-1 16-12 12-13 25v3Z"/></svg>Florvia</a><button id="status" onclick="locatePlan()"></button></header>
+<main><div class="row intro"><div><h1>Mi terraza</h1><div style="margin-top:9px"><span id="mode" class="tag"></span> <small id="year"></small></div></div><button class="primary" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Añadir escaneo</button></div>
+<style>
+[hidden]{display:none!important}.tabs,.tools,.playback,.pinActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.tabs{margin-bottom:16px;border-bottom:1px solid #dcd7ce}.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;color:#68635b}.tabs .chosen{border-color:#ff681f;color:#151515}.tools button,.pinActions button{padding:9px 11px}.tools .chosen{background:#202325;color:white}.tools{margin:14px 0 8px}#board{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(295px,1fr);gap:22px;margin-bottom:22px}#scene{border-radius:16px;overflow:hidden;background:#d7d2c8;position:relative}#floor{height:auto;max-height:56vh;max-width:100%;margin:auto;width:auto;border-radius:0;touch-action:manipulation}#plan .panel{padding:17px}#plan .panel .row{flex-direction:row;align-items:center}#plan .panel button{color:#fff;border-color:#575957}#plan .panel input[type=date]{background:#2b3034;color:white;color-scheme:dark;max-width:155px;border:none;padding:7px}#plan .panel input[type=range]{margin:12px 0 5px}#plan .panel .times{color:#c3c4c6}#plan .panel .primary{color:#191919}.playback{justify-content:space-between;margin-top:12px}.playback button{flex:1;padding:9px}.pinActions{margin:10px 0}.pinActions button{flex:auto}#plan .sub{line-height:1.45}#help{margin-bottom:12px}#pinBox{margin:14px 0;border-top:1px solid #d7d2ca;padding-top:12px}#pinBox select{max-width:55%}#settings .row{margin-bottom:9px}#settings{border-top:1px solid #d7d2ca}#notice{color:#903000}#clock{font-size:25px}#plan .panel h2{font-size:18px}#floorWrap{position:relative;background:#dcd7cd}#floorWrap.zoom{overflow:auto;max-height:58vh}#floorWrap.zoom #floor{width:205%;max-width:none;max-height:none}#plan button{min-height:40px}#plan .legend{margin-top:12px}#plan .legend span{font-size:13px}#mapTitle{font-size:18px}#plan .primary{padding:9px 14px;font-size:15px}#plan .tools{gap:5px}#plan .tools button{font-size:14px}#plan .panel input{min-width:0}#note{margin-bottom:12px}#editPlan{padding:10px 0}.playback button.chosen{background:#ff681f;color:#171719!important}
+@media(max-width:820px){#board{display:block}#plan .panel{padding:12px}#plan aside{margin-top:14px}#floor{max-height:43vh}.tools button{padding:7px 9px}#plan .panel h2{font-size:16px}.tabs{margin-bottom:10px}#plan .panel .times{margin-bottom:5px}#help{font-size:13px}#mapTitle{font-size:16px}}
+</style>
+<style>
+#orbit{position:relative;background:radial-gradient(ellipse at 50% 55%,#414748,#232929 88%);border-radius:14px;overflow:hidden;height:clamp(345px,49vh,540px);margin:10px 0}
+#orbit canvas{width:100%;height:100%;touch-action:none;cursor:grab}
+#orbit canvas:active{cursor:grabbing}
+#viewButtons{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
+#viewButtons button{min-height:36px;background:#1a1e20e8}
+#compass{position:absolute;top:11px;left:11px;width:42px;height:42px;border-radius:50%;background:#151919a6;color:#fff;text-align:center;font-size:12px;font-weight:700;pointer-events:none}
+#compass:after{content:'';display:block;margin:auto;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:14px solid #ff7b32;width:0}
+#threePage #sunHour{font-size:23px}
+#threePage .lightRead{display:flex;gap:9px;align-items:center;font-size:14px;flex-wrap:wrap}
+#result3{font-weight:bold;background:#efe8d9;color:#181917;padding:4px 9px;border-radius:7px}
+#result3.lit{background:#ffb258}
+</style>
+<style>
+#precision input,#precision select{max-width:100%}
+#precision details{border-top:1px solid #d3cdc4;margin-top:12px}
+#precision .letter{background:#ff762e;color:#191919;min-width:30px;text-align:center;border-radius:20px;padding:4px;font-weight:700}
+#precision .fit{padding:11px 0;border-top:1px solid #d7d1c5}
+#precision .fit small{display:block}
+#precision .fit .number{font-size:19px;font-weight:700;letter-spacing:-.4px}
+#precision .warn{color:#a63d04}
+#precision .buttons{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+#precision .buttons button{flex:auto}
+#precision table{border-collapse:collapse;font-size:14px;width:100%}
+#precision td,#precision th{text-align:left;padding:6px 3px;border-bottom:1px solid #ddd7ca}
+</style>
+<style>
+#switch{display:flex;padding:4px;background:#e8e4db;border-radius:14px;gap:4px;margin-bottom:12px}
+#switch button{flex:1;border:0;min-width:0;padding:9px 5px}
+#switch .chosen{background:#202425;color:white}
+#board{align-items:start;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr)}
+#board>div{min-width:0}
+#board aside{min-width:0}
+#board aside>details{border-top:1px solid #d5cfc4;padding:4px 0}
+#board .row{margin-bottom:8px}
+#board .tools{margin:8px 0}
+#board .panel .row{margin-bottom:0}
+#board .panel input[type=range]{margin:7px 0}
+#board .panel .times{margin:0 0 4px}
+#orbit{height:clamp(290px,44vh,500px)}
+#floor{max-height:47vh}
+#pinBox{margin:0 0 10px;padding:0;border:0}
+#points{max-width:65%;margin:0}
+#board select{font-weight:550}
+#board .sub{margin:7px 0}
+#precision .fit{padding:8px 0}
+#precision .fit .number{font-size:16px}
+#precision .fit .number small{font-weight:400}
+#board summary{font-size:16px}
+#board .buttons{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#board .buttons button{flex:auto}
+#board .flag{display:flex;align-items:baseline;gap:7px;margin:10px 0}
+.flag input{width:auto;accent-color:#ff681f}
+#clock{font-variant-numeric:tabular-nums}
+#plan .panel .tools button{padding:6px 9px;min-height:36px;font-size:13px}
+#board .wallrow{display:flex;gap:6px;align-items:end;margin:8px 0}
+#board .wallrow button{min-height:44px}
+#saved{font-size:13px;color:#68635b;margin:8px 0 12px}.intro{margin:18px 0 14px}#terraceTabs{margin-bottom:0}#switch button{min-height:40px}#board .panel{animation:none}#board #floor{width:100%;height:auto;max-height:none}#floorWrap{max-height:52vh;overflow:auto}#floorWrap.zoom #floor{width:205%}#board #floorWrap.zoom #floor{width:205%}#plan .panel #floorWrap{display:grid;place-items:start center}#plan .panel #floorWrap.zoom{display:block}#board #floor{max-height:49vh;width:auto}#plan #floorWrap.zoom #floor{max-height:none}@media(max-width:820px){#board #floor{max-height:37vh}.intro{margin:12px 0}#saved{margin:6px 0 9px}}
+#saved.error{color:#aa3e05;font-weight:bold}
+#banner{padding:12px;background:#ede7d9;border-radius:12px;margin:10px 0}
+#prAudit{overflow:auto}
+#terraceTabs button{padding:10px 16px}
+#originMap{font-size:13px}
+#annualView select{max-width:220px}
+#board .hint{font-size:13px;color:#c3c4c6}
+@media(min-width:821px){#board>div{position:sticky;top:10px}}
+@media(max-width:820px){#board aside{margin:18px 0}.intro{margin:14px 0 10px}#switch button{font-size:14px;min-height:38px}#board .panel{padding:12px}#orbit{height:35vh;min-height:265px}#floor{max-height:37vh}#plan .panel .legend{margin-top:7px}#annualView .row{flex-wrap:wrap}}
+</style>
+<div id="zoneLink" hidden style="margin:12px 0;overflow-wrap:anywhere">
+ <p id="zoneHint" class="sub"></p>
+ <button class="full" id="usePoint">Añadir horas de sol a la zona</button>
+</div>
+<div id="welcomeImport" hidden><button class="full" onclick="document.getElementById('restoreFile').click()">Importar terraza del prototipo</button></div>
+<nav class="tabs" id="terraceTabs"><button id="mapTab" class="chosen" onclick="switchView(true)">Mi terraza</button><button id="yearTab" onclick="switchView(false)">Luz anual</button></nav>
+<p id="saved" role="status">Abriendo la terraza guardada…</p>
+<section id="plan"><style>
+#scanDock{position:fixed;bottom:0;left:0;right:0;z-index:600;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:#faf7effa;border-top:1px solid #ded9ce}
+#scanDock button,#saveLocation{background:#ff701e;color:#171612;border:0;width:100%;max-width:530px;display:flex;align-items:center;justify-content:center;gap:11px;min-height:58px;font-size:18px;border-radius:17px;font-weight:700;margin:auto}
+#scanDock svg{width:26px;height:26px}
+body:has(#plan:not([hidden])){padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+#board>div.expanded{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+body:has(dialog[open]){overflow:hidden}
+
+#modal.flow[open]{margin:0 auto;width:min(100%,760px);max-width:100%;height:100dvh;max-height:100dvh;background:#191e20;color:#fff;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));border-radius:0;display:flex;flex-direction:column;gap:10px;overflow:auto;animation:none}
+.flow .row{flex-shrink:0}
+.flow button{color:white;background:#2c3336;border-color:#555d60;min-height:44px}
+.flow button.primary{background:#ff701e;color:#141818;border:none}
+.flow h2{color:white;font-size:clamp(22px,5vw,28px);margin:0;letter-spacing:-.7px}
+.flow .row:first-child button{background:none;border:none;padding:6px}
+.flow .view.live{flex:1 0 180px;position:relative;background:#101416}
+.flow #guide{margin:0;font-size:15px;line-height:1.35;min-height:2.8em;text-align:center;color:#fff}
+.flow .sub,.flow label{color:#cecfcf}
+.flow #track i{background:#424a4d;height:12px}
+.flow #track .filled{background:#ff792c}
+.flow #track .current{outline:2px solid white}
+.flow .full,.flow details{margin:0}
+.flow #ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;background:#121b2099;width:clamp(84px,15dvh,140px);aspect-ratio:1;font-size:28px;letter-spacing:-1px;pointer-events:none}
+#ring svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg)}
+#modal.flow .scanHint{color:#e1e4e5;text-align:center;font-size:15px;margin:0}
+#locateHead{text-align:center}
+#locateHead p{color:#dadfdc;font-size:15px;margin:6px 0 0}
+#locateBadge{color:#ffcca7;font-size:14px;background:#303638;padding:6px 12px;border-radius:24px}
+#locateMap{position:relative;flex:1 0 160px;overflow:hidden;background:radial-gradient(ellipse,#34413d,#191e20 74%);touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#locateMap canvas{position:absolute;border-radius:4px;box-shadow:0 10px 22px #0004}
+#locateMap b{position:absolute;display:grid;place-items:center;transform:translate(-50%,-100%);width:40px;height:40px;border-radius:50% 50% 50% 0;rotate:0deg;background:#1c2929;color:white;font-size:18px;pointer-events:none;box-shadow:0 2px 6px #0005;border:3px solid white;transform:translate(-50%,calc(-100% - 8px)) rotate(-45deg)}
+#locateMap b span{transform:rotate(45deg)}
+#locateMap b.new{color:#161616;background:#ff711f}
+#locateMap button{position:absolute;bottom:0;right:0;font-size:14px}
+#modal #saveLocation:disabled{background:transparent;color:#e3e5e3;border:1px dashed #717b79;font-size:16px;opacity:1}
+@media(max-height:700px){#modal.flow[open]{gap:6px;padding-top:max(5px,env(safe-area-inset-top))}.flow .view.live{flex-basis:135px}.flow #guide{font-size:14px}}
+</style>
+<div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg>Escanear nuevo punto</button></div>
+<style>
+#board #recalculate{width:100%;display:flex;align-items:center;gap:9px;min-height:49px;margin:0 0 10px;padding:8px 13px;border:1px solid #c7d1bf;border-radius:14px;color:#213828;background:#e8f0df;font-size:15px;font-weight:650;text-align:left}
+#recalculate svg{width:20px;height:20px;flex:none}
+#recalculate small{margin-left:auto;font-size:13px;font-weight:500;color:#425b45}
+#board #recalculate:disabled{opacity:.68}
+#recalculate[aria-busy=true] svg{animation:cycle 1s linear infinite}
+@keyframes cycle{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#recalculate[aria-busy=true] svg{animation:none}}
+#recalcError{color:#ae3b16;font-size:14px}
+#recalcError:empty{display:none}
+</style>
+<div id="board"><div>
+<button id="recalculate" hidden disabled onclick="recalculateSaved()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M21 5v6h-6M3 19v-6h6M20.5 10a8.6 8.6 0 0 0-15-4M3.5 14a8.6 8.6 0 0 0 15 4"/></svg><span id="recalcLabel">Recalcular modelo 3D</span><small id="recalcCount"></small></button>
+<p id="recalcError" role="alert"></p>
+<div id="switch"><button data-view="flat">Plano 2D</button><button data-view="3d">Modelo 3D</button><button data-view="heat">Mapa de luz</button></div>
+<div class="panel"><div class="row"><h2 id="sky"></h2><b id="clock"></b></div>
+<style>
+#scene,#orbit{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#board #scene{height:clamp(265px,40dvh,500px)}
+#plan #board #floorWrap{display:flex;align-items:center;justify-content:center;height:100%;max-height:none;overflow:hidden}
+#board #floorWrap #floor{flex:none;max-height:100%;max-width:100%;width:auto;height:auto;touch-action:none}
+.badges{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.badges b{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;width:32px;height:32px;background:#182326;color:white;border:3px solid white;box-shadow:0 0 0 1px #17191c88,0 3px 8px #0006;font:700 16px system-ui}
+.badges b.active{background:#ff762c;color:#17191b;z-index:1}
+.badges b.moving{box-shadow:0 0 0 6px #ff782f88,0 3px 9px #0008;z-index:2}
+#mapTools{display:flex;gap:6px;margin:9px 0;align-items:center;flex-wrap:wrap}
+#mapTools button,#board #viewButtons button{font-size:13px;padding:5px 9px;min-height:38px}
+#mapTools #expandMap{margin-left:auto}
+#mapTools #viewButtons{position:static;gap:4px}#mapTools #viewButtons button{min-width:36px}#mapTools #flatZoom{display:flex;gap:4px}
+#mapTools #flatZoom button:first-child,#mapTools #flatZoom button:nth-child(2){font-size:20px;min-width:36px}
+#board>div.expanded{position:fixed;inset:0;height:100dvh;background:#17191b;overflow:auto;z-index:500;padding:max(8px,env(safe-area-inset-top)) 8px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+#board .expanded #scene,#board .expanded #orbit{height:calc(100dvh - 295px);min-height:245px}
+#board .expanded .panel{padding:8px}
+body:has(.expanded){overflow:hidden}
+#pinMenu{display:grid;gap:8px}
+</style>
+<style>
+body:has(#plan:not([hidden])) .intro{display:none}
+#terraceTabs{margin-top:12px}
+#board .panel>.row:first-child,#viewHint{display:none}
+#board #mapGuide{margin:2px 0 10px}
+#mapGuide strong{font-size:20px;letter-spacing:-.6px}
+#mapGuide p{color:#d4d5d3;font-size:15px;line-height:1.35;margin:5px 0}
+#board #choices{display:flex;gap:8px;margin:12px 0}
+#choices button{flex:1;min-height:50px;font-weight:650;font-size:16px;padding:8px}
+#choices button.primary{background:#ff762c;color:#17191b;border:0}
+#choices button:disabled{opacity:.52}
+#board #mapTools button{min-height:43px;padding:6px 8px;font-size:14px}
+#board #mapTools #flatZoom button:nth-child(-n+2),#board #mapTools #viewButtons button:nth-child(-n+2){min-width:42px}
+#board #mapTools{gap:4px}
+#board .badges b{width:37px;height:37px;font-size:18px}
+#board .badges .preview{background:#ff762c;color:#161616;z-index:5;box-shadow:0 0 0 5px #ff782f66,0 3px 8px #0006}
+#board .badges b.old{opacity:.45}
+#pickList{display:flex;overflow:auto;gap:7px;margin:10px 0}
+#pickList button{flex:none;padding:7px 15px;min-height:44px}
+#pickList button[aria-pressed=true]{background:white;color:#1c1e1f}
+#board #sunPanel{border-top:1px solid #47494a;margin-top:12px}
+#board summary{cursor:pointer;font-weight:650;padding:13px 0}
+#board #sunPanel summary{color:#fff}
+#board #sunPanel summary span{color:#ff9657;float:right}
+#board #scene,#board #orbit{height:clamp(245px,36dvh,460px)}
+#board .expanded #scene,#board .expanded #orbit{height:calc(100dvh - 365px);min-height:210px}
+#board #orbit,#board #scene{margin:0}
+#board #drawing{padding:0}
+#board #pinBox h2{font-size:18px}
+#board #tapBar:has(#tapAction[hidden]){display:none}
+#board #statusLine{font-size:14px;color:#ffbb89;margin:5px 0}
+#statusLine:empty{display:none}
+#board #tapLens{font-size:16px}
+#board #tapAction .tapBtns label{font-size:13px}
+#board #tapBar #goScan{min-height:48px}
+@media(max-width:370px){#board #mapTools button{padding:5px;font-size:13px}#board #mapTools button:nth-child(-n+2){min-width:37px}}
+</style>
+<style>
+#board #choices #trashPoint{color:#ffbca8;background:#322723;border:1px solid #735044;display:grid;place-items:center;min-height:44px;width:46px;padding:0;flex:none}
+#trashPoint svg{width:22px;height:22px}
+#smartCard{background:#263b32;color:#edf6e9;border-radius:14px;padding:13px;margin:10px 0}
+#smartCard p,#smartCard small{color:#dbe5d8;font-size:14px;margin:5px 0}
+#smartCard .row{flex-wrap:wrap;gap:6px;margin:10px 0}
+#smartCard button{font-size:14px;min-height:44px;padding:6px 9px;flex:auto}
+#smartCard #acceptSmart{background:#c9e8af;color:#162c25;border:0}
+#modal #visionState{font-size:14px;line-height:1.25;color:#caf1b1;text-align:center}
+#undoRemoval{position:fixed;z-index:900;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,440px);display:flex;align-items:center;justify-content:space-between;background:#242a27;color:#fff;padding:6px 12px;border-radius:14px;box-shadow:0 6px 16px #0003}
+#undoRemoval button{background:none;color:#ffd2af;border:0;min-height:44px}
+#confirmTrash{background:#a6351a;color:white}
+</style>
+<div id="mapGuide"><div class="row"><strong id="headline"></strong></div><p id="promptMap"></p></div>
+<div id="mapTools"><div id="flatZoom"><button aria-label="Alejar plano" onclick="flatScale(.8)">−</button><button aria-label="Acercar plano" onclick="flatScale(1.25)">+</button><button onclick="resetFlat()">Centrar</button></div><div id="viewButtons"><button onclick="orbitZoom(.8)" aria-label="Alejar">−</button><button onclick="orbitZoom(1.25)" aria-label="Acercar">+</button><button onclick="viewHome(true)">Desde arriba</button><button onclick="viewHome(false)" title="Centrar y girar">3D</button></div><button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Sin sombras':'Ver sombras';paint()">Sin sombras</button><button id="expandMap" onclick="expandMap()">Ampliar</button></div>
+<div id="scene"><div id="floorWrap"><canvas id="floor" aria-label="Plano de la terraza con sombras y puntos de escaneo"></canvas></div><div class="badges" id="pins2"></div></div>
+
+<style>
+#tapBar{margin:9px 0 12px}
+#tapHow,#tapScale,#tapError{font-size:14px;color:#e1ded8;margin:6px 0}
+#tapAction{background:#292e31;border-radius:12px;padding:12px}
+#tapBar #tapInfo{font-size:13px;color:#dfddd6}
+#tapBar #tapLens{background:#171a1c;color:white;border:1px solid #676866;width:77px;padding:7px;margin:0}
+#tapBar label{display:flex;flex-direction:column;gap:4px;flex:none;font-size:13px}
+#tapBar #goScan{padding:10px 12px;min-height:44px;flex:1;font-size:16px;border:0;color:#171717}
+#tapBar .tapBtns{display:flex;align-items:end;gap:10px;margin:7px 0}
+#tapBar .minor{font-weight:500;min-height:34px;border:0;color:#ffe0c5;padding:3px 0;text-decoration:underline;font-size:13px}
+#tapBar #tapError{color:#ffb48a}
+#tapBar #tapError:empty{display:none}
+#tapBar #tapGps{color:#ffceab}
+</style>
+<div id="threePage" hidden>
+<div id="orbit"><canvas id="modelCanvas" aria-label="Modelo tridimensional de la terraza. Arrastra para girar y pellizca para acercar."></canvas>
+<div class="badges" id="pins3"></div><div id="compass">N</div></div>
+
+</div>
+<style>
+#board #buildSummary{background:#242b2a;color:#fff;border:1px solid #39433e;border-radius:16px;margin:10px 0;padding:0 13px}
+#board #buildSummary summary{padding:13px 0;letter-spacing:-.25px;font-size:16px}
+#buildList section{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px 30px}
+#buildList section button{min-height:42px;padding:7px 12px;color:#ffe0bd;background:#40372f;border:1px solid #8a674e;font-size:14px}
+#buildList>div{display:flex;align-items:flex-start;gap:10px;border-top:1px solid #ffffff1a;padding:9px 0}
+#buildList b{display:grid;place-items:center;min-width:21px;height:21px;border-radius:50%;background:#c9e8af;color:#213929;font-size:14px}
+#buildList .issue b{background:#ffb479;color:#422707}
+#buildList strong{font-size:15px;display:block;line-height:1.35}
+#buildList small,#buildWhen{display:block;color:#ced5cf;font-size:13px;margin:3px 0;line-height:1.35}
+#buildSummary .row{padding:5px 0 10px}
+#board #buildDone{min-height:44px;background:#fff3e5;border:0;color:#242222;font-size:14px;padding:8px 18px}
+</style>
+<details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
+<div id="smartCard" hidden aria-live="polite"></div><div id="treePlayback"></div><button hidden id="treeMode" onclick="toggleTreeHeat()">Sombra de los árboles</button><div hidden id="treeScale"><div></div><p><span>0 h</span><span>2 h</span><span>4 h</span><span>6 h o más</span></p><span id="treeReadout" role="status">Toca el plano para consultar las horas de sombra.</span></div>
+<div id="statusLine" role="status"></div>
+<div id="choices"><button id="secondary"></button><button class="primary" id="primary"></button><button id="trashPoint" hidden onclick="removePin()" aria-label="Eliminar punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 2 1h8q2 0 2-1l1-14M10 10v7m4-7v7"/></svg></button></div>
+<div id="pickList" aria-label="Mis puntos"></div>
+<div id="tapBar" hidden><p id="tapHow"></p>
+<div id="tapAction" hidden>
+<div class="row"><strong id="tapName"></strong><span id="tapInfo"></span></div>
+<div class="tapBtns"><button id="goScan" class="primary" onclick="beginAtPin()">Escanear aquí</button><label>Altura (m)<input id="tapLens" aria-label="Altura de la lente en metros" type="number" step="any" min=".05" max="5" inputmode="decimal"></label></div>
+<p id="tapScale">Puedes escanear ahora. Fija la escala una vez para calcular distancias. <button class="minor" onclick="flatTool('scale')">Fijar escala</button></p>
+<div class="row"><button id="tapGps" class="minor" onclick="locatePlan()">Revisar ubicación</button><button class="minor" onclick="discardMark()">Quitar marca</button></div><p id="tapError" role="status"></p>
+</div></div>
+<style>
+#treeBar{display:flex;gap:8px;margin:9px 0}
+#treeBar button{flex:1;min-height:44px;font-size:15px;padding:8px}
+#treeBar #treeOpen{background:#e2efd9;color:#203a28;border:none}
+#treeBar #treeCompare[aria-pressed=true]{color:#ffac73}
+#treeForm .treeIntro,#treeForm .treeField{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#treeForm .treeIntro p,#treeNote{font-size:14px;line-height:1.35}
+#treeForm .treeIntro svg{flex:none;width:110px;height:104px}
+#treePlayback:not(:empty){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0}
+#treePlayback button{min-height:44px;padding:8px 12px}
+#treePlayback .playback{margin:0;flex:1}
+#treePlayback #treeNote{font-size:13px;margin:0}
+#treeScale{font-size:13px;margin:7px 0;color:#e3e3da}
+#treeScale div{background:linear-gradient(90deg,#f6edcc,#166153);height:9px;border-radius:4px}
+#treeScale p{display:flex;justify-content:space-between;margin:3px 0}
+#treeMode{width:100%;margin:4px 0}
+#treeReadout{color:#d5ecbb;font-weight:600}
+#treeForm .treeField input{width:93px;margin:2px 0}
+#treeForm select{width:100%;margin:6px 0;font-size:16px}
+#treeForm #links:not(:empty){margin-top:14px}
+#treeForm #links p{margin:4px 0}
+#treeForm .row button{min-height:48px;flex:1}
+#treeForm #removeTree{color:#91362d}
+#treeNote{color:#c6dcb7;margin:5px 0}
+#locateMap b.treeMark{background:#547d3b;color:white}
+</style>
+<div id="treeBar"><button id="treeOpen" onclick="treeMenu()">＋ Situar árbol</button><button id="treeCompare" hidden onclick="compareTrees()">Ver sin árboles</button></div><p id="treeNote" hidden></p>
+<details id="sunPanel"><summary>Sol y sombras <span id="timeLabel"></span></summary><div class="row" id="sunHeader"></div><div class="row"><span id="result3"></span><span class="hint" id="sunInfo"></span></div>
+<p class="hint" id="legend7"></p>
+<div id="timeControls">
+<input id="minute" type="range" min="0" max="287" value="168" aria-label="Hora del día">
+<div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+
+</div>
+<div class="row"><input type="date" id="pdate" aria-label="Fecha del plano"><button onclick="todayPlan()">Ahora</button></div>
+<input id="yd" type="range" min="0" aria-label="Día del año"><div class="row times"><span>Ene</span><span>Abr</span><span>Jul</span><span>Oct</span><span>Dic</span></div>
+<div class="playback"><button id="playDay" onclick="play('Day')">▶ Día</button><button id="playYear" onclick="play('Year')">▶ Año</button></div></details>
+
+</div>
+<div id="drawing"><details id="drawPanel"><summary>Editar plano y medidas</summary>
+<div class="tools" id="tools"><button data-t="pin">Seleccionar</button><button data-t="scale">Escala</button><button data-t="wall">Muro</button><button data-t="north">Norte</button><button onclick="resetFlat()">Centrar plano</button></div>
+
+<p id="help" class="sub"></p></details></div><p class="sub" id="viewHint"></p></div>
+<aside>
+<p id="outside" hidden class="error"></p><p id="notice" role="status"></p>
+<details id="manage"><summary>Gestionar escaneos</summary><div id="pinBox"><div class="row"><h2>Escaneos</h2><select id="points" aria-label="Punto activo"></select></div>
+<div id="pinInfo"><p class="sub" id="pinState"></p>
+<div class="buttons"><button onclick="editActive()" id="editPin">Editar punto</button><button onclick="moveHere()">Mover</button><button id="sharePin" onclick="shareScan(point())">Compartir escaneo</button></div></div>
+<div class="buttons"><button onclick="flatTool('pin');startPlace('add')">Marcar en plano</button><button onclick="importPoint()">Importar JSON</button><button onclick="scanByOffset()">Introducir distancias</button></div>
+</div>
+</details><details id="settings"><summary>Plano y medidas</summary>
+<input hidden id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif,application/pdf,.pdf">
+
+<div class="buttons"><button onclick="$('upload').click()">Subir plano</button><button onclick="rectangle()">Dibujar terraza</button></div>
+<div class="row"><label>Norte desde arriba (° ↻)<input id="north" type="number" step="any"></label><label>Ancho del plano (m)<input id="widthM" type="number" min=".1" max="10000" step="any"></label></div>
+<p id="dims" class="sub"></p>
+<div class="row"><label>Altura de la cámara (m)<input id="eye" type="number" min="0" max="100" step="any"></label><button onclick="locatePlan()">Ubicación</button></div><p class="sub" id="where"></p>
+<div id="legacy"></div></details>
+<details id="wallSettings"><summary id="wallTitle">Muros y obstáculos</summary>
+<label>Altura del nuevo muro (m)<input id="wallH" type="number" value="2.5" min=".1" max="500" step=".1"></label>
+<div class="buttons"><button onclick="flatTool('wall')">Dibujar muro</button><button id="undo" onclick="plan.walls.pop();refresh()">Deshacer muro</button></div>
+<div id="walls"></div>
+<div id="projection">
+<label class="flag"><input id="project" type="checkbox">Proyectar horizonte del punto activo</label>
+<label id="distanceLabel">Distancia aproximada a los obstáculos (m)<input type="number" id="distance" min=".2" max="500" step=".1"></label>
+
+<label class="flag"><input id="trace3" type="checkbox">Mostrar perfil en 3D</label>
+<label class="flag"><input id="roof3" type="checkbox">Incluir posibles cubiertas en este punto</label>
+<p id="roofHint" class="sub"></p></div></details>
+<details id="precision"><summary id="precisionTitle">Precisión del modelo</summary>
+<p id="prTip" class="sub"></p>
+<label class="flag"><input id="useFit" type="checkbox">Añadir muros estimados donde falten</label>
+<p id="prStatus" class="sub"></p>
+<details><summary>Cómo colocar el móvil</summary>
+<p class="sub">Mide sobre suelo nivelado. Para B, desplázate hacia el este o el oeste. Para C, hacia el norte o el sur. Separa los puntos 1–2 m si hay espacio. Añade D y E para contrastar resultados.</p>
+<p class="sub">Gira lentamente en el mismo sitio con la cámara 1×. Mantén el borde del muro y el cielo en pantalla. Elige un tramo donde veas el mismo muro desde varios puntos. Si la cámara capta otro edificio al fondo, usa Editar · Corregir ángulos · Visor. Evita reflejos y barandillas metálicas cerca de la brújula.</p>
+<p class="sub">Para un murete bajo, baja la lente por debajo de su borde y anota la nueva altura. También puedes introducir ángulos negativos en Editar.</p></details>
+
+<label>Rumbo perpendicular al muro norte (° desde el norte, sentido horario)<input id="prHeading" type="number" step="1" min="0" max="359"></label>
+
+<div id="prResults"></div>
+<details id="prManual"><summary>Completar o corregir medidas</summary><p class="sub">Para un lado abierto, indica la distancia al borde y altura 0. Deja en blanco para usar la estimación. No se altera el escaneo.</p><div id="prManualRows"></div><button class="full" onclick="applyPrManual()">Aplicar medidas</button></details>
+<details><summary>Comprobar el ajuste</summary><p class="sub">Compara las medidas reales con la estimación automática. El error angular expresa el desacuerdo entre puntos. Con solo dos lecturas no hay una tercera comprobación independiente.</p><div id="prAudit"></div></details>
+
+<div class="buttons"><button id="prExport" onclick="prReport()">Compartir resultados</button></div>
+</details>
+<details><summary>Compartir y copias</summary>
+<p class="sub">El modelo se guarda en este navegador. La copia completa incluye el plano, las coordenadas y las mediciones. Compártela solo con personas de confianza.</p>
+<div class="buttons"><button onclick="backup()">Descargar copia</button>
+<button onclick="document.getElementById('restoreFile').click()">Importar copia</button>
+<input hidden id="restoreFile" type="file" accept=".json,application/json"></div>
+
+<div id="history7"></div>
+<button onclick="removePin()" id="removePoint">Eliminar punto activo</button>
+</details>
+</aside></div></section>
+<div id="annualView" hidden>
+<div class="row"><select id="annualSelect" aria-label="Punto para luz anual"></select><button id="shareYear" onclick="shareScan(point())">Compartir escaneo</button></div>
+<p id="annualNote" class="sub" style="margin:10px 0"></p><button id="coverYear" onclick="coverEditor()">Árbol o cubierta</button>
+<section class="panel"><div class="row"><h2>Sol directo durante el año</h2><div class="legend"><span style="--c:#ff882f">Sol</span><span style="--c:#51606c">Sombra</span><span style="--c:#262b30">Noche</span><span style="--c:#91877b">Sin medir</span><span id="leafLegend" style="--c:#7bb78b">Luz filtrada</span></div></div>
+<div class="plot"><div class="hours" id="hours"></div><canvas id="chart" width="1464" height="576" aria-label="Mapa anual por día y hora. Usa el selector de fecha para consultar un día."></canvas></div><div class="months" id="months"></div><p class="sub">Toca un día del mapa para ver sus horas de sol. Hora local del móvil.</p></section>
+<div class="details"><section class="box"><div class="row"><h2 id="day"></h2><input id="date" type="date" aria-label="Fecha"></div><div class="big" id="total"></div><div class="bar" id="bar"></div><div class="row times"><span>00 h</span><span>06 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div><div id="windows"></div></section>
+<section class="box"><h2 id="title"></h2><p id="summary" style="margin:12px 0"></p><p id="coverage" class="sub"></p><button id="review" onclick="edit()">Revisar obstáculos</button></section></div>
+</div><footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. Los datos se guardan en este navegador. <span id="saveError"></span></footer></main>
+<style>
+#coverEdit h3{margin:12px 0 4px;font-size:21px;letter-spacing:-.6px}
+#coverEdit p{margin:4px 0 12px;font-size:14px}
+#coverTypes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#coverTypes button{display:block;font-size:15px;text-align:left;line-height:1.2;padding:11px 9px;border-radius:13px;font-weight:650}
+#coverTypes small{display:block;color:#68635b;font-size:12px;font-weight:400;margin-top:5px}
+#coverTypes button[aria-pressed=true],#leafMonths button[aria-pressed=true]{background:#222827;color:white;border-color:#222827;box-shadow:inset 0 -3px #ff7121}
+#coverTypes [aria-pressed=true] small{color:#f3e8dd}
+#canopy{margin:16px 0 0;font-size:15px}
+#canopy select{display:block;margin:6px 0;width:100%;font-size:16px}
+#leafMonths{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+#leafMonths button{min-height:42px;padding:2px;font-size:13px}
+#coverActions{position:sticky;bottom:-15px;display:flex;gap:8px;padding:12px 0 8px;background:#faf8f2}
+#coverActions button{min-height:48px}
+#saveCover{flex:1}
+#board #choices button{font-size:15px}
+#coverYear{margin:0 0 12px}
+#modal #scount{font-size:13px}
+#modal #ring{display:flex;align-items:center;justify-content:center;flex-direction:column}
+#ring small{color:white;letter-spacing:0;font-size:13px}
+</style>
+<div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
+<script>
+
+const $=id=>document.getElementById(id), modal=$('modal'), rad=Math.PI/180, {sin,cos,atan2,asin}=Math,wrap=a=>(a%360+360)%360, pad=n=>String(n).padStart(2,'0'), fmt=i=>pad(Math.floor(i/12))+':'+pad(i%12*5), now=new Date(), Y=now.getFullYear(), names='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' '), colors=['#262b30','#51606c','#ff882f','#91877b','#7bb78b']
+const iso=d=>Y+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), idx=d=>Math.round((Date.UTC(Y,d.getMonth(),d.getDate())-Date.UTC(Y,0,1))/86400000), N=idx(new Date(Y,11,31))+1
+const demo={lat:40.4168,lon:-3.7038,demo:true,low:[90,90,90,90,65,41,24,16,11,10,9,32,32,32,14,16,25,29,39,55,90,90,90,90],high:Array(24).fill(90)}
+let data=structuredClone(demo),draft,days,selected=idx(now),base=document.createElement('canvas'),sector=12,roof=false,stream,session=0
+try{data=JSON.parse(localStorage.florviaLight||'null')||data}catch{}
+function dayAt(i){return new Date(Y,0,i+1,12)}
+function solar(i,p,instant){
+ const date=dayAt(i),lat=p.lat*rad, g=2*Math.PI*i/N,
+ eq=229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g)),
+ dec=.006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g),
+ offset=date.getTimezoneOffset(),states=[]
+ for(let t=instant==null?0:instant*5;t<1440;t+=5){
+ const h=((t+2.5+eq+4*p.lon+offset)/4-180)*rad,el=asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(h))/rad
+ if(instant==null&&el<=0){states.push(0);continue}
+ const az=wrap(180+atan2(sin(h),cos(h)*sin(lat)-Math.tan(dec)*cos(lat))/rad),k=Math.round(az/15)%24
+ if(instant!=null)return {az,el}
+ states.push(p.pin!==undefined?exposure(p.pin,az,el,date.getMonth()):el>=p.high[k]?1:p.low[k]==null?3:el>p.low[k]?2:1)
+ }
+ return states
+}
+const duration=n=>Math.floor(n/12)+' h '+pad(n%12*5)+' min', count=(a,v)=>a.filter(x=>x===v).length
+function render(){
+
+ const profile=pointProfile(point())
+ $('review').hidden=true
+ $('shareYear').hidden=!point()?.scan||profile.demo
+ $('annualNote').textContent=point()?'Muros y perfil del punto activo · '+point().eye+' m sobre el suelo.':'Selecciona una posición en Mi terraza para calcular la luz.'
+ $('coverYear').hidden=$('shareYear').hidden
+ $('leafLegend').hidden=!trees().length&&!['evergreen','deciduous','awning'].includes(point()?.cover?.type)
+ if(trees().length)$('annualNote').textContent+=' Incluye los árboles del plano. El verde indica posible luz filtrada.'
+ if(linkedTree(point()))$('annualNote').textContent+=' La copa se calcula según su posición en el plano.'
+ else if(point()?.cover)$('annualNote').textContent+=' '+coverInfo(point().cover)
+ $('hours').innerHTML=Array.from({length:7},(_,i)=>'<span>'+pad(i*4)+':00</span>').join('')
+ $('months').innerHTML=names.map((m,i)=>'<button aria-label="'+m+'" onclick="choose('+idx(new Date(Y,i,15))+')">'+(innerWidth<620?m[0]:m)+'</button>').join('')
+ days=Array.from({length:N},(_,i)=>solar(i,profile))
+ base.width=N*4;base.height=576
+ const c=base.getContext('2d')
+ days.forEach((a,i)=>a.forEach((v,t)=>{c.fillStyle=colors[v];c.fillRect(4*i,t*2,4,2)}))
+ c.fillStyle='#ffffff21';for(let t=0;t<576;t+=96)c.fillRect(0,t,N*4,2)
+ for(let m=1;m<12;m++)c.fillRect(idx(new Date(Y,m,1))*4,0,2,576)
+ $('date').min=Y+'-01-01';$('date').max=Y+'-12-31'
+ choose(selected)
+}
+function choose(i){
+ selected=Math.max(0,Math.min(N-1,i))
+ const d=dayAt(selected),a=days[selected],ctx=$('chart').getContext('2d'),missing=count(a,3)
+ $('chart').width=base.width;ctx.drawImage(base,0,0);ctx.fillStyle='#fff';ctx.fillRect(selected*4,0,4,576)
+ $('date').value=iso(d);$('day').textContent=selected===idx(now)?'Hoy':d.getDate()+' '+names[d.getMonth()]
+ Array.from($('months').children).forEach((b,j)=>b.classList.toggle('on',j===d.getMonth()))
+ $('total').textContent=(missing||count(a,4)?'≥ ':'')+duration(count(a,2))
+ let ranges=[],bar=''
+ for(let j=0;j<a.length;){let end=j+1;while(a[j]===a[end])end++
+ if(a[j]===2)ranges.push(fmt(j)+'–'+fmt(end))
+ bar+='<span style="flex:'+(end-j)+';background:'+colors[a[j]]+'"></span>';j=end}
+ $('bar').innerHTML=bar;$('windows').textContent=(ranges.length?ranges.join('  ·  '):'Sin sol directo confirmado')+(missing?' · Sin medir '+duration(missing):'')
+ if(count(a,4))$('windows').textContent+=' · Posible luz filtrada '+duration(count(a,4))
+ $('title').textContent='Perfil de '+names[d.getMonth()].toLowerCase()+'.'
+ let month=days.filter((_,j)=>dayAt(j).getMonth()===d.getMonth()),mean=v=>Math.round(month.reduce((s,x)=>s+count(x,v),0)/month.length)
+ $('summary').textContent='Media diaria de '+duration(mean(2))+' de sol directo y '+duration(mean(1))+' de sombra.'+(mean(3)?' Quedan '+duration(mean(3))+' sin medir al día.':'')
+
+ if(mean(4))$('summary').textContent+=' Posible luz filtrada durante '+duration(mean(4))+' al día.'
+ $('coverage').textContent=point()?.scan?(24-count(point().scan.low,null))+' de 24 direcciones medidas · '+geom.length+' muros en el modelo.':'Estimación según la geometría disponible.'
+}
+$('date').onchange=e=>{if(e.target.value&&e.target.validity.valid)choose(idx(new Date(e.target.value+'T12:00:00')))}
+function pick(e){let r=$('chart').getBoundingClientRect();choose(Math.floor((e.clientX-r.left)*N/r.width))}
+$('chart').onpointerdown=pick;$('chart').onpointermove=e=>{if(e.buttons)pick(e)}
+function show(title,html){
+ modal.className=""
+ modal.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="Cerrar" onclick="closeModal()">✕</button></div>'+html
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function closeModal(){
+ if((prDraft?.fresh||$('coverEdit')&&prDraft)&&draft.low.some(v=>v!=null)&&!confirm('¿Descartar el nuevo escaneo? Los puntos anteriores se conservarán.'))return
+ endVision();prDraft=null;stop();modal.close();modal.className=''
+}
+modal.oncancel=e=>{e.preventDefault();closeModal()}
+function gps(){
+ let msg=$('gpsmsg');msg.textContent='Buscando ubicación…'
+ if(!navigator.geolocation){msg.textContent='Introduce las coordenadas manualmente.';return}
+ navigator.geolocation.getCurrentPosition(p=>{if(msg!==$('gpsmsg'))return;$('lat').value=p.coords.latitude.toFixed(5);$('lon').value=p.coords.longitude.toFixed(5);msg.textContent='Ubicación actualizada · precisión ±'+Math.round(p.coords.accuracy)+' m'},()=>msg.textContent='No hay acceso al GPS. Introduce las coordenadas manualmente.',{timeout:12000})
+}
+let tilt=null,bearing=null,absolute=false,camMode=false
+// Estimate the continuous sky opening along the optical axis. Keep the
+// camera's full vertical field of view, independent of preview cropping.
+const strip=document.createElement('canvas')
+strip.width=15;strip.height=160
+const pixels=strip.getContext('2d',{willReadFrequently:true})
+let sweepTimer,lastHeading=0,roll=0,historyBins=[],paused=false,previous=null
+function opening(source,pitch,fov){
+ const w=source.videoWidth||source.width,h=source.videoHeight||source.height
+ pixels.drawImage(source,w*.465,0,w*.07,h,0,0,15,160)
+ const rgba=pixels.getImageData(0,0,15,160).data,rows=[]
+ for(let y=0;y<160;y++){
+  let votes=0
+  for(let x=0;x<15;x++){
+   const k=4*(15*y+x),r=rgba[k],g=rgba[k+1],b=rgba[k+2]
+   const blue=b>104&&b>r*1.14&&b>=g*1.025&&g>r*.98
+   const cloud=Math.min(r,g,b)>166&&Math.max(r,g,b)-Math.min(r,g,b)<37&&b>=r-10
+   if(blue||cloud)votes++
+  }
+  rows.push(votes>=9)
+ }
+ const angle=y=>pitch+Math.atan((1-y/80)*Math.tan(fov*rad/2))/rad
+ let top=0,end=0,start=-1,miss=0
+ for(let y=0;y<160;y++){
+  if(rows[y]){
+   if(start<0)start=y
+   miss=0
+   if(y+1-start>end-top){top=start;end=y+1}
+  }else if(++miss>2)start=-1
+ }
+ if(end-top<10||angle(top)<2)return null
+ if(end>=158&&angle(end)>3)return {down:true}
+ return {low:Math.max(0,Math.round(angle(end))),high:top<3?90:Math.min(90,Math.round(angle(top))),top,end}
+}
+function progressScan(){
+ const n=24-count(draft.low,null)
+ $('scount').textContent=n+' / 24'+(prDraft?' · '+draft.fine.filter(Number.isFinite).length+' finas':'')
+ $('track').innerHTML=draft.low.map((lo,k)=>'<i class="'+(lo!=null?'filled ':'')+(sector===k?'current':'')+'"></i>').join('')
+ $('finish').disabled=!n&&!(prDraft?.turnDone&&prDraft.fresh)
+ if(prDraft){
+ const pct=prDraft.turnDone?100:Math.min(99,Math.floor((prDraft.swept||0)/3.6))
+ $('percent').textContent=pct+'%';$('arc').setAttribute('stroke-dasharray',pct+' 100')
+ $('scount').textContent=n+' / 24 medidas'
+ }
+}
+function sweep(){
+ const v=$('vid'),msg=$('guide')
+ if(!v||!msg||paused||!camMode)return
+ $('band').hidden=true
+ if(v.readyState<2||!v.videoWidth){msg.textContent='Esperando cámara…';return}
+ if(bearing==null||tilt==null||performance.now()-lastHeading>2200){
+ msg.textContent='Esperando brújula e inclinación. Si no responden, revisa los permisos o usa el modo manual.';return}
+ sector=Math.round(bearing/15)%24
+ progressScan()
+ if(v.videoWidth>v.videoHeight&&innerWidth>innerHeight||Math.abs(roll)>18){msg.textContent='Mantén el móvil en vertical, sin inclinarlo hacia los lados.';return}
+ if(tilt>=-10&&tilt<4)sampleScene(v)
+ if(tilt<4||tilt>65){msg.textContent=tilt<4?'Apunta un poco hacia arriba, unos 25°.':'Baja el móvil hasta ver el horizonte.';return}
+ const time=performance.now(),fast=previous&&Math.abs(wrap(bearing-previous.b+180)-180)>Math.max(6,(time-previous.t)*.043)
+ previous={b:bearing,t:time}
+ if(fast){msg.textContent='Gira más despacio.';return}
+ sampleScene(v)
+ const sample=opening(v,tilt,+$('fov').value)
+ if(!sample){msg.textContent='Si algo tapa el cielo, sigue girando. Al terminar podrás indicar qué había arriba.';return}
+ if(sample.down){msg.textContent='Baja un poco el móvil hasta ver el horizonte.';return}
+ const band=$('band')
+ band.hidden=false;const height=Math.min(v.clientHeight,v.clientWidth*v.videoHeight/v.videoWidth);band.style.top=((v.clientHeight-height)/2+sample.top*height/160)+"px";band.style.height=(sample.end-sample.top)*height/160+"px"
+ captureFine(sample)
+ let bin=historyBins[sector]
+ if(bin.length&&time-bin.at(-1).time>1500)bin.length=0
+ bin.push({...sample,time});if(bin.length>5)bin.shift()
+ if(bin.length<3){msg.textContent='Detectando el borde del cielo…';return}
+ const median=key=>bin.map(x=>x[key]).sort((a,b)=>a-b)[Math.floor(bin.length/2)]
+ const lo=median('low'),hi=median('high')
+ if(bin.filter(x=>Math.abs(x.low-lo)<=7&&Math.abs(x.high-hi)<=9).length<3){msg.textContent='Borde irregular. Gira más despacio.';return}
+ draft.low[sector]=lo;draft.high[sector]=hi
+ progressScan()
+ const next=draft.low.findIndex(x=>x==null)
+ if(prDraft){
+ if(next<0){msg.textContent='Ya se han medido las 24 direcciones. Puedes finalizar el escaneo.';return}
+ msg.textContent='Sigue girando despacio. '+(draft.low.filter(Number.isFinite).length>17?'Falta medir hacia '+dir(next)+'.':'Mantén el cielo y los obstáculos a la vista.')
+ return
+ }
+ msg.textContent=next<0?(prDraft?'Vuelta completa. Guarda el punto.':'¡Vuelta completa! Ya puedes ver el año.'):('Horizonte '+lo+'°'+(hi<90?' · Techo '+hi+'°':'')+' · Sigue girando. Falta '+next*15+'° '+dir(next)+'.')
+}
+function reviewScan(){roof=false;scanner(false)}
+function autoScan(){
+ stop();if(prDraft)prDraft.heading=null;const token=session;camMode=true;tilt=bearing=null;absolute=false;paused=false;previous=null
+ historyBins=Array.from({length:24},()=>[])
+ show(prDraft?'Escaneo · '+letter(prDraft.i):'Escaneo automático',`<div class="view live"><video id="vid" autoplay muted playsinline></video><div id="band" hidden></div><span class="read" id="read">Esperando sensores…</span></div>
+ <div class="row" style="margin:12px 0"><strong id="scount"></strong><div id="track"></div></div>
+ <p id="guide">Permite el acceso a la cámara y al movimiento.</p>
+ <div class="row"><button id="pause" onclick="toggleScan()">Pausar</button><button class="primary" style="flex:1" id="finish" onclick="save()">${prDraft?.fresh?"Situar en el mapa":prDraft?"Guardar punto "+letter(prDraft.i):"Ver año y guardar"}</button></div>
+ <p class="sub">Gira despacio desde la maceta, con el móvil vertical y la cámara unos 25° hacia arriba. La línea naranja indica el cielo detectado. Si falta un sector, vuelve a pasar por él.</p>
+ <button class="full" onclick="reviewScan()">Revisar o medir a mano</button>
+ <details><summary>Ajustes de cámara</summary><label>Campo de visión vertical estimado (°)<input id="fov" type="number" min="40" max="120" value="70" onchange="this.value=Math.min(120,Math.max(40,+this.value||70));historyBins=Array.from({length:24},()=>[])"></label><p class="sub">Usa la cámara 1×. Si cambias el ángulo, repite la vuelta. Los muros claros y los reflejos pueden confundirse con el cielo. Comprueba los techos fuera de plano.</p></details>`)
+ if(prDraft){liveStyle();startVision()}
+ progressScan()
+ startLive(token)
+}
+function toggleScan(){
+ if(!camMode)return autoScan()
+ if(prDraft)prDraft.heading=null
+ paused=!paused;$('pause').textContent=paused?'Continuar':'Pausar'
+ if(paused)$('guide').textContent='En pausa. Puedes revisar las medidas o guardar el resultado.'
+}
+async function startLive(token){
+ let permission
+ try{permission=window.DeviceOrientationEvent?.requestPermission?.()?.catch(()=>false)}catch{}
+ for(let type of ['deviceorientationabsolute','deviceorientation'])window.addEventListener(type,orientation)
+ try{
+ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})
+ if(token!==session){s.getTracks().forEach(t=>t.stop());return}
+ stream=s
+ if(s.getVideoTracks()[0].getSettings?.().facingMode==='user')throw Error('front')
+ $('vid').srcObject=s;await $('vid').play()
+ if(token!==session)return
+ sweepTimer=setInterval(sweep,100)
+ }catch(e){if(token===session){stop();$('pause').textContent='Reintentar';$('guide').textContent=e.message==='front'?'Usa un móvil con cámara trasera.':'Cámara no disponible. Revisa los permisos o mide a mano.'}}
+}
+
+function orientation(e){
+ if(!camMode||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return
+ if(absolute&&!e.absolute&&!Number.isFinite(e.webkitCompassHeading))return
+ lastHeading=performance.now();roll=e.gamma
+ const b=e.beta*rad,g=e.gamma*rad,a=e.alpha*rad
+ tilt=Math.round(asin(-cos(b)*cos(g))/rad)
+ if(Number.isFinite(e.webkitCompassHeading))bearing=wrap(e.webkitCompassHeading)
+ else if(e.absolute&&e.alpha!=null){absolute=true;bearing=wrap(atan2(-cos(a)*sin(g)-sin(a)*sin(b)*cos(g),-sin(a)*sin(g)+cos(a)*sin(b)*cos(g))/rad)}
+ else if(!absolute)bearing=null
+ trackTurn()
+ if(!$('read'))return
+ $('read').textContent=(bearing==null?'Sin rumbo':Math.round(bearing)+'° '+dir(Math.round(bearing/15)%24))+' · altura '+tilt+'°'
+ if(!$('auto'))return
+ if($('auto').checked){$('angle').value=Math.max(0,tilt);updateAngle()}
+ if(bearing!=null&&$('follow').checked&&tilt<80){let k=Math.round(bearing/15)%24;if(k!==sector){sector=k;grid()}}
+}
+function stop(){
+ clearInterval(sweepTimer);session++;camMode=false;stream?.getTracks().forEach(t=>t.stop());stream=null
+ for(let type of ['deviceorientationabsolute','deviceorientation'])window.removeEventListener(type,orientation)
+}
+window.addEventListener('pagehide',()=>{stop();endVision()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&camMode){stop();if($('guide')){$('guide').textContent='Cámara pausada.';$('pause').textContent='Reabrir'}if($('warn'))$('warn').textContent='Cámara pausada. Pulsa Reabrir cámara para continuar.'}})
+function dir(k){return ['N','NE','E','SE','S','SO','O','NO'][Math.round(k/3)%8]}
+function grid(){
+ $('grid').innerHTML=draft.low.map((lo,k)=>{let v=roof?draft.high[k]:lo;return '<button class="'+(k===sector?'active ':'')+(v!=null?'done':'')+'" onclick="selectSector('+k+')">'+(k%3===0?dir(k):k*15+'°')+'<br>'+(v==null?'—':v+'°')+'</button>'}).join('')
+ $('target').textContent=dir(sector)+' · '+sector*15+'°'+(!roof&&draft.low[sector]!=null?' ✓':'')
+ $('progress').textContent=(24-count(draft.low,null))+'/24'
+ $('hint').textContent=roof?'Apunta al borde inferior del techo. Por encima de ese ángulo habrá sombra. 90° significa sin techo.':'Apunta al borde superior del obstáculo. Si ves cielo hasta el horizonte, marca 0°. Pared completa, 90°.'
+ $('type').textContent=roof?'Medir horizonte':'Medir techo'
+}
+function selectSector(k){sector=k;$('follow').checked=false;if(!$('auto').checked){$('angle').value=(roof?draft.high[k]:draft.low[k])??0;updateAngle()}grid()}
+function updateAngle(){$('degrees').textContent=$('angle').value+'°'}
+function record(v){
+ const measured=sector;
+ if(prDraft&&!roof)for(let k=-2;k<=2;k++)draft.fine[(sector*5+k+120)%120]=null
+ ;(roof?draft.high:draft.low)[sector]=v
+ if(!$('follow').checked||bearing==null){selectSector((sector+1)%24)}
+ else grid()
+ $('warn').textContent=count(draft.low,null)===0?'Horizonte completo. Revisa la cubierta si la hay.':(v==null?'Borrado':measured*15+'° · '+v+'° guardado. Gira a la siguiente dirección.')
+}
+async function scanner(camera){
+ stop();const token=session;camMode=camera;tilt=bearing=null;absolute=false
+ show(prDraft?'Perfil · '+letter(prDraft.i):'Perfil del cielo',`<div class="view" ${camera?'':'hidden'}><video id="vid" autoplay muted playsinline></video><span class="aim">+</span><span class="read" id="read">Esperando sensores…</span></div>
+ <div class="row" style="margin-top:10px"><strong id="target"></strong><small id="progress"></small><button id="type" onclick="roof=!roof;if($('follow').checked)grid();else selectSector(sector)"></button></div>
+ <p class="sub" id="hint"></p><div id="warn" role="status" class="error"></div>
+ <div ${camera?'':'hidden'}><div class="row"><label><input id="follow" style="width:auto" type="checkbox" ${camera?'checked':''}> Brújula</label><label><input id="auto" style="width:auto" type="checkbox" ${camera?'checked':''}> Inclinación</label></div></div>
+ <div class="row"><strong id="degrees">0°</strong><input aria-label="Altura" type="range" min="0" max="90" id="angle" value="0" oninput="$('auto').checked=false;updateAngle()"></div>
+ <div class="row"><button onclick="record(0)">0°</button><button style="flex:1" class="primary" onclick="record(+$('angle').value)">Marcar</button><button onclick="record(90)">90°</button></div>
+ <div class="row"><button onclick="record(roof?90:null)">Borrar punto</button><button onclick="save()">${prDraft?.fresh?"Situar en el mapa":prDraft?"Guardar punto "+letter(prDraft.i):"Ver año y guardar"}</button></div>
+ <div class="grid" id="grid"></div>
+ <p class="sub">Mide cada 15° desde el norte en sentido horario. Toca una casilla para fijar el rumbo manualmente. Desliza para ajustar la altura. Los huecos quedan sin medir.</p>
+ <button class="full" onclick="scanner(true)">${camera?'Reabrir cámara':'Usar cámara'}</button>`)
+ grid()
+ if(!camera){selectSector(sector);return}
+ let access
+ try{access=window.DeviceOrientationEvent?.requestPermission?.()?.catch(()=>false)}catch{}
+ for(let type of ['deviceorientationabsolute','deviceorientation'])window.addEventListener(type,orientation)
+ setTimeout(()=>{if(token===session&&camMode&&(tilt==null||bearing==null)){
+ if(tilt==null)$('auto').checked=false
+ if(bearing==null)$('follow').checked=false
+ $('warn').textContent='Sin orientación completa. Selecciona la dirección en la cuadrícula y ajusta la altura si hace falta.'}},4500)
+ try{
+ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+ if(token!==session){s.getTracks().forEach(t=>t.stop());return}
+ stream=s;$('vid').srcObject=s;await $('vid').play()
+ }catch{if(token===session){$('warn').textContent='Cámara no disponible. Revisa los permisos o usa el modo manual.';$('vid').parentElement.hidden=true}}
+}
+function save(){
+ if(!(prDraft?.turnDone&&prDraft.fresh)&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent='Marca al menos una dirección del horizonte.';return}
+ if(analyzer&&analyzer.owner===prDraft)return waitVision()
+ if(prDraft&&(draft.low.includes(null)||draft.high.some(v=>v<90))){
+ if(targetPin?.cover)prDraft.cover=targetPin.cover
+ return coverEditor(true)
+ }
+ if(prDraft?.fresh)return locateScan()
+ if(prDraft)return savePr()
+}
+const example=()=>({w:1200,h:790,metres:12,north:0,eye:1,lat:data.lat,lon:data.lon,example:true,points:[{x:630,y:421,scan:structuredClone(data),distance:5,project:false}],active:0,walls:[{a:{x:120,y:665},b:{x:1080,y:665},h:2.4},{a:{x:120,y:145},b:{x:120,y:665},h:3.3},{a:{x:1080,y:145},b:{x:1080,y:665},h:2.8},{a:{x:120,y:145},b:{x:1080,y:145},h:3}]})
+let plan=example(),img=null,action='pin',first=null,animation=null,pendingPin=null,selectedScan=null,storeDB
+const point=()=>plan.points[plan.active],floor=$('floor'),ctx=floor.getContext('2d')
+function notice(s){$('notice').textContent=s}
+async function decode(url){const im=new Image();im.src=url;await im.decode();return im}
+async function uploadPlan(file){
+ if(!file)return
+ pausePlan();notice('Preparando plano…')
+ try{
+ let canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+ if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
+ const pdf=await import('./pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',location.href).href
+ const doc=await pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise
+ let num=doc.numPages===1?1:Number(prompt('Número de página (1–'+doc.numPages+')','1'))
+ if(!Number.isInteger(num)||num<1||num>doc.numPages){notice('Página sin seleccionar.');await doc.destroy();return}
+ const page=await doc.getPage(num),v=page.getViewport({scale:1}),viewport=page.getViewport({scale:2200/Math.max(v.width,v.height)})
+ canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:c,viewport}).promise;await doc.destroy()
+ }else{
+ const url=URL.createObjectURL(file)
+ try{let im=await decode(url),f=2200/Math.max(im.width,im.height);canvas.width=im.width*f;canvas.height=im.height*f;c.fillStyle='white';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(im,0,0,canvas.width,canvas.height)}finally{URL.revokeObjectURL(url)}
+ }
+ const image=canvas.toDataURL('image/jpeg',.92),back=await decode(image)
+
+ if(plan.image&&!confirm('¿Cambiar la imagen de fondo? Se mantienen las marcas y los muros. Revisa su alineación y la escala.')){notice('');return}
+ if(plan.example){plan.walls=[];clearDemo()}
+ const restore=holdBaselines(),x=canvas.width/plan.w,y=canvas.height/plan.h
+ mapCoords(p=>pos(p.x*x,p.y*y))
+ img=back;plan.image=image;plan.w=canvas.width;plan.h=canvas.height
+ if(!plan.points.length&&!plan.walls.length&&!trees().length)plan.metres=null
+ plan.provisional=true;restore()
+ resetFlat();notice('');tool('pin');refresh()
+ }catch(e){console.error(e);notice('No se pudo abrir el archivo. Prueba con una imagen JPG, PNG o un PDF sin contraseña.')}
+}
+$('upload').onchange=e=>{uploadPlan(e.target.files[0]);e.target.value=''}
+function tool(t){
+ if(t!=='pin')placement=null
+ if(t!=='pin')adjustingPin=null
+ pausePlan();first=null;action=t
+ document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('chosen',b.dataset.t===t))
+ $('help').textContent={pin:'Toca una letra para elegir un punto o mantenla pulsada para moverlo.',scale:'Marca los dos extremos de una distancia conocida para fijar la escala.',wall:'Toca los extremos del muro. Cada segmento tiene su propia altura.',north:'Toca un origen y después otro punto en dirección al norte.',move:'Toca la nueva posición del punto seleccionado.'}[t]
+ tapPanel();paint()
+}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tool(b.dataset.t))
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+function mapTap(p,i=-1){
+ pausePlan()
+ if(action==='pin'){
+ notice('')
+ if(i>=0){selectMarker(i);return}
+ if(adjustingPin&&adjustingPin===point()&&!adjustingPin.scan){Object.assign(adjustingPin,p);refresh();return}
+ adjustingPin=null
+ if(i<0){
+ const eye=point()?.eye??plan.eye
+ if(plan.example){if(plan.walls.every((w,j)=>w.h===example().walls[j]?.h))plan.walls=[];clearDemo();plan.provisional=true}
+ i=plan.points.length;adjustingPin=basePin(null,{...p,eye,marked:true});plan.points.push(adjustingPin)
+ }
+ plan.active=i;selectedScan=point().scan?point():null;refresh();return
+ }
+ if(action==='move'){const restore=holdBaselines(),origin=point()===scans()[0];Object.assign(point(),p,{unplaced:false,measured:false,marked:true});if(origin)restore();first=null;action='pin';refresh();return}
+ if(!first){first=p;$('help').textContent='Ahora toca '+(action==='north'?'un punto hacia el norte.':'el otro extremo.');paint();return}
+ let a=first,len=dist(a,p);if(len<3){notice('Separa los dos puntos.');return}
+ notice('')
+ if(action==='scale'){
+ const length=Number((prompt('Distancia real en metros','3')||'').replace(',','.'))
+ if(length>0&&length<10000){const restore=holdBaselines();plan.metres=plan.w*length/len;plan.provisional=false;restore()}
+ else{tool('scale');return}
+ }else if(action==='north')plan.north=wrap(Math.round(atan2(p.x-a.x,a.y-p.y)/rad))
+ else {if(plan.example){clearDemo();plan.walls=[]}plan.walls.push({a,b:p,h:clamp('wallH',.1,500,2.5)})}
+ tool(action==='wall'?'wall':'pin');refresh()
+}
+function clamp(id,min,max,d){let el=$(id);return el.value!==''&&Number.isFinite(+el.value)?Math.max(min,Math.min(max,+el.value)):d}
+
+$('north').onchange=()=>{plan.north=wrap(+$('north').value);refresh()}
+$('eye').onchange=()=>{const eye=clamp('eye',0,100,1);if(point())point().eye=eye;else plan.eye=eye;refresh()}
+$('widthM').onchange=()=>{const restore=holdBaselines();plan.metres=clamp('widthM',.1,10000,plan.metres);plan.provisional=false;restore();refresh()}
+$('distance').onchange=()=>{point().distance=clamp('distance',.2,500,5);refresh()}
+for(const [id,key] of [['project','project'],['trace3','trace'],['roof3','roof']])$(id).onchange=()=>{if(point())point()[key]=$(id).checked;refresh()}
+$('points').onchange=$('annualSelect').onchange=e=>setPoint(+e.target.value)
+$('prHeading').onchange=()=>{plan.heading=wrap(Math.round(+$('prHeading').value));refresh()}
+$('useFit').onchange=()=>{plan.autoFit=$('useFit').checked;refresh()}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view))
+function locatePlan(){
+ pausePlan();show('Ubicación del plano',`<button class="full" onclick="gps()">Usar mi ubicación</button><p class="sub" id="gpsmsg">Usa la zona horaria del dispositivo.</p><form id="placeForm"><div class="row"><label>Latitud<input type="number" step="any" min="-90" max="90" value="${plan.lat}" required id="lat"></label><label>Longitud<input type="number" step="any" min="-180" max="180" value="${plan.lon}" required id="lon"></label></div><button class="full primary">Guardar ubicación</button></form>`)
+ $('placeForm').onsubmit=e=>{e.preventDefault();plan.lat=+$('lat').value;plan.lon=+$('lon').value;closeModal();refresh();if($('plan').hidden)render()}
+}
+let view='flat',geom=[],pr={pts:[],heading:0,manual:[]},prDraft=null,prFits=[],prBounds=[],fineSet=[],initialized=false,cacheHeat=null
+const idbResult=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+const base3={eastSpan:6,northSpan:4,nWall:2.6,eWall:.9,wWall:2.2,sWall:0,cx3:3,cz3:2,eye3:1.2,range3:5,cast3:true,trace3:true,roof3:false}
+const letter=i=>letters[i]||String(i+1)
+const scans=()=>plan.points.filter(p=>p.scan&&!p.scan.demo)
+const pinName=p=>{let i=scans().indexOf(p);return i>=0?'Punto '+letter(i):p?.scan?.demo?'Ejemplo':'Marca '+(plan.points.indexOf(p)+1)}
+const factor=()=>plan.w/(plan.metres||12)
+const pos=(x,y)=>({x,y})
+function toPixel(x,y,anchor=scans()[0]){
+ const a=(plan.north+plan.heading)*rad,k=factor()
+ return pos((anchor?.x??plan.w/2)+k*(x*cos(a)+y*sin(a)),(anchor?.y??plan.h/2)+k*(x*sin(a)-y*cos(a)))
+}
+function relative(pin,anchor=scans()[0]){
+ if(!anchor)return {x:0,y:0}
+ const a=(plan.north+plan.heading)*rad,k=factor(),dx=(pin.x-anchor.x)/k,dy=(pin.y-anchor.y)/k
+ return {x:+(dx*cos(a)+dy*sin(a)).toFixed(5),y:+(dx*sin(a)-dy*cos(a)).toFixed(5)}
+}
+function rectangleWalls(w,h,heights){
+ const c=[pos(0,0),pos(w,0),pos(w,h),pos(0,h)]
+ return heights.map((height,i)=>({a:{...c[i]},b:{...c[(i+1)%4]},h:height,side:i}))
+}
+function basePin(s,p={},opts={}){
+ return {distance:opts.range3??5,project:opts.cast3??false,trace:opts.trace3??false,roof:opts.roof3??true,eye:opts.eye3??plan.eye,angles:[],scan:s,...p}
+}
+function sameScan(a,b){return a&&b&&JSON.stringify([a.low,a.high,a.fine])===JSON.stringify([b.low,b.high,b.fine])}
+// Preserve measured metric baselines through image or scale changes.
+function holdBaselines(){
+ const pins=scans(),offsets=pins.map(p=>relative(p))
+ return ()=>pins.slice(1).forEach((p,j)=>{
+ if(!p.unplaced&&p.measured)Object.assign(p,toPixel(offsets[j+1].x,offsets[j+1].y))
+ })
+}
+function mapCoords(fn){
+ trees().forEach(q=>Object.assign(q,fn(q)))
+ plan.points.forEach(q=>Object.assign(q,fn(q)))
+ plan.walls.forEach(w=>{w.a=fn(w.a);w.b=fn(w.b)})
+}
+function fitExtents(){
+ if(img||!plan.metres)return
+ let pp=[...plan.points,...geom.flatMap(w=>[w.a,w.b])]
+ const x=Math.min(0,...pp.map(p=>p.x)),y=Math.min(0,...pp.map(p=>p.y)),w=Math.max(plan.w,...pp.map(p=>p.x))-x,h=Math.max(plan.h,...pp.map(p=>p.y))-y
+ if(x>-.01&&y>-.01&&w<plan.w+.01&&h<plan.h+.01)return
+ const k=factor(),m=Math.min(1,2100/Math.max(w,h))
+ mapCoords(p=>pos((p.x-x)*m,(p.y-y)*m));plan.w=w*m;plan.h=h*m;plan.metres=w/k
+}
+function migrate(old){
+ const previous=readStore('florviaPrecision',{pts:[],heading:0,manual:[]})
+ const records=readStore('florvia3D',{}),imported=readStore('florviaImported3',null)
+ const latest=data.demo?null:data
+ const key='p'+(old?.active??0)
+ const box=records[key]||records.recent||records.import||Object.values(records)[0]
+ const personal=previous.pts.length||latest||imported||box||old?.points.some(q=>q.scan&&!q.scan.demo)
+ const untouchedDemo=old?.example&&JSON.stringify(old.walls)===JSON.stringify(example().walls)&&old.metres===12&&old.north===0&&old.eye===1
+ const activePlan=old&&(!old.example||old.changed)&&!(untouchedDemo&&personal&&old.points.length===1&&old.points[0]?.x===630&&old.points[0]?.y===421)
+ plan=structuredClone(activePlan?old:example())
+ plan.heading=previous.pts.length?previous.heading:wrap(-plan.north)
+ plan.manual=previous.manual||[];plan.autoFit=true;plan.oldDims=records;plan.archive=[]
+ if(!activePlan&&personal){
+ const b={...base3,...box}
+ plan.example=false;plan.w=1200;plan.h=1200*b.northSpan/b.eastSpan;plan.metres=b.eastSpan;plan.eye=b.eye3
+ plan.north=wrap(-plan.heading)
+ plan.walls=box?rectangleWalls(plan.w,plan.h,[b.nWall,b.eWall,b.sWall,b.wWall]):[]
+ plan.points=[];plan.active=-1;plan.provisional=!box
+ const loc=previous.pts[0]?.scan||old?.points[0]?.scan||latest||imported||demo
+ plan.lat=loc.lat;plan.lon=loc.lon
+ }
+ let pins=plan.points.map((q,i)=>({...basePin(q.scan,{},records['p'+i]),...q}))
+ const selected=pins[plan.active]
+ plan.points=[]
+ if(personal){
+ if(untouchedDemo)plan.walls=[]
+ plan.example=false;pins=pins.filter(q=>!q.scan?.demo)
+ if(!activePlan&&old?.points[0]?.scan&&!old.points[0].scan.demo){
+ const op=old.points[0]
+ pins.push(basePin(op.scan,{x:box?box.cx3*factor():plan.w/2,y:box?box.cz3*factor():plan.h/2,distance:op.distance,project:op.project},box))
+ }
+ }
+ for(let i=0;i<previous.pts.length;i++){
+ const v=previous.pts[i],found=pins.findIndex(q=>sameScan(q.scan,v.scan))
+ const linked=found>=0?pins.splice(found,1)[0]:null
+ let where=i?toPixel(v.x,v.y):linked||pos(box?box.cx3*factor():plan.w/2,box?box.cz3*factor():plan.h/2)
+ if(linked&&i&&dist(linked,where)>1)plan.archive.push({name:'Posición previa '+letter(i),point:linked})
+ plan.points.push(basePin(v.scan,{...linked,scan:v.scan,measured:true,x:where.x,y:where.y,eye:v.eye,angles:v.angles||[]}))
+ }
+ plan.points.push(...pins)
+ if(previous.pts.length&&old?.example&&previous.pts[0].scan) {plan.lat=previous.pts[0].scan.lat;plan.lon=previous.pts[0].scan.lon}
+ for(const [s,id] of [[latest,'recent'],[imported,'import']]){
+ if(!s||plan.points.some(p=>sameScan(s,p.scan)))continue
+ const b=records[id]||box,at=b?pos(b.cx3*factor(),b.cz3*factor()):pos(plan.w/2,plan.h/2)
+ plan.points.push(basePin(s,{...at,unplaced:!!plan.points.length},b))
+ }
+ plan.active=Math.max(0,plan.points.indexOf(selected))
+ if(!plan.points.length)plan.active=-1
+ plan.walls=plan.walls.map(w=>({...w}))
+ if(!activePlan&&personal&&plan.provisional)plan.eye=plan.points[0]?.eye??1.2
+ if(!plan.walls.length&&!plan.image&&scans().length===1&&!old&&plan.points[0])plan.points[0].project=true
+}
+function readStore(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}
+let writeId=0
+function persist(){
+ if(undoEntry)clearUndo()
+ if(!initialized)return
+ if(!storeDB){$('saved').textContent='Sin almacenamiento local. Descarga una copia antes de salir.';return}
+ const id=++writeId;$('saved').textContent='Guardando…'
+ try{
+ const tx=storeDB.transaction('plans','readwrite')
+ tx.objectStore('plans').put(plan,2);tx.commit?.()
+ tx.oncomplete=()=>{if(id===writeId){$('saved').textContent='Guardado en este navegador';$('saved').className=''}}
+ tx.onabort=warnWrite
+ }catch{warnWrite()}
+}
+function warnWrite(){$('saved').className='error';$('saved').textContent='No se pudo guardar. Descarga una copia antes de salir.'}
+async function loadPlan(){
+ let current,old
+ try{
+ const r=indexedDB.open('florviaPlans',1);r.onupgradeneeded=()=>r.result.createObjectStore('plans')
+ storeDB=await idbResult(r)
+ const st=storeDB.transaction('plans').objectStore('plans')
+ ;[old,current]=await Promise.all([idbResult(st.get(1)),idbResult(st.get(2))])
+ }catch{storeDB=null}
+ if(current)plan=current
+ else {
+  migrate(old)
+  const loc=lightContext?.loc||readStore('mj_loc',null)
+  if(plan.example&&Number.isFinite(loc?.lat)&&Number.isFinite(loc?.lon)){
+   plan.lat=loc.lat;plan.lon=loc.lon
+  }
+ }
+ if(plan.image)img=await decode(plan.image)
+ initialized=true
+ $('plan').inert=false;document.querySelector('main').inert=false
+ $('saved').textContent='Datos locales · Solo en este navegador'
+ action='pin';refresh(!current)
+ if(!storeDB)warnWrite()
+ if(!['#plan','#precision'].includes(location.hash))await setView('3d')
+ if(location.hash==='#precision'){$('precision').open=true;$('precision').scrollIntoView()}
+}
+function setPoint(i){
+ placement=null
+ adjustingPin=null
+ plan.active=i;first=null;action='pin';refresh()
+}
+function switchView(terrace){
+ placement=null
+ pausePlan();$('plan').hidden=!terrace;$('annualView').hidden=terrace
+ $('mapTab').classList.toggle('chosen',terrace);$('yearTab').classList.toggle('chosen',!terrace)
+ refresh(false)
+}
+async function setView(v){
+ if(v==='heat'){placement=null;$('sunPanel').open=true}
+ pausePlan();view=v;first=null;action='pin'
+ if(v==='3d'){
+ try{if(!engine)engine=await import('./three.mjs');if(!renderer3)boot3()}
+ catch{notice('No se pudo abrir WebGL. Puedes seguir usando el plano.');view='flat'}
+ }
+ refresh(false)
+}
+function flatTool(t){setView('flat');tool(t);$('drawPanel').open=true;$('switch').scrollIntoView({block:'start'})}
+function backToWork(){if($('plan').hidden)switchView(true);pausePlan()}
+function editActive(){
+ backToWork()
+ const p=point()
+ if(!p||p.scan?.demo)return scanFirst()
+ if(!p.scan){if(view!=='flat'||action!=='pin')flatTool('pin');return beginAtPin()}
+ targetPin=p
+ editPr(p.scan?scans().indexOf(p):scans().length)
+}
+let targetPin=null
+let adjustingPin=null
+function tapPanel(){
+ guideMap()
+ const q=point(),active=view!=='heat'&&(action==='pin'||action==='move')
+ $('tapBar').hidden=!active
+ if(!active)return
+ const ready=action==='pin'&&q&&!q.scan
+ $('tapAction').hidden=!ready
+ $('tapHow').hidden=true
+ $('tapBar').hidden=!!placement||!ready
+ if(!ready)return
+ const a=scans()[0],d=relative(q)
+ $('tapName').textContent='Punto '+letter(scans().length)
+ $('tapLens').value=q.eye??a?.eye??plan.eye
+ $('tapInfo').textContent=!a?'Origen de los escaneos':!plan.metres||plan.provisional?'Posición marcada en el plano':Math.hypot(d.x,d.y).toFixed(2)+' m de A'
+ $('tapScale').hidden=!!plan.metres&&!plan.provisional
+ $('tapGps').hidden=!!a
+ $('tapError').textContent=''
+}
+function beginAtPin(rescan=false){
+ placement=null
+ const q=point()
+ if(!q||q.scan&&!rescan)return
+ const height=rescan?(q.eye??plan.eye):+$('tapLens').value
+ if(!Number.isFinite(height)||height<.05||height>5){$('tapError').textContent='Indica la altura de la lente entre 0,05 y 5 m.';$('tapLens').focus();return}
+ backToWork()
+ targetPin=q;q.eye=height;persist()
+ const i=rescan?scans().indexOf(q):scans().length
+ draft={lat:plan.lat,lon:plan.lon,low:Array(24).fill(null),high:Array(24).fill(90),fine:Array(120).fill(null)}
+ prDraft={i,...relative(q),eye:height,fromPlan:true}
+ fineSet=Array.from({length:120},()=>[]);pendingPin=null;sector=0;roof=false
+ autoScan()
+}
+function scanByOffset(){
+ backToWork()
+ targetPin=point()&&!point().scan?point():null
+ editPr(scans().length)
+}
+function discardMark(){
+ placement=null
+ if(point()&&!point().scan){
+ plan.points.splice(plan.active,1)
+ plan.active=plan.points.length-1
+ adjustingPin=null;refresh()
+ }
+}
+function importPoint(){backToWork();targetPin=point()&&!point().scan?point():null;prImport(scans().length)}
+let undoEntry=null,undoTimer
+function clearUndo(){
+ clearTimeout(undoTimer);$('undoRemoval').hidden=true;undoEntry=null
+}
+function removePin(){
+ const q=point()
+ if(!q||q.scan?.demo)return
+ pausePlan()
+ const name=pinName(q),index=plan.active,anchor=q===scans()[0]
+ show('¿Eliminar '+name+'?', '<p>Se quitará del plano y del cálculo de luz. Podrás recuperarlo en «Compartir y copias».</p>'+(anchor&&scans().length>1?'<p>El siguiente escaneo pasará a ser el punto A. Las medidas originales se guardarán en el historial.</p>':'')+'<div class="row"><button onclick="closeModal()">Cancelar</button><button id="confirmTrash">Eliminar punto</button></div>')
+ $('confirmTrash').onclick=()=>{
+ if(q!==point())return
+ closeModal();clearUndo();previewTree=null;placement=null;adjustingPin=null;action='pin'
+ const entry={point:q,index,name,deleted:true}
+ if(anchor){
+ entry.manual=structuredClone(plan.manual)
+ const next=scans()[1]
+ if(next){
+ const d=relative(next,q),offsets=[d.y,d.x,-d.y,-d.x]
+ plan.manual=plan.manual.map((row,j)=>row?.d!=null?{...row,d:row.d>offsets[j]&&!next.unplaced?row.d-offsets[j]:null}:row)
+ }else plan.manual=[]
+ }
+ plan.archive.push(entry)
+ plan.points.splice(index,1);plan.active=Math.min(index,plan.points.length-1)
+ refresh();undoEntry=entry
+ $('removedName').textContent=name+' eliminado';$('undoRemoval').hidden=false
+ $('undoPoint').onclick=()=>restoreRemoval(entry)
+ undoTimer=setTimeout(clearUndo,10000)
+ }
+}
+function restoreRemoval(entry){
+ const i=plan.archive.indexOf(entry)
+ if(i<0)return
+ const immediate=entry===undoEntry;clearUndo();plan.archive.splice(i,1)
+ const index=Math.min(entry.index,plan.points.length)
+ if(entry.manual&&index===0){if(!immediate&&plan.manual.length&&JSON.stringify(plan.manual)!==JSON.stringify(entry.manual))plan.archive.push({name:'Medidas anteriores',manualOnly:structuredClone(plan.manual)});plan.manual=entry.manual}
+ plan.points.splice(index,0,entry.point);plan.active=index;refresh()
+}
+function acceptPr(i,v){
+ const previousWalls=wallSnapshot()
+ const incoming=!!prDraft||!!v.imported||!(targetPin||scans()[i])?.scan
+ const prior=targetPin||scans()[i],a=scans()[0],fromPlan=!!prDraft?.fromPlan&&!!prior
+ let location=v.location??(fromPlan?prior:i?toPixel(v.x,v.y):prior||point()||pos(plan.w/2,plan.h/2))
+ const p=prior||basePin(v.scan)
+ if(prior?.scan&&prDraft&&prior.angles?.some(Number.isFinite))v.angles=structuredClone(prior.angles)
+ if(prior?.scan&&!sameScan(prior.scan,v.scan))plan.archive.push({name:pinName(prior),point:structuredClone(prior)})
+ if(plan.example&&plan.walls.every((w,i)=>w.h===example().walls[i]?.h)){
+ plan.walls=[];plan.provisional=true
+ }
+ plan.example=false
+ plan.points=plan.points.filter(q=>!q.scan?.demo)
+ if(!prior)plan.points.push(p)
+ else if(!prior.scan&&a){plan.points.splice(plan.points.indexOf(prior),1);plan.points.push(p)}
+ if(!a&&!plan.image){plan.lat=v.scan.lat;plan.lon=v.scan.lon}
+ Object.assign(p,{x:location.x,y:location.y,scan:v.scan,eye:v.eye,angles:v.angles,unplaced:false,measured:!v.location&&!fromPlan&&!(prior?.marked&&prior?.scan&&relative(prior).x===v.x&&relative(prior).y===v.y),marked:!!v.location||fromPlan||!!prior?.marked})
+ if(incoming&&v.scan.vision)delete p.visionDismissed
+ if(v.cover)p.cover=v.cover
+ if(prDraft&&'cover' in prDraft){if(prDraft.cover)p.cover=prDraft.cover;else delete p.cover}
+ plan.active=plan.points.indexOf(p);targetPin=null;adjustingPin=null
+ prDraft=null;closeModal()
+ if(incoming)runReconstruction(p,previousWalls)
+ else{refresh();$('switch').scrollIntoView({block:'start'})}
+}
+function applyPrManual(){
+ const rows=[]
+ for(let j=0;j<4;j++){
+ const d=$('md'+j),h=$('mh'+j)
+ if(!d.reportValidity()||!h.reportValidity())return
+ rows.push({d:d.value===''?null:+d.value,h:h.value===''?null:+h.value})
+ }
+ plan.manual=rows;refresh()
+}
+function updateFit(){
+ const pins=scans()
+ pr={pts:pins.map(p=>({...relative(p),eye:p.eye,angles:p.angles,scan:p.scan,unplaced:p.unplaced})),heading:plan.heading,manual:plan.manual}
+ prFits=sides.map((_,j)=>{
+ const rows=pr.pts.map((v,k)=>({...v,unplaced:v.unplaced||((!plan.metres||plan.provisional)&&k>0&&!pins[k].measured)}))
+ const fit=estimatePr(rows,pr.heading,j)
+ if(fit.reason&&rows.some((v,k)=>v.unplaced&&!pr.pts[k].unplaced))fit.reason='Fija la escala del plano para usar las marcas.'
+ return fit
+ })
+ prBounds=prFits.map((r,j)=>({d:pr.manual[j]?.d??r.d,h:pr.manual[j]?.h??r.h}))
+ geom=[...plan.walls]
+ if(!plan.autoFit||!pins.length||!plan.metres||pins[0].unplaced)return
+ const [n,e,s,w]=prBounds.map((v,j)=>v.d??Math.max(0,...pr.pts.map(p=>[p.y,p.x,-p.y,-p.x][j]))+1)
+ const corners=[[-w,n],[e,n],[e,-s],[-w,-s]].map(([x,y])=>toPixel(x,y))
+ prBounds.forEach(({d,h},j)=>{
+ if(!(d>0&&h>0)||pr.pts.some(p=>!p.unplaced&&[p.y,p.x,-p.y,-p.x][j]>d))return
+ const a=corners[j],b=corners[(j+1)%4]
+ const drawn=plan.walls.some(line=>{
+ if(line.side===j)return true
+ const p=relative(line.a),q=relative(line.b),z=j%2?'x':'y',other=z==='x'?'y':'x'
+ return Math.abs(p[z]-q[z])<.55*Math.abs(p[other]-q[other])&&(p[z]+q[z])*(j<2?1:-1)>0
+ })
+ if(!drawn)geom.push({a,b,h,auto:j})
+ })
+}
+function pointProfile(p){
+ const s=p?.scan,low=s?[...s.low]:Array(24).fill(null),high=p?.roof&&s?[...s.high]:Array(24).fill(90)
+ return {low,high,lat:plan.lat,lon:plan.lon,pin:p,demo:s?.demo}
+}
+function exposure(p,az,el,month){
+ if(el<=0)return 0
+ if(!p)return 3
+ const k=Math.round(az/15)%24,s=p.scan
+ if(s&&((!p.cover&&p.roof&&el>=s.high[k])||el<=s.low[k]))return 1
+ if(plan.metres&&geom.length){
+ const dx=sin((az+plan.north)*rad),dy=-cos((az+plan.north)*rad),rise=Math.tan(el*rad)/factor()
+ for(const {a,b,h} of geom){
+ const x=b.x-a.x,y=b.y-a.y,det=dx*y-dy*x
+ if(Math.abs(det)<1e-8)continue
+ const t=((a.x-p.x)*y-(a.y-p.y)*x)/det,u=((a.x-p.x)*dy-(a.y-p.y)*dx)/det
+ if(t>0&&u>=0&&u<=1&&h>p.eye+t*rise)return 1
+ }
+ }
+ const modelTrees=trees().length&&(month!=null||!compareBare)
+ const hit=modelTrees?treeLight(p,az,el,month??dayAt(selected).getMonth()):2
+ if(p.treeOnly)return hit===2?2:4
+ if(hit===1)return 1
+ if(!s)return modelTrees||geom.length&&plan.metres?hit:3
+ if(s.low[k]==null)return 3
+ const c=linkedTree(p)?null:p.cover
+ if(hit===4&&c?.type!=='solid')return 4
+ if(!c||c.type==='open')return 2
+ if(c.type==='deciduous'&&!c.months.includes(month??dayAt(selected).getMonth()))return 2
+ const edge=c.angle===90?s.high[k]:c.angle
+ return edge<90&&el>=edge?(c.type==='solid'?1:4):hit
+}
+function refresh(saveIt=true,prepared=false){
+ if(previewTree&&(saveIt||point()!==previewTree.q||view!=='3d'||$('plan').hidden))previewTree=null
+ if(!initialized)return
+ if(!prepared){updateFit();fitExtents();updateFit()}cacheHeat=null
+ if(saveIt)persist()
+ const q=point(),countS=scans().length
+ syncRecalculate(countS)
+ updateZoneLink(q)
+ const outside=plan.points.filter(p=>p.x<0||p.y<0||p.x>plan.w||p.y>plan.h)
+ $('outside').hidden=!outside.length
+ $('outside').textContent=outside.map(pinName).join(', ')+' fuera del plano. Revisa la escala o mueve A para alinear los puntos.'
+ selectedScan=q||null
+ $('year').textContent=Y+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone
+ $('mode').textContent=plan.example?'Ejemplo':countS+(countS===1?' escaneo':' escaneos')
+ document.querySelector('h1').textContent=$('plan').hidden?'Luz anual':'Mi terraza'
+ $('status').textContent='⌖ '+plan.lat.toFixed(3)+'°, '+plan.lon.toFixed(3)+'°'
+ for(const id of ['points','annualSelect']){
+ $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?' · sin ubicar':''),i)))
+ $(id).value=plan.active;$(id).hidden=!q
+ }
+ $('pinInfo').hidden=!q;$('removePoint').hidden=!q
+ $('sharePin').hidden=$('projection').hidden=!q?.scan||!!q.scan.demo
+ $('editPin').textContent=q?.scan&&!q.scan.demo?'Editar punto':'Escanear aquí'
+ $('pinState').textContent=q?.unplaced?'Posición provisional. Usa Mover para situar este escaneo.':q?.scan?(q.scan.demo?'Datos de ejemplo':(24-count(q.scan.low,null))+'/24 direcciones')+' · Lente a '+q.eye+' m':'Marca sin escaneo'
+ $('project').checked=!!q?.project;$('trace3').checked=!!q?.trace;$('roof3').checked=!!q?.roof
+ $('distanceLabel').hidden=!q?.project;$('distance').value=q?.distance??5
+ $('roof3').closest('label').hidden=!!q?.cover
+ $('roofHint').textContent=q?.cover?coverInfo(q.cover):(q?.scan?.high.filter(v=>v<90).length||0)+' posibles cubiertas. Solo afectan a la luz del punto. La proyección usa una distancia estimada.'
+ $('wallTitle').textContent='Muros y obstáculos · '+geom.filter(w=>w.h>0).length
+ $('precisionTitle').textContent='Precisión · '+countS+' escaneos'
+ $('where').textContent=plan.lat.toFixed(4)+'°, '+plan.lon.toFixed(4)+'° · '+Intl.DateTimeFormat().resolvedOptions().timeZone
+ $('widthM').value=plan.metres?+plan.metres.toFixed(4):'';$('eye').value=q?.eye??plan.eye;$('north').value=plan.north;$('prHeading').value=plan.heading
+ $('dims').textContent=plan.metres?'Superficie del plano · '+plan.metres.toFixed(2)+' × '+(plan.metres*plan.h/plan.w).toFixed(2)+' m'+(plan.provisional?' · escala provisional':''):'Fija la escala para simular los muros.'
+ $('undo').disabled=!plan.walls.length
+ $('walls').innerHTML=plan.walls.map((w,i)=>'<div class="wallrow"><label>Muro '+(i+1)+' · altura (m)<input id="wh'+i+'" type="number" step="any" min="0" max="500" value="'+w.h+'" onchange="plan.walls['+i+'].h=clamp(this.id,0,500,2.5);refresh()"></label><button onclick="plan.walls.splice('+i+',1);refresh()">Eliminar</button></div>').join('')
+ $('prTip').textContent=countS<2?'Marca cada posición en el plano. Al fijar la escala, las distancias se calculan desde A.':'Las estimaciones usan los desplazamientos desde A. Los muros dibujados tienen prioridad.'
+ $('useFit').checked=plan.autoFit
+ $('prExport').disabled=!countS
+ $('prManualRows').innerHTML=sides.map((s,i)=>'<b>'+s+'</b><div class="row"><label>Distancia (m)<input type="number" step="any" min=".05" max="60" id="md'+i+'" value="'+(plan.manual[i]?.d??'')+'"></label><label>Altura (m)<input type="number" step="any" min="0" max="40" id="mh'+i+'" value="'+(plan.manual[i]?.h??'')+'"></label></div>').join('')
+ $('prResults').innerHTML=prFits.map((r,j)=>{
+ const b=prBounds[j],fixed=pr.manual[j]?.d!=null||pr.manual[j]?.h!=null
+ return '<div class="fit"><b>'+sides[j]+(fixed?' · corregido':'')+'</b><div class="number">'+(b.d==null?'—':b.d.toFixed(2)+' m')+' <small style="display:inline">desde A</small> · '+(b.h==null?'—':b.h.toFixed(2)+' m')+' <small style="display:inline">alto</small></div><small class="'+(r.reason||r.n<3?'warn':'')+'">'+(r.reason||r.quality+' · '+r.n+' puntos · error '+r.rms.toFixed(1)+'°')+'</small></div>'
+ }).join('')
+ $('prAudit').innerHTML=prFits.map((r,j)=>'<b>'+sides[j]+'</b><p class="sub">'+(r.d?'Automático · '+r.d.toFixed(2)+' m desde A · '+r.h.toFixed(2)+' m alto':'Sin ajuste')+'</p><table><tr><th>Punto</th><th>Borde</th><th>Origen</th><th>Error</th></tr>'+r.rows.map(row=>'<tr><td>'+letters[row.i]+'</td><td>'+(row.angle==null?'—':row.angle.toFixed(1)+'°')+'</td><td>'+row.kind+'</td><td>'+(row.error==null?'—':row.error.toFixed(1)+'°'+(r.used?.includes(row.i)?'':' *'))+'</td></tr>').join('')+'</table>').join('')+'<small>* Lectura excluida del ajuste.</small>'
+
+ $('prStatus').textContent=geom.filter(w=>w.auto!=null).length+' muros añadidos al modelo. Los lados sin resolver quedan abiertos. Los puntos sin ubicar no se usan.'
+ $('legacy').replaceChildren()
+ for(const [key,b] of Object.entries(plan.oldDims||{})){
+ const el=document.createElement('button');el.className='full';el.textContent='Ver medidas 3D anteriores · '+key;el.onclick=()=>rectangle(b);$('legacy').append(el)
+ }
+ $('history7').replaceChildren()
+ for(const v of plan.archive||[]){
+ const el=document.createElement('button');el.className='full';el.textContent='Recuperar · '+v.name
+ el.onclick=()=>{if(v.manualOnly){if(confirm('¿Intercambiar las medidas manuales con las guardadas?')){const old=plan.manual;plan.manual=v.manualOnly;v.manualOnly=old;refresh()}return}if(v.deleted)return restoreRemoval(v);if(v.point){plan.points.push({...structuredClone(v.point),unplaced:true});plan.active=plan.points.length-1;refresh()}}
+ $('history7').append(el)
+ }
+ $('plan').hidden?render():workspace()
+}
+function workspace(){
+ $('viewButtons').hidden=view!=='3d'
+ $('flatZoom').hidden=view==='3d';$('shadeToggle').hidden=view!=='flat'
+ const globe=view==='3d'
+ $('threePage').hidden=!globe;$('scene').hidden=globe;$('drawing').hidden=view!=='flat';$('timeControls').hidden=view==='heat'
+ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('chosen',b.dataset.view===view))
+ $('playDay').hidden=view==='heat'
+ $('viewHint').textContent=globe?'Arrastra para girar. Con dos dedos, acerca o desplaza el modelo. El punto naranja es la cámara activa.':view==='heat'?'Horas potenciales de sol directo en el suelo para el día elegido. Cada celda resume intervalos de 15 minutos.':''
+ if(globe)rebuild3()
+ tool(action)
+}
+function paint(){
+ treeStatus()
+ const t=+$('minute').value,{az,el}=solar(selected,plan,t),q=point()
+ $('yd').value=selected;$('pdate').value=iso(dayAt(selected));$('clock').textContent=view==='heat'?dayAt(selected).toLocaleDateString('es',{month:'short',day:'numeric'}):fmt(t)
+ $('timeLabel').textContent=$('clock').textContent
+ $('sky').textContent=view==='heat'?'Sol sobre el suelo':el>0?'Sol a '+Math.round(el)+'° · '+dir(Math.round(az/15)%24):'Noche'
+ const st=exposure(q,az,el)
+ $('result3').textContent=q?(!q.scan?'Punto '+letter(scans().length):pinName(q))+' · '+['Noche','Sombra','Sol','Sin medir','Luz filtrada'][st]:'Sin punto'
+ $('result3').classList.toggle('lit',st===2)
+ $('sunInfo').textContent='Azimut '+Math.round(az)+'°'
+ $('legend7').hidden=view==='flat'&&$('shadeToggle').getAttribute('aria-pressed')==='false'
+ $('legend7').textContent=!plan.metres?'Escala pendiente. Ajusta las medidas en el plano.':view==='heat'?'Azul · 0 h    /    Ocre · 4 h    /    Naranja · 8 h o más':(plan.provisional?'Dimensiones provisionales. ':'')+'Sombras en el suelo · Luz del punto a '+(q?.eye??plan.eye)+' m'
+ if(trees().length)$('legend7').textContent+=view==='heat'?' · La luz filtrada no cuenta como sol directo.':' · El contorno discontinuo del plano marca la copa.'
+ if(!trees().length&&!geom.length&&!q?.project)$('legend7').textContent='Sin muros proyectados. Añade medidas o activa la proyección del horizonte.'
+ if(treeHeat)$('legend7').textContent='Estimación sobre el suelo en intervalos de 15 minutos.'
+ if(view==='3d'){sync3();return}
+ drawFloor()
+}
+function heat(c){
+ if(cacheHeat?.day!==selected){
+ const grid=document.createElement('canvas'),s=Math.max(plan.w,plan.h)
+ grid.width=Math.max(2,Math.round(39*plan.w/s));grid.height=Math.max(2,Math.round(39*plan.h/s))
+ const g=grid.getContext('2d'),sun=Array.from({length:96},(_,i)=>solar(selected,plan,i*3+1)).filter(v=>v.el>0)
+ const q=point(),tmp={eye:0,treeOnly:treeHeat},before=geom,month=dayAt(selected).getMonth(),values=new Uint8Array(grid.width*grid.height)
+ if(q?.project&&q.scan&&plan.metres){
+ const k=factor()*q.distance/cos(7.5*rad),xy=a=>pos(q.x+k*sin(a*rad),q.y-k*cos(a*rad))
+ geom=geom.concat(q.scan.low.flatMap((v,i)=>v>0?[{a:xy(plan.north+i*15-7.5),b:xy(plan.north+i*15+7.5),h:q.eye+q.distance*Math.tan(Math.min(v,89.9)*rad)}]:[]))
+ }
+ for(let y=0;y<grid.height;y++)for(let x=0;x<grid.width;x++){
+ tmp.x=plan.w*(x+.5)/grid.width;tmp.y=plan.h*(y+.5)/grid.height
+ if(treeHeat){
+ let samples=0
+ for(const p of sun)if(exposure(tmp,p.az,p.el,month)===4)samples++
+ values[y*grid.width+x]=samples
+ const f=Math.min(1,samples/24)
+ g.fillStyle='rgb('+Math.round(246-224*f)+','+Math.round(237-140*f)+','+Math.round(204-121*f)+')';g.fillRect(x,y,1,1);continue
+ }
+ let h=0;for(const p of sun)if((trees().length&&compareBare&&(!geom.length||!plan.metres))||exposure(tmp,p.az,p.el)===2)h+=.25
+ const r=Math.min(1,h/8)
+ g.fillStyle=!trees().length&&(!plan.metres||!geom.length)?'#a29a8d':'rgb('+Math.round(54+201*Math.min(1,r*1.6))+','+Math.round(85+95*sin(Math.PI*r))+','+Math.round(128-104*r)+')';g.fillRect(x,y,1,1)
+ }
+ geom=before;cacheHeat={day:selected,grid,values};$('treeReadout').textContent='Toca el plano para consultar las horas de sombra.'
+ }
+ c.globalAlpha=treeHeat ? .96 : .78;c.drawImage(cacheHeat.grid,0,0,plan.w,plan.h);c.globalAlpha=1
+}
+function rectangle(b=null){
+ const W=plan.metres||6,D=W*plan.h/plan.w
+ show(b?'Medidas anteriores':'Dimensiones de la terraza',`<form id="rect"><p>Define el perímetro. Se mantienen los puntos, el fondo y los muros interiores. El plano se adapta a estas proporciones.</p>
+ <div class="row"><label>Ancho (m)<input id="rw" required type="number" step="any" min=".2" max="100" value="${b?.eastSpan??W}"></label><label>Fondo (m)<input id="rd" required type="number" step="any" min=".2" max="100" value="${b?.northSpan??D}"></label></div>
+ ${['Superior','Derecho','Inferior','Izquierdo'].map((side,i)=>'<label>'+side+' · altura (m)<input id="rh'+i+'" type="number" min="0" max="100" required step="any" value="'+(b?.[['nWall','eWall','sWall','wWall'][i]]??plan.walls.find(w=>w.side===i)?.h??0)+'"></label>').join('')}
+ <p class="sub">Altura 0 deja el lado abierto.</p><div id="priorBox"></div><button class="primary full">Aplicar al modelo</button></form>`)
+ if(b)$('priorBox').textContent='Cámara · '+b.cx3+' m desde la izquierda, '+b.cz3+' m desde arriba, altura '+b.eye3+' m. Distancia del horizonte '+b.range3+' m.'
+ $('rect').onsubmit=e=>{
+ e.preventDefault();const w=+$('rw').value,d=+$('rd').value,h=sides.map((_,i)=>+$('rh'+i).value)
+ const restore=holdBaselines(),oldH=plan.h,newH=plan.w*d/w
+ mapCoords(p=>pos(p.x,p.y*newH/oldH));plan.h=newH;plan.metres=w
+ plan.walls=[...rectangleWalls(plan.w,newH,h),...plan.walls.filter(w=>w.side==null&&!plan.example)]
+ if(b&&point())Object.assign(point(),{x:b.cx3*factor(),y:b.cz3*factor(),eye:b.eye3,distance:b.range3,project:b.cast3,trace:b.trace3,roof:b.roof3})
+ restore();plan.provisional=false;clearDemo();closeModal();refresh()
+ }
+}
+function clearDemo(){
+ if(plan.example){plan.points=plan.points.filter(p=>!p.scan?.demo);plan.active=plan.points.length-1;plan.example=false}
+}
+function backup(){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({format:'Florvia-Terraza/1',plan})],{type:'application/json'}))
+ a.href=url;a.download='Florvia-Mi-terraza.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+
+function drawFloor(destination){
+ const floor=destination||$('floor')
+ const {w,h,north,metres,eye}=plan,t=+$('minute').value
+ const {az,el}=solar(selected,plan,t),sun=el>0,A=(az+north)*rad,ppm=metres?w/metres:0
+ if(floor.width!==w||floor.height!==h){floor.width=w;floor.height=h}
+ const c=destination?destination.getContext("2d"):ctx,u=Math.max(w,h)/600
+ function line(a,b,color,size){c.strokeStyle=color;c.lineWidth=size*u;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}
+ function dot(p,r,color){c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,r*u,0,Math.PI*2);c.fill()}
+ function label(p,s,color,size){c.fillStyle=color;c.font='bold '+size*u+'px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(s,p.x,p.y)}
+ function ray(p,deg,len){return {x:p.x+sin(deg*rad)*len,y:p.y-cos(deg*rad)*len}}
+ if(img)c.drawImage(img,0,0,w,h)
+ else{
+ c.fillStyle='#efe9dd';c.fillRect(0,0,w,h)
+
+ if(!plan.example||destination){
+ for(let x=0;x<w;x+=w/15)line({x,y:0},{x,y:h},'#d4cbbd',.5)
+ for(let y=0;y<h;y+=w/15)line({x:0,y},{x:w,y},'#d4cbbd',.5)
+ }else{
+ for(let x=120;x<=1080;x+=80)line({x,y:145},{x,y:665},'#d4cbbd',.6)
+ for(let y=145;y<=665;y+=80)line({x:120,y},{x:1080,y},'#d4cbbd',.6)
+ c.fillStyle='#d5ccbd';c.fillRect(110,40,980,105)
+ label({x:600,y:90},'VIVIENDA','#796f63',12)
+ for(let x of [190,300,410,890,1000]){dot({x,y:594},21,'#ad7956');dot({x,y:594},17,'#76815b');for(let i=0;i<5;i++)dot(ray({x,y:594},72*i,18),7,'#96a479')}
+ dot({x:320,y:347},53,'#d3bd9e');for(let i=0;i<4;i++)dot(ray({x:320,y:347},90*i,147),17,'#bba789')
+ label({x:600,y:723},'TERRAZA  ·  EJEMPLO','#706b61',12)
+ }
+
+ }
+ if(!destination&&view==='heat')heat(c)
+ else if(!destination&&$('shadeToggle').getAttribute('aria-pressed')==='true'){
+ const q=point(),project=q?.project&&q.scan&&ppm
+ const shade=ppm&&(geom.length||project&&q.scan.low[Math.round(az/15)%24]!=null)
+ c.fillStyle=!sun?'#142239ac':shade?'#ffb54143':'#fff7e330';c.fillRect(0,0,w,h)
+ const shadows=new Path2D()
+ function wallShadow(a,b,height){
+ if(!sun||!ppm||height<=0)return
+ const l=ppm*height/Math.tan(el*rad),dx=-sin(A)*l,dy=cos(A)*l
+ if((b.x-a.x)*dy-(b.y-a.y)*dx<0)[a,b]=[b,a]
+ shadows.moveTo(a.x,a.y);shadows.lineTo(b.x,b.y);shadows.lineTo(b.x+dx,b.y+dy);shadows.lineTo(a.x+dx,a.y+dy);shadows.closePath()
+ }
+ geom.forEach(b=>wallShadow(b.a,b.b,b.h))
+ if(project&&sun){
+ q.scan.low.forEach((v,k)=>{
+ if(v==null||v<=0)return
+ let l=q.distance*ppm/cos(7.5*rad)
+ wallShadow(ray(q,north+k*15-7.5,l),ray(q,north+k*15+7.5,l),q.eye+q.distance*Math.tan(Math.min(89.9,v)*rad))
+ })
+
+ }
+ c.fillStyle='#253a58a8';c.fill(shadows)
+
+ }
+ if(!destination&&!compareBare)drawTrees(c,A,el,view==='flat'&&$('shadeToggle').getAttribute('aria-pressed')==='true',u)
+ if(!destination||!plan.example)geom.forEach(({a,b},j)=>{line(a,b,'#272a2e',5);let mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(destination)return;dot(mid,9,'#292929');label(mid,j+1,'white',10)})
+ const n={x:34*u,y:38*u}
+ dot(n,27,'#181c22e8');line(n,ray(n,north,11*u),'white',2);label(ray(n,north,18*u),'N','white',10)
+ if(destination)return
+ if(sun)dot(ray(n,north+az,26*u),5,'#ff681f')
+ if(first){dot(first,8,'white');dot(first,5,'#ff681f')}
+ badges(false)
+}
+function pausePlan(){
+ clearInterval(animation);animation=null
+ for(let k of ['Day','Year']){$('play'+k).classList.remove('chosen');$('play'+k).textContent=k==='Day'?'▶ Día':'▶ Año'}
+}
+function play(kind){
+ const b=$('play'+kind),running=b.classList.contains('chosen');pausePlan();if(running)return
+ b.classList.add('chosen');b.textContent='Ⅱ Pausa'
+ animation=setInterval(()=>{if(kind==='Day')$('minute').value=(+$('minute').value+2)%288;else selected=(selected+3)%N;paint()},100)
+}
+function todayPlan(){pausePlan();let d=new Date();selected=idx(d);$('minute').value=Math.floor((d.getHours()*60+d.getMinutes())/5);paint()}
+$('minute').oninput=()=>{pausePlan();paint()};$('yd').max=N-1;$('yd').oninput=()=>{pausePlan();selected=+$('yd').value;paint()}
+$('pdate').min=Y+'-01-01';$('pdate').max=Y+'-12-31';$('pdate').onchange=e=>{if(e.target.value&&e.target.validity.valid){pausePlan();selected=idx(new Date(e.target.value+'T12:00:00'));paint()}}
+
+function shareScan(pin){
+ pausePlan()
+ const s=pin?pin.scan:data
+ if(!s||s.demo)return
+ const p=pin?pointProfile(pin):s
+ const title=pin?pinName(pin):'Último escaneo'
+ const report={
+  format:'Florvia/1',point:title,year:Y,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+  measuredDirections:s.low.filter(v=>v!=null).length,
+  azimuthDegreesClockwiseFromNorth:s.low.map((_,k)=>15*k),
+  horizonDegrees:s.low.slice(),overheadLimitDegrees:s.high.slice(),
+  legend:'null = sin medir; techo 90 = sin cubierta registrada',
+  cover:pin?.cover||null,monthlyMeanMinutesJanToDec:{directSun:[],shade:[],unmeasured:[],possibleFilteredLight:[]}
+ }
+ for(let m=0;m<12;m++){
+  const start=idx(new Date(Y,m,1)),end=m===11?N:idx(new Date(Y,m+1,1))
+  const sums=[0,0,0,0,0]
+  for(let i=start;i<end;i++)for(const state of solar(i,p))sums[state]+=5
+  for(const [key,state] of [['directSun',2],['shade',1],['unmeasured',3],['possibleFilteredLight',4]])report.monthlyMeanMinutesJanToDec[key].push(Math.round(sums[state]/(end-start)))
+ }
+ show('Compartir escaneo',`<p><b>${title}</b> · ${report.measuredDirections}/24 direcciones</p>
+ <p class="sub">Incluye ángulos del horizonte y del techo, zona horaria y promedios mensuales. El plano, las fotos y las coordenadas exactas quedan fuera.</p>
+ <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="approx" style="width:auto">Incluir ubicación aproximada (0,1°)</label>
+ <button class="primary full" id="copyReport">Copiar para el chat</button>
+ <div class="row"><button id="nativeReport" style="flex:1">Compartir…</button><button id="downloadReport" style="flex:1">Descargar JSON</button></div>
+ <p class="sub" role="status" id="shareStatus">Pega los datos en el chat o adjunta el archivo para revisar el escaneo.</p>
+ <details id="previewReport"><summary>Ver datos</summary><textarea id="report" readonly aria-label="Datos del escaneo" style="font-size:16px;width:100%;height:145px"></textarea></details>`)
+ const out=$('report'),status=$('shareStatus')
+ function update(){
+ const payload={...report}
+ if($('approx').checked)payload.approximateLatLon=[+p.lat.toFixed(1),+p.lon.toFixed(1)]
+ out.value=JSON.stringify(payload,null,0)
+ }
+ update();$('approx').onchange=()=>{update();status.textContent='Datos actualizados. Vuelve a copiar para compartir esta versión.'}
+ $('copyReport').onclick=async()=>{
+ try{await navigator.clipboard.writeText(out.value);status.textContent='Copiado. Pega el escaneo en el chat.'}
+ catch{$('previewReport').open=true;out.focus();out.select();out.setSelectionRange(0,out.value.length);status.textContent='Copia el texto seleccionado o descarga el archivo.'}
+ }
+ $('nativeReport').hidden=typeof navigator.share!=='function'
+ $('nativeReport').onclick=async()=>{
+ try{await navigator.share({title:'Florvia · '+title,text:out.value})}
+ catch(e){if(e.name!=='AbortError')status.textContent='Prueba a copiar los datos o descargar el archivo.'}
+ }
+ $('downloadReport').onclick=()=>{
+ const link=document.createElement('a'),url=URL.createObjectURL(new Blob([out.value],{type:'application/json'}))
+ link.href=url;link.download='Florvia-'+title.replaceAll(' ','-')+'.json';modal.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }
+}
+let engine,model,chosen3,imported3,controls3={},timer3,renderer3,scene3,camera3,light3,hemi3,arc3,orb3,group3,dayKey='',frame3
+const view3={angle:.46,pitch:.6,zoom:1,x:0,y:0}
+function boot3(){
+ const T=engine,C=$('modelCanvas')
+ renderer3=new T.WebGLRenderer({canvas:C,antialias:true,alpha:true})
+ renderer3.setPixelRatio(Math.min(window.devicePixelRatio||1,2))
+ renderer3.shadowMap.enabled=true;renderer3.shadowMap.type=T.PCFSoftShadowMap
+ scene3=new T.Scene();camera3=new T.OrthographicCamera(-1,1,1,-1,.01,1000)
+ hemi3=new T.HemisphereLight(0xcfe2ff,0xdac6b1,1.35)
+ light3=new T.DirectionalLight(0xffe2af,2.4);light3.castShadow=true
+ light3.shadow.mapSize.set(1024,1024);light3.shadow.bias=-.00015
+ scene3.add(light3,light3.target,hemi3)
+ new ResizeObserver(draw3).observe($('orbit'))
+}
+function viewHome(top){Object.assign(view3,{angle:top?0:.46,pitch:top?1.569:.60,zoom:1,x:0,y:0});draw3()}
+function orbitZoom(f){view3.zoom=Math.max(.25,Math.min(6,view3.zoom*f));draw3()}
+function draw3(){
+ if(!model||$('plan').hidden||$('threePage').hidden||frame3)return
+ frame3=requestAnimationFrame(()=>{
+ frame3=null
+ const W=$('orbit').clientWidth,H=$('orbit').clientHeight
+ if(!W||!H)return
+ renderer3.setSize(W,H,false)
+ const v=view3,a=v.angle,b=v.pitch,R=model.R,unit=model.frame/v.zoom/Math.min(W,H)
+ const lift=Math.min(model.lift,model.frame*(model.trees?.length ? .24 : .13))
+ camera3.position.set(6*R*sin(a)*cos(b),lift+6*R*sin(b),6*R*cos(a)*cos(b));camera3.lookAt(0,lift,0)
+ Object.assign(camera3,{left:(-W/2-v.x)*unit,right:(W/2-v.x)*unit,top:(H/2+v.y)*unit,bottom:(-H/2+v.y)*unit,far:16*R})
+ camera3.updateProjectionMatrix()
+ $('compass').style.transform='rotate('+(model.north+a/rad)+'deg)'
+ renderer3.render(scene3,camera3);badges(true)
+ })
+}
+function clear3(obj){
+ if(!obj)return
+ scene3.remove(obj)
+ obj.traverse(m=>{if(m.isInstancedMesh)m.dispose();m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose()})
+}
+function rebuild3(){
+ if(!engine||!renderer3)return
+ clear3(group3);group3=new engine.Group();scene3.add(group3);dayKey=''
+
+ const T=engine,use=true,pin=point(),s=pointProfile(pin)
+ const o={range3:pin?.distance||5,cast3:pin?.project,trace3:pin?.trace,roof3:pin?.roof}
+ const W=plan.metres||12,D=plan.h/plan.w*W,north=plan.north,eye=pin?.eye??plan.eye
+ const x=pin?(pin.x/plan.w-.5)*W:0,z=pin?(pin.y/plan.h-.5)*D:0
+ const walls=geom.map(w=>[W*(w.a.x/plan.w-.5),D*(w.a.y/plan.h-.5),W*(w.b.x/plan.w-.5),D*(w.b.y/plan.h-.5),w.h])
+ const visibleTrees=previewTree?[...trees().filter(t=>t!==previewTree.nearby),previewTree.tree]:trees()
+ const span=Math.max(W,D),H=Math.max(eye,...walls.map(w=>w[4]),...visibleTrees.map(t=>t.height)),R=Math.max(span,H),unit=span/6
+ model={R,W,D,eye,x,z,north,walls,scan:s,opt:o,location:use||pin?plan:s,frame:Math.max(Math.hypot(W,D)*1.23,H*1.22+D*.69,span*1.50),lift:Math.max(H*.34,span*.25)}
+ Object.assign(light3.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:.01,far:8*R})
+ light3.shadow.normalBias=.001*R;light3.shadow.camera.updateProjectionMatrix()
+ function mesh(geo,mat,X,Y,Z,cast=true){
+ const m=new T.Mesh(geo,mat);m.position.set(X,Y,Z);m.castShadow=cast;m.receiveShadow=true;group3.add(m);return m
+ }
+ function box(w,h,d,X,Y,Z,col,cast=true){
+ return mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:col,roughness:.88}),X,Y,Z,cast)
+ }
+ function line(points,col,alpha=1){
+ const l=new T.Line(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color:col,transparent:true,opacity:alpha}))
+ group3.add(l);return l
+ }
+ const vec=(a,b,c)=>new T.Vector3(a,b,c)
+ box(W+.04*unit,.19*unit,D+.04*unit,0,-.106*unit,0,0x89796a,false)
+ const deck=box(W,.02*unit,D,0,-.01*unit,0,0xeedbc1,false)
+ if(use&&img){
+ const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true
+ deck.material.map=tex;deck.material.color.set(0xffffff)
+ }else{
+ for(let i=1;i<Math.ceil(W/(.55*unit));i++){
+ const X=-W/2+i*W/Math.ceil(W/(.55*unit));line([vec(X,.002*unit,-D/2),vec(X,.002*unit,D/2)],0x776451,.32)
+ }
+ for(let i=1;i<Math.ceil(D/(.55*unit));i++){
+ const Z=-D/2+i*D/Math.ceil(D/(.55*unit));line([vec(-W/2,.002*unit,Z),vec(W/2,.002*unit,Z)],0x776451,.32)
+ }
+ }
+ walls.forEach(([a,b,c,d,h],i)=>{
+ if(h<=0)return
+ const len=Math.hypot(c-a,d-b),angle=-atan2(d-b,c-a)
+ box(len+.08*unit,h,.105*unit,(a+c)/2,h/2,(b+d)/2,i===2?0xb7a69a:0xebdfcc).rotation.y=angle
+ box(len+.12*unit,.045*unit,.145*unit,(a+c)/2,h,(b+d)/2,0xf5ebd7).rotation.y=angle
+ })
+ model.trees=visibleTrees.map(t=>makeTree3(T,t,W,D))
+ // Optical center and floor footprint.
+ const orange=0xff6419
+
+ if(pin){
+ mesh(new T.CylinderGeometry(.13*unit,.13*unit,.02*unit,32),new T.MeshBasicMaterial({color:orange}),x,.02*unit,z,false)
+ line([vec(x,0,z),vec(x,eye,z)],orange)
+ mesh(new T.SphereGeometry(.095*unit,18,14),new T.MeshBasicMaterial({color:orange}),x,eye,z,false)
+ mesh(new T.TorusGeometry(.20*unit,.015*unit,8,36),new T.MeshBasicMaterial({color:0xffffff}),x,.026*unit,z,false).rotation.x=Math.PI/2
+
+ }
+ plan.points.filter(p=>p!==pin).forEach(p=>{
+ const X=(p.x/plan.w-.5)*W,Z=(p.y/plan.h-.5)*D
+ mesh(new T.CylinderGeometry(.13*unit,.13*unit,.025*unit,32),new T.MeshBasicMaterial({color:0x26afb6}),X,.02*unit,Z,false)
+ line([vec(X,0,Z),vec(X,p.eye,Z)],0x26afb6)
+ mesh(new T.SphereGeometry(.075*unit,16,10),new T.MeshBasicMaterial({color:0x26afb6}),X,p.eye,Z,false)
+ })
+ // Reconstruct each measured elevation as a tangent panel at an assumed range.
+ const radius=o.range3
+ s.low.forEach((v,i)=>{
+ if(v==null||v<=0)return
+ const a=(north+i*15)*rad,h=Math.min(eye+radius*Math.tan(Math.min(v,89.9)*rad),4*R),len=2*radius*Math.tan(7.5*rad)
+ const X=x+radius*sin(a),Z=z-radius*cos(a)
+ if(o.cast3){
+ const panel=mesh(new T.PlaneGeometry(len,h),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide}),X,h/2,Z)
+ panel.rotation.y=-a;panel.receiveShadow=false
+ }
+ if(o.trace3){
+ const r=span*.47,top=eye+r*Math.tan(Math.min(v,82)*rad),y=Math.min(top,Math.max(eye,.69*R)),l=r*Math.tan(7.5*rad)
+ const left=vec(x+r*sin(a)-l*cos(a),y,z-r*cos(a)-l*sin(a)),right=vec(x+r*sin(a)+l*cos(a),y,z-r*cos(a)+l*sin(a))
+ line([vec(left.x,0,left.z),left,right,vec(right.x,0,right.z)],0x89dcde,.75)
+ const mask=mesh(new T.PlaneGeometry(2*l,y),new T.MeshBasicMaterial({color:0x8de8eb,side:T.DoubleSide,transparent:true,opacity:.08,depthWrite:false}),x+r*sin(a),y/2,z-r*cos(a),false)
+ mask.rotation.y=-a
+ }
+ })
+
+ sync3()
+}
+function sync3(){
+ if(!model||$('plan').hidden||$('threePage').hidden)return
+ const {R,W,D,location:loc,north,scan:s,opt}=model,t=+$('minute').value,T=engine
+ const {az,el}=solar(selected,loc,t),k=Math.round(az/15)%24
+ const dirVec=(az,el)=>new T.Vector3(sin((az+north)*rad)*cos(el*rad),sin(el*rad),-cos((az+north)*rad)*cos(el*rad))
+ const daylight=el>0,v=dirVec(az,el)
+ for(const {node,crown,t:tree} of model.trees){
+ node.visible=!compareBare;crown.visible=foliage(tree,dayAt(selected).getMonth())
+ }
+ light3.position.copy(v).multiplyScalar(5*R);light3.visible=daylight;light3.intensity=2.7
+ hemi3.intensity=daylight?1.35:.54
+ if(dayKey!==String(selected)){
+ clear3(arc3);arc3=new T.Group();scene3.add(arc3);dayKey=String(selected)
+ const pts=[]
+ for(let j=0;j<288;j++){
+ const pos=solar(selected,loc,j)
+ if(pos.el>0)pts.push(dirVec(pos.az,pos.el).multiplyScalar(R*.65))
+ }
+ if(pts.length){
+ const arc=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineDashedMaterial({color:0xffbb60,dashSize:R*.018,gapSize:R*.011,transparent:true,opacity:.85}))
+ arc.computeLineDistances();arc3.add(arc)
+ }
+ orb3=new T.Mesh(new T.SphereGeometry(R*.028,24,16),new T.MeshBasicMaterial({color:0xffbd4e}));arc3.add(orb3)
+ }
+ orb3.position.copy(v).multiplyScalar(R*.65);orb3.visible=daylight
+ draw3()
+}
+// Axis points outwards. A wall at distance d has top h = eye + (d - offset) tan(elevation).
+const sides=['Norte','Este','Sur','Oeste'],letters='ABCDEFGH'
+function medianPr(a){const b=[...a].sort((x,y)=>x-y),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2}
+function readingPr(point,heading,j){
+ const target=wrap(heading+90*j),manual=point.angles?.[j]
+ if(point.unplaced)return {angle:null,kind:'sin ubicar'}
+ if(Number.isFinite(manual))return {angle:manual,kind:'manual'}
+ const s=point.scan,valid=v=>Number.isFinite(v)&&v>0&&v<86
+ const delta=a=>wrap(a-target+180)-180
+ const adj=(e,d)=>Math.atan(Math.tan(e*rad)/cos(d*rad))/rad
+ const samples=(s.fine||[]).flatMap((v,i)=>valid(v)&&Math.abs(delta(i*3))<=8?[adj(v,delta(i*3))]:[])
+ if(samples.length>=2){
+ const m=medianPr(samples)
+ if(samples.filter(n=>Math.abs(n-m)<=4).length>=Math.max(2,Math.ceil(samples.length*.6)))return {angle:m,kind:'3°'}
+ return {angle:null,kind:'irregular'}
+ }
+ const k=Math.round(target/15)%24,v=s.low[k]
+ if(!valid(v))return {angle:null,kind:v===0?'sin borde':'sin dato'}
+ return {angle:adj(v,delta(k*15)),kind:'15°'}
+}
+function estimatePr(points,heading,j){
+ const offset=p=>[p.y,p.x,-p.y,-p.x][j]
+ const rows=points.map((p,i)=>({...readingPr(p,heading,j),u:offset(p),e:p.eye,i}))
+ const valid=rows.filter(v=>v.angle!=null)
+ const missing=reason=>({rows,reason})
+ if(valid.length<2)return missing('Se necesitan dos vistas válidas del mismo borde.')
+ const maxU=Math.max(0,...rows.filter(v=>!points[v.i].unplaced).map(v=>v.u))
+ const residual=(v,d,h)=>Math.abs(Math.atan2(h-v.e,d-v.u)/rad-v.angle)
+ const candidates=[]
+ for(let a=0;a<valid.length;a++)for(let b=0;b<a;b++){
+ const p=valid[a],q=valid[b],ta=Math.tan(p.angle*rad),tb=Math.tan(q.angle*rad)
+ if(Math.hypot(p.u-q.u,p.e-q.e)<.35||Math.abs(p.angle-q.angle)<3)continue
+ const d=(q.e-p.e+p.u*ta-q.u*tb)/(ta-tb),h=p.e+(d-p.u)*ta
+ if(!(d>maxU+.05&&d<=60&&h>0&&h<=40))continue
+ const inliers=valid.filter(v=>residual(v,d,h)<=3.5)
+ candidates.push({d,h,inliers,cost:valid.reduce((sum,v)=>sum+Math.min(25,residual(v,d,h)**2),0)})
+ }
+ if(!candidates.length)return missing('Sin cruce fiable. Cambia la distancia al muro o revisa los ángulos.')
+ candidates.sort((a,b)=>b.inliers.length-a.inliers.length||a.cost-b.cost)
+ let {d,h,inliers}=candidates[0]
+ if(inliers.length<=valid.length/2||valid.length>=3&&inliers.length<3)return missing('Las vistas discrepan. Revisa el borde o añade otro punto.')
+ // Refine angular error with a two-parameter Gauss–Newton fit.
+ for(let it=0;it<8;it++){
+ let aa=0,ab=0,bb=0,ac=0,bc=0
+ for(const v of inliers){
+ const x=d-v.u,y=h-v.e,r=x*x+y*y,a=-y/r,b=x/r,c=v.angle*rad-Math.atan2(y,x)
+ aa+=a*a;ab+=a*b;bb+=b*b;ac+=a*c;bc+=b*c
+ }
+ const det=aa*bb-ab*ab
+ if(det<1e-12)return missing('Perspectivas demasiado parecidas.')
+ d+=(ac*bb-bc*ab)/det;h+=(bc*aa-ac*ab)/det
+ }
+ if(!(d>maxU+.05&&d<=60&&h>0&&h<=40))return missing('Cruce fuera de la terraza. Revisa posiciones y alturas.')
+ rows.forEach(v=>{if(v.angle!=null)v.error=residual(v,d,h)})
+ const rms=Math.sqrt(inliers.reduce((a,v)=>a+v.error**2,0)/inliers.length)
+ const spread=Math.max(...inliers.map(v=>v.angle))-Math.min(...inliers.map(v=>v.angle))
+ return {d,h,rows,rms,n:inliers.length,used:inliers.map(v=>v.i),quality:inliers.length<3?'Provisional · dos vistas':spread<7||rms>2?'Ajuste débil':'Vistas compatibles'}
+}
+function prImport(i){
+ show('Importar punto '+letter(i),`<p>Abre el JSON de Compartir escaneo o pega los datos. El plano y la serie original no se modifican.</p><input type="file" id="pf" accept=".json,application/json"><textarea id="ptxt" style="width:100%;font-size:16px;margin-top:12px" rows="5" aria-label="JSON"></textarea><p class="error" id="pe"></p><button class="primary full" id="prRead">Leer escaneo</button>`)
+ $('pf').onchange=async e=>{if(e.target.files[0])$('ptxt').value=await e.target.files[0].text()}
+ $('prRead').onclick=()=>{try{
+ const s=JSON.parse($('ptxt').value),low=s.horizonDegrees,high=s.overheadLimitDegrees,ok=x=>Number.isFinite(x)&&x>=0&&x<=90
+ if(s.format!=='Florvia/1'||![low,high,s.azimuthDegreesClockwiseFromNorth].every(a=>Array.isArray(a)&&a.length===24)||!low.every(n=>n===null||ok(n))||!high.every(ok)||!s.azimuthDegreesClockwiseFromNorth.every((a,k)=>a===15*k))throw Error()
+ const [lat,lon]=s.approximateLatLon||[plan.lat,plan.lon]
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error()
+ editPr(i,{low,high,lat,lon},checkedCover(s.cover))
+ }catch{$('pe').textContent='Se necesita un escaneo Florvia/1 válido.'}}
+}
+async function sightPr(j){
+ if($('sightView'))stopSight()
+ const host=document.createElement('div')
+ host.id='sightView'
+ host.innerHTML='<div class="view"><video autoplay muted playsinline id="prVid"></video><span class="aim">+</span><span id="sightRead" class="read">Esperando inclinación…</span></div><p class="sub">Mira perpendicularmente al muro ('+wrap(pr.heading+j*90)+'°). Centra la cruz en su borde superior. Mantén el móvil vertical, sin girarlo de lado.</p><div class="row"><button type="button" onclick="stopSight()">Cerrar visor</button><button type="button" id="sightSave" disabled>Usar ángulo</button></div>'
+ $('prAngle'+j).parentElement.parentElement.after(host)
+ host.scrollIntoView({block:'center'})
+ tilt=null;camMode=true;absolute=false
+ try{window.DeviceOrientationEvent?.requestPermission?.()?.catch(()=>false)}catch{}
+ window.addEventListener('deviceorientation',orientation)
+ window.addEventListener('deviceorientationabsolute',orientation)
+ let recent=[]
+ const timer=setInterval(()=>{
+ if(!host.isConnected||!camMode){clearInterval(timer);host.remove();return}
+ const ready=tilt!=null&&performance.now()-lastHeading<1500&&Math.abs(roll)<15&&Math.abs(tilt)<=85
+ if(ready){recent.push(tilt);if(recent.length>6)recent.shift()}else recent=[]
+ const stable=ready&&recent.length>=3&&Math.max(...recent)-Math.min(...recent)<=3
+ $('sightRead').textContent=ready?(bearing==null?'':Math.round(bearing)+'° · ')+'Altura '+tilt+'°':'Comprueba inclinación y permisos'
+ $('sightSave').disabled=!stable||!$('prVid').videoWidth
+ },100)
+ $('sightSave').onclick=()=>{$('prAngle'+j).value=medianPr(recent);stopSight()}
+ try{
+ const video=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'environment'}},audio:false})
+ if(!host.isConnected||!camMode){video.getTracks().forEach(t=>t.stop());return}
+ stream=video;$('prVid').srcObject=stream;await $('prVid').play()
+ }catch{if(host.isConnected){stopSight();$('invalidPr').textContent='Cámara trasera no disponible. Escribe el ángulo manualmente.'}}
+}
+function stopSight(){stop();$('sightView')?.remove()}
+
+function editPr(i,source=null,cover=null){
+ const old=pr.pts[i]||(targetPin?{...relative(targetPin),eye:targetPin.eye}:null),scan=source||old?.scan,origin=i===0
+ const fields=(key,axis,other,n)=>`<div class="row"><label>Desde A (m)<input required type="number" step="any" min="0" max="50" id="${key}" value="${n==null?'':Math.abs(n)}"></label><label>Dirección<select id="${key}Sign"><option value="1">${axis}</option><option value="-1" ${n<0?'selected':''}>${other}</option></select></label></div>`
+ show('Punto '+letter(i),`<form id="prModal"><p>${origin?'Este punto será el origen (0, 0). Indica a qué altura estaba la cámara al escanear.':'Mide desde A, no desde el último punto. Escribe 0 si no te has movido en un eje.'}</p>
+ ${origin?'':fields('px','Este','Oeste',old?.x??(i===2?0:null))+fields('py','Norte','Sur',old?.y??(i===1?0:null))}
+ ${origin&&!scan?'<div class="row"><label>Latitud<input id="lat" type="number" step="any" min="-90" max="90" value="'+plan.lat+'" required></label><label>Longitud<input id="lon" type="number" step="any" min="-180" max="180" value="'+plan.lon+'" required></label></div><button type="button" class="full" onclick="gps()">Usar mi ubicación</button><small id="gpsmsg">Comprueba la ubicación antes de escanear.</small>':''}
+ <label>Altura de la lente sobre el suelo (m)<input id="pEye" type="number" min=".05" max="5" step="any" required value="${old?.eye??pr.pts[0]?.eye??1.2}"></label>
+ ${scan?`<p class="sub">${24-count(scan.low,null)}/24 direcciones · ${scan.fine?.filter(Number.isFinite).length||0} lecturas adicionales de 3°. Se conserva el original.</p><details><summary>Corregir ángulos del borde</summary><p class="sub">Introduce el ángulo vertical mirando perpendicularmente al muro. Usa un valor negativo si el borde queda bajo la lente. Vacío conserva la lectura automática.</p>${sides.map((s,j)=>'<div class="row"><label>'+s+' (°)<input id="prAngle'+j+'" type="number" min="-85" max="85" step="any" value="'+(old?.angles?.[j]??'')+'"></label><button type="button" onclick="sightPr('+j+')">Visor</button></div>').join('')}</details>`:''}
+ <p class="error" id="invalidPr"></p>
+ ${scan?'<button value="save" class="primary full">Guardar punto '+letter(i)+'</button>':''}
+ ${!source?'<button class="full '+(!scan?'primary':'')+'" value="scan">'+(scan?'Repetir escaneo':'Escanear desde aquí')+'</button><button class="full" value="manual">Medir a mano</button>':''}
+ </form>`)
+ $('prModal').onsubmit=e=>{
+ e.preventDefault()
+ const x=origin?0:+$('px').value*+$('pxSign').value,y=origin?0:+$('py').value*+$('pySign').value,eye=+$('pEye').value
+ if(pr.pts.some((q,k)=>k!==i&&Math.hypot(x-q.x,y-q.y,eye-q.eye)<.15)){$('invalidPr').textContent='Elige una posición distinta a los puntos anteriores.';return}
+ const a=e.submitter.value
+ if($('sightView'))stopSight()
+ if(a==='save'){
+ const angles=sides.map((_,j)=>$('prAngle'+j).value===''?null:+$('prAngle'+j).value)
+
+ acceptPr(i,{x,y,eye,angles,scan,cover,imported:!!source});return
+ }
+ const loc=$('lat')?{lat:+$('lat').value,lon:+$('lon').value}:plan
+ draft={lat:loc.lat,lon:loc.lon,low:Array(24).fill(null),high:Array(24).fill(90),fine:Array(120).fill(null)}
+ prDraft={i,x,y,eye};fineSet=Array.from({length:120},()=>[]);pendingPin=null;sector=0;roof=false
+ if(a==='scan')autoScan();else scanner(false)
+ }
+}
+function captureFine(sample){
+ if(!prDraft)return
+ const k=Math.round(bearing/3)%120,b=fineSet[k]
+ b.push(sample.low);if(b.length>9)b.shift()
+ const m=medianPr(b)
+ if(b.filter(v=>Math.abs(v-m)<=3).length>=2)draft.fine[k]=m
+}
+function savePr(){
+ const {i,x,y,eye}=prDraft
+
+ acceptPr(i,{x,y,eye,scan:structuredClone(draft),angles:[]})
+}
+function prReport(){
+ const payload={format:'Florvia-Precision/1',heading:pr.heading,points:pr.pts.map(({x,y,eye,angles,scan})=>({x,y,eye,angles,horizon:scan.low,fine:scan.fine})),fits:prFits,manual:pr.manual}
+ show('Compartir resultados','<p>Incluye posiciones relativas, alturas, ángulos y ajustes. Sin GPS ni imágenes.</p><textarea id="prJson" readonly style="width:100%;height:160px;font-size:16px"></textarea><button class="primary full" id="prCopy">Copiar para el chat</button>')
+ $('prJson').value=JSON.stringify(payload)
+ $('prCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('prJson').value);$('prCopy').textContent='Copiado'}catch{$('prJson').select()}}
+}
+
+document.querySelector('main').inert=true
+const flatCam={x:0,y:0,zoom:1}
+function expandMap(){
+ const on=$('switch').parentElement.classList.toggle('expanded')
+ $('expandMap').textContent=on?'Salir':'Ampliar'
+ $('switch').parentElement.scrollTop=0
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open&&$('switch').parentElement.classList.contains('expanded'))expandMap()})
+let placement=null
+function moveHere(){
+ if(!point()||point().scan?.demo)return scanFirst()
+ if(view==='heat')setView('flat')
+ startPlace('move')
+}
+function startPlace(kind,pos=null,focus=true){
+ pausePlan()
+ const q=point(),s=scans()
+ placement={kind,pos,name:kind==='move'&&q?.scan?letter(s.indexOf(q)):letter(s.length)}
+ adjustingPin=null;action='pin'
+ if(focus){
+ if(view==='3d'){
+ viewHome(true)
+ if(model)view3.zoom=.86*model.frame/Math.min($('orbit').clientWidth,$('orbit').clientHeight)*Math.min($('orbit').clientWidth/model.W,$('orbit').clientHeight/model.D)
+ }
+ else resetFlat()
+ $('switch').scrollIntoView({block:'start'})
+ }
+ tapPanel();paint()
+}
+function cancelPlace(){
+ placement=null;tool('pin')
+}
+function commitPlace(){
+ const {pos,kind,name}=placement
+ if(!pos)return
+ if(kind==='add'&&scans().some(p=>dist(p,pos)<plan.w*.015)){
+ $('statusLine').textContent='Elige un lugar distinto para el nuevo escaneo.'
+ return
+ }
+ placement=null;adjustingPin=null
+ action=kind==='move'?'move':'pin'
+ mapTap(pos)
+ if(kind==='add')beginAtPin()
+ else $('statusLine').textContent='Punto '+name+' guardado.'+(point().scan?' Se conserva tu escaneo.':'')
+}
+function guideMap(){
+ const q=point(),s=scans(),next=letter(s.length),demo=q?.scan?.demo,ready=q&&!q.scan,heat=view==='heat',edit=action!=='pin'
+ const pri=$('primary'),sec=$('secondary'),title=$('headline'),hint=$('promptMap')
+ $('statusLine').textContent=''
+ $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
+ $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
+ smartPanel();renderBuild()
+ $('choices').hidden=heat||!!(ready&&!placement&&!edit)
+ $('pickList').hidden=heat||!!placement||edit||plan.points.length<2
+ $('pickList').replaceChildren()
+ if(!$('pickList').hidden)plan.points.forEach((p,i)=>{
+ const b=document.createElement('button')
+ b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>setPoint(i)
+ $('pickList').append(b)
+ })
+ pri.classList.add('primary');pri.hidden=false;pri.disabled=false;sec.hidden=false
+ if(heat&&treeHeat&&trees().length){title.textContent='Sombra de los árboles';hint.textContent='Tiempo sin sol directo por los árboles, descontando la sombra de los muros.';return}
+ if(heat){title.textContent='Horas de sol';hint.textContent='Elige una fecha abajo. Las zonas más claras reciben más sol.';return}
+ if(edit){
+ title.textContent='Editar plano';hint.textContent=$('help').textContent
+ sec.hidden=true;pri.textContent='Terminar';pri.onclick=cancelPlace;return
+ }
+ if(placement){
+ const move=placement.kind==='move',n=placement.name
+ title.textContent=(move?'Mover ':'Añadir ')+'el punto '+n
+ hint.textContent=placement.pos?'Toca otro lugar para ajustar la posición o confirma abajo.':move&&!ready?'Toca el suelo donde hiciste el escaneo. Conservarás las mediciones.':'Toca el suelo donde estás de pie. Después abriremos la cámara.'
+ sec.textContent='Cancelar';sec.onclick=cancelPlace
+ pri.textContent=move?'Guardar posición':'Escanear aquí';pri.disabled=!placement.pos;pri.onclick=commitPlace
+ return
+ }
+ if(ready){title.textContent='Punto '+next+' listo para escanear';hint.textContent='Toca otro lugar para mover la marca o abre la cámara abajo.';return}
+ if(!s.length||demo||!q){
+ if(trees().length){title.textContent='Mi terraza';hint.textContent='Cambia la hora o la fecha para ver la sombra.';sec.textContent='Subir plano';sec.onclick=()=>$('upload').click();pri.hidden=true;return}
+ title.textContent=demo?'Prueba con tu terraza':'Tu primer escaneo'
+ hint.textContent=demo?'Modelo de ejemplo. Escanea tu terraza y después indica dónde estabas.':'Escanea desde donde estás. Después podrás marcar el lugar.'
+ sec.textContent='Subir plano';sec.onclick=()=>$('upload').click()
+ pri.hidden=true;return
+ }
+ const n=letter(s.indexOf(q))
+ title.textContent='Punto '+n+(q.unplaced?' · sin ubicar':'')
+ hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':'Puedes cambiar su posición o escanear desde otro lugar.'
+ const moveFirst=q.unplaced||s.length===1&&!q.marked
+ const m=moveFirst?pri:sec,a=moveFirst?sec:pri
+ m.textContent='Mover '+n;m.onclick=moveHere
+ m.classList.remove('primary');a.classList.remove('primary')
+ a.textContent=q.cover?'Editar cubierta':'Árbol o cubierta';a.onclick=()=>coverEditor()
+ if(linkedTree(q))hint.textContent='Luz calculada con el árbol del plano.'
+ else if(q.cover)hint.textContent=coverNames[q.cover.type]+' · '+(24-count(q.scan.low,null))+' de 24 direcciones medidas.'
+ else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Si había un árbol, puedes indicarlo aquí.'
+}
+function selectMarker(i){
+ placement=null;adjustingPin=null;plan.active=i;refresh()
+ const q=point()
+ if(!q.scan)return
+ show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'switch\').parentElement.classList.contains(\'expanded\'))expandMap();switchView(false);$(\'yearTab\').scrollIntoView()">Ver luz anual</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
+}
+function resetFlat(){Object.assign(flatCam,{x:0,y:0,zoom:1});flatScale(1)}
+function flatScale(f,a,b=a){
+ const r=$('scene').getBoundingClientRect(),v=flatCam
+ const z=Math.max(.5,Math.min(10,v.zoom*f)),k=z/v.zoom
+ for(const [key,len,size] of [['x','width',floor.clientWidth],['y','height',floor.clientHeight]]){
+ const mid=r[key]+r[len]/2,limit=Math.max(0,(size*z-r[len])/2)
+ v[key]=Math.max(-limit,Math.min(limit,(b?b[key]-mid:0)+(v[key]-(a?a[key]-mid:0))*k))
+ }
+ v.zoom=z;floor.style.transform='translate('+v.x+'px,'+v.y+'px) scale('+z+')';badges(false)
+}
+new ResizeObserver(()=>{if($('scene').clientWidth)flatScale(1)}).observe($('scene'))
+function badges(g){
+ const layer=$(g?'pins3':'pins2'),r=layer.getBoundingClientRect()
+ if(!r.width||g&&!model)return
+ const f=floor.getBoundingClientRect(),pins=scans()
+ const list=placement?.pos?[...plan.points,placement.pos]:plan.points
+ while(layer.children.length>list.length)layer.lastChild.remove()
+ list.forEach((p,i)=>{
+ const el=layer.children[i]||layer.appendChild(document.createElement('b'))
+ const a=p.x/plan.w,b=p.y/plan.h
+ let x=f.left-r.left+a*f.width,y=f.top-r.top+b*f.height
+ if(g){
+ const t=new engine.Vector3((a-.5)*model.W,0,(b-.5)*model.D).project(camera3)
+ x=(1+t.x)*r.width/2;y=(1-t.y)*r.height/2
+ }
+ el.textContent=p.scan?.demo?'•':p.scan?letter(pins.indexOf(p)):p===point()?letter(pins.length):'+'
+ el.className=i===plan.active?'active':''
+ if(placement?.pos===p){el.className='preview';el.textContent=placement.name}
+ else if(placement?.pos&&placement.kind==='move'&&p===point()){el.className='old';el.textContent=''}
+ el.style.left=x+'px';el.style.top=y+'px'
+ })
+}
+function surface(g,t){
+ const r=(g?$('modelCanvas'):floor).getBoundingClientRect()
+ let a=(t.x-r.left)/r.width,b=(t.y-r.top)/r.height
+ if(g){
+ if(!model)return
+ const ray=new engine.Raycaster()
+ ray.setFromCamera({x:2*a-1,y:1-2*b},camera3)
+ const hit=ray.ray.intersectPlane(new engine.Plane(new engine.Vector3(0,1,0),0),new engine.Vector3())
+ if(!hit)return
+ a=hit.x/model.W+.5;b=hit.z/model.D+.5
+ }
+ if(a>=0&&a<=1&&b>=0&&b<=1)return {x:a*plan.w,y:b*plan.h}
+}
+function bindMap(g){
+ const box=g?$('modelCanvas'):$('scene'),layer=$(g?'pins3':'pins2'),hands=new Map()
+ let start,index,timer,drag,skip,pan,offset,dest
+ function center(){
+ const [a,b]=hands.values()
+ return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,dist(a,b))}:a
+ }
+ function cancel(){clearTimeout(timer);skip=true;if(drag)badges(g);drag=null;dest=null}
+ box.oncontextmenu=e=>e.preventDefault()
+ box.onpointerdown=e=>{
+ if(e.button!==0)return
+ box.setPointerCapture(e.pointerId);hands.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ if(hands.size>1){cancel();return}
+ start=center();skip=false;pan=false;index=-1
+ let best=23
+ if(!placement&&action==='pin'&&view!=='heat')Array.from(layer.children).forEach((el,i)=>{
+ const r=el.getBoundingClientRect(),dx=r.x+r.width/2-start.x,dy=r.y+r.height/2-start.y,d=Math.hypot(dx,dy)
+ if(!plan.points[i].scan?.demo&&d<best){best=d;index=i;offset={x:dx,y:dy}}
+ })
+ if(index>=0){
+ const grab=()=>{pausePlan();drag=layer.children[index];drag.classList.add('moving')}
+ if(e.pointerType==='mouse')grab();else timer=setTimeout(grab,330)
+ }
+ }
+ box.onpointermove=e=>{
+ if(!hands.has(e.pointerId))return
+ const a=center();hands.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=center()
+ if(b.d){if(g){view3.x+=b.x-a.x;view3.y+=b.y-a.y;orbitZoom(b.d/a.d)}else flatScale(b.d/a.d,a,b);return}
+ if(skip||!pan&&dist(start,b)<6)return
+ clearTimeout(timer);pan=true
+ if(drag){
+ const t={x:b.x+offset.x,y:b.y+offset.y},r=layer.getBoundingClientRect()
+ const p=surface(g,t)
+ if(p){dest=p;drag.style.left=t.x-r.x+'px';drag.style.top=t.y-r.y+'px'}
+ }else if(!g)flatScale(1,a,b)
+ else{
+ if(e.shiftKey){view3.x+=b.x-a.x;view3.y+=b.y-a.y}
+ else{view3.angle-=(b.x-a.x)*.009;view3.pitch=Math.max(.08,Math.min(1.569,view3.pitch+(b.y-a.y)*.008))}
+ draw3()
+ }
+ }
+ box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{
+ if(!hands.delete(e.pointerId))return
+ clearTimeout(timer)
+ if(skip||e.type!=='pointerup'||hands.size){cancel();return}
+ const p=surface(g,{x:e.clientX,y:e.clientY})
+ if(!pan&&treeHeat&&p)treeHours(p)
+ if(drag&&dest){plan.active=index;adjustingPin=null;startPlace('move',dest,false)}
+ else if(!pan&&view!=='heat'){
+ if(action!=='pin'){if(p)mapTap(p)}
+ else if(index>=0)selectMarker(index)
+ else if(p){
+ if(placement){placement.pos=p;guideMap()}
+ else if(point()&&!point().scan)startPlace('move',p,false)
+ else $('statusLine').textContent='Pulsa «Escanear nuevo punto» y después marca el lugar.'
+ }else $('statusLine').textContent='Toca dentro del suelo de la terraza.'
+ }
+ drag=null;dest=null;badges(g)
+ }
+ box.onwheel=e=>{e.preventDefault();const f=Math.exp(-e.deltaY*.0015);if(g)orbitZoom(f);else flatScale(f,{x:e.clientX,y:e.clientY})}
+}
+bindMap(false);bindMap(true)
+
+$('sunHeader').append($('sky'),$('clock'))
+function scanFirst(){
+ if(!initialized||modal.open)return
+ if(previewTree){previewTree=null;refresh(false)}
+ backToWork()
+ if($('switch').parentElement.classList.contains('expanded'))expandMap()
+ placement=null;adjustingPin=null;targetPin=null;pendingPin=null;tool('pin')
+ draft={lat:plan.lat,lon:plan.lon,low:Array(24).fill(null),high:Array(24).fill(90),fine:Array(120).fill(null)}
+ prDraft={i:scans().length,eye:point()?.eye??plan.eye,fromPlan:true,fresh:true}
+ fineSet=Array.from({length:120},()=>[]);sector=0;roof=false
+ autoScan()
+}
+function liveStyle(){
+ modal.className='flow'
+ modal.querySelector('h2').textContent='Gira despacio'
+ modal.querySelector('.view').insertAdjacentHTML('beforebegin','<p class="scanHint">Quédate en el mismo sitio. Mantén el móvil vertical y apunta un poco hacia arriba.</p>')
+ $('vid').parentElement.insertAdjacentHTML('beforeend','<strong id="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" fill="none" stroke="#ffffff55" stroke-width="5"/><circle id="arc" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="0 100" fill="none" stroke="#ff7825" stroke-linecap="round" stroke-width="6"/></svg><span id="percent"></span><small>del giro</small></strong>')
+ $('scount').parentElement.style.margin='0'
+ modal.querySelector('.sub').remove()
+ $('guide').insertAdjacentHTML('beforebegin','<div id="visionState">Preparando detector de árboles…</div>')
+ $('finish').textContent='Finalizar escaneo'
+ modal.querySelector('details summary').insertAdjacentHTML('afterend','<label>Altura de la cámara (m)<input id="scanEye" type="number" step="any" min=".05" max="5" value="'+prDraft.eye+'" onchange="if(this.valueAsNumber>=.05&&this.valueAsNumber<=5)prDraft.eye=this.valueAsNumber;else this.value=prDraft.eye"></label>')
+}
+function locateScan(tree=null){
+ stop()
+ const name=tree?'♣':letter(prDraft.i),n=tree?0:24-count(draft.low,null)
+ modal.className='flow'
+ modal.innerHTML='<div class="row"><button onclick="closeModal()">Cancelar</button><span id="locateBadge">'+(n===24?'✓ Escaneo completo':n+' de 24 direcciones')+'</span></div><div id="locateHead"><h2>¿Dónde estabas?</h2><p id="locHint" role="status">Toca el lugar desde donde escaneaste.</p></div><div id="locateMap"><canvas id="locPlan" aria-label="Plano de la terraza"></canvas><div id="locPins"></div><button id="locTurn" style="left:0;right:auto">↻ Girar plano</button><button hidden id="locReset">Centrar</button></div><button id="saveLocation" disabled>Toca el mapa para situar '+name+'</button>'
+ modal.scrollTop=0
+ const box=$('locateMap'),c=$('locPlan'),pins=$('locPins'),btn=$('saveLocation'),hint=$('locHint'),reset=$('locReset')
+ if(tree){
+ $('locateBadge').textContent='Árbol'
+ $('locateHead').querySelector('h2').textContent='¿Dónde está el tronco?'
+ hint.textContent='Toca el suelo donde nace el árbol.'
+ btn.textContent='Toca el plano para continuar'
+ if(!modal.open)modal.showModal()
+ }
+ if(!tree&&draft.vision?.tree)hint.textContent='Posible árbol detectado. Marca dónde estabas tú para verlo en 3D.'
+ const source=document.createElement('canvas')
+ drawFloor(source)
+ let turned=plan.w>plan.h*1.15&&box.clientHeight>box.clientWidth*1.2
+ function redraw(){
+ c.width=turned?source.height:source.width;c.height=turned?source.width:source.height
+ const ctx=c.getContext('2d')
+ if(turned){ctx.translate(c.width,0);ctx.rotate(Math.PI/2)}
+ ctx.drawImage(source,0,0)
+ }
+ redraw()
+ let x=0,y=0,z=1,w,h,chosen=null,start,moved
+ const hands=new Map()
+ function layout(){
+ const W=box.clientWidth,H=box.clientHeight,scale=Math.min((W-18)/c.width,(H-115)/c.height)*z
+ w=c.width*scale;h=c.height*scale
+ const dx=Math.max(0,(w-W)/2+10),dy=Math.max(0,(h-H)/2+55)
+ x=Math.max(-dx,Math.min(dx,x));y=Math.max(-dy,Math.min(dy,y))
+ const l=(W-w)/2+x,t=(H-h)/2+y
+ Object.assign(c.style,{width:w+'px',height:h+'px',left:l+'px',top:t+'px'})
+ reset.hidden=z===1
+ pins.replaceChildren()
+ function pin(q,label,active){
+ const b=document.createElement('b'),s=document.createElement('span')
+ b.style.left=l+w*(turned?1-q.y/plan.h:q.x/plan.w)+'px';b.style.top=t+h*(turned?q.x/plan.w:q.y/plan.h)+'px'
+ if(active)b.className='new'
+ if(label==='♣'&&!active)b.className='treeMark'
+ s.textContent=label;b.append(s);pins.append(b)
+ }
+ scans().forEach((q,i)=>pin(q,letter(i),false))
+ trees().forEach(q=>{if(q.id!==tree?.id)pin(q,'♣',false)})
+ if(chosen)pin(chosen,name,true)
+ }
+ const resize=new ResizeObserver(layout);resize.observe(box);layout()
+ modal.addEventListener('close',()=>resize.disconnect(),{once:true})
+ $('locTurn').onclick=()=>{turned=!turned;redraw();reset.click()}
+ reset.onclick=()=>{x=y=0;z=1;layout()}
+ function center(){const [a,b]=hands.values();return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,dist(a,b))}:a}
+ function zoom(f,a,b){
+ const r=box.getBoundingClientRect(),next=Math.max(1,Math.min(10,z*f))
+ x=b.x-r.left-r.width/2-(a.x-r.left-r.width/2-x)*next/z
+ y=b.y-r.top-r.height/2-(a.y-r.top-r.height/2-y)*next/z
+ z=next;layout()
+ }
+ box.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),e,e)}
+ box.onpointerdown=e=>{
+ if(e.target.closest('button')||e.button!==0)return
+ box.setPointerCapture(e.pointerId);hands.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ moved=hands.size>1;start=center()
+ }
+ box.onpointermove=e=>{
+ if(!hands.has(e.pointerId))return
+ const a=center();hands.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=center()
+ if(!moved&&dist(start,b)<6)return
+ moved=true;zoom(b.d?b.d/a.d:1,a,b)
+ }
+ box.onpointercancel=box.onlostpointercapture=e=>{if(hands.delete(e.pointerId))moved=true}
+ box.onpointerup=e=>{
+ if(!hands.delete(e.pointerId)||moved||hands.size)return
+ const r=c.getBoundingClientRect(),u=(e.clientX-r.left)/w,v=(e.clientY-r.top)/h,p={x:(turned?v:u)*plan.w,y:(turned?1-u:v)*plan.h}
+ if(p.x<0||p.y<0||p.x>plan.w||p.y>plan.h){hint.textContent='Toca dentro del plano.';return}
+ if(!tree&&scans().some(q=>dist(q,p)<plan.w*.015)){hint.textContent='Elige un lugar distinto de los puntos anteriores.';return}
+ chosen=p;layout();btn.disabled=false;btn.textContent=tree?'Continuar':'Guardar punto '+name
+ hint.textContent='Puedes tocar otro lugar para corregirlo.'
+ }
+ btn.onclick=()=>{
+ if(tree&&chosen){resize.disconnect();return treeForm({...tree,...chosen})}
+ if(!chosen||!prDraft?.fresh)return
+ btn.disabled=true
+ acceptPr(prDraft.i,{location:chosen,eye:prDraft.eye,scan:structuredClone(draft),angles:[]})
+ $('statusLine').textContent='Punto '+name+' añadido.'
+ }
+}
+
+const coverNames={deciduous:'Árbol de hoja caduca',evergreen:'Árbol de hoja perenne',awning:'Toldo o pérgola',solid:'Techo o balcón',open:'Cielo abierto',auto:'Detección de la cámara'}
+const coverDetail={deciduous:'Pierde las hojas parte del año',evergreen:'Conserva las hojas todo el año',awning:'Puede dejar pasar algo de luz',solid:'Bloquea el sol por arriba',open:'Ignorar las cubiertas detectadas',auto:'Usar los ajustes originales'}
+function checkedCover(c){
+ if(!c||!Object.hasOwn(coverNames,c.type)||c.type==='auto')return null
+ return {type:c.type,angle:[30,45,60,90].includes(c.angle)?c.angle:45,months:Array.isArray(c.months)?names.map((_,i)=>i).filter(i=>c.months.includes(i)):[3,4,5,6,7,8,9]}
+}
+function coverInfo(c){
+ if(!c)return ''
+ if(c.type==='open')return 'Cielo abierto · Se ignoran las cubiertas detectadas.'
+ const when=c.type==='deciduous'?' · Con hojas en '+c.months.map(i=>names[i]).join(', '):''
+ return coverNames[c.type]+when+'. '+(c.angle===90?'Solo en los ángulos detectados.':'Estimación a partir de '+c.angle+'° de altura solar en todas las direcciones medidas.')+(c.type==='solid'?'':' El verde indica posible luz filtrada, sin contarla como sol directo.')
+}
+function coverEditor(after=false){
+ pausePlan()
+ const q=point(),s=after?draft:q?.scan
+ if(!s||s.demo)return
+ if(after)stop()
+ const old=after?prDraft.cover:q.cover
+ let kind=old?.type||'auto'
+ const number=after?letter(prDraft.i):letter(scans().indexOf(q)),missing=count(s.low,null)
+ const south=plan.lat<0
+ const months=old?.months||(south?[0,1,2,9,10,11]:[3,4,5,6,7,8,9])
+ const buttons=Object.keys(coverNames).map(key=>'<button type="button" data-cover="'+key+'">'+coverNames[key]+'<small>'+coverDetail[key]+'</small></button>').join('')
+ show('Punto '+number+' · Cubierta','<div id="coverEdit"><h3>¿Qué había encima de ti?</h3><p class="sub">'+(after&&prDraft.turnDone?'Giro completo. ':'')+(missing?missing+' de 24 direcciones sin medir. ':'')+'Las lecturas originales se conservan.</p><div id="coverTypes">'+buttons+'</div><div id="canopy"><label>¿Cuánto cielo cubre?<select id="canopySize"><option value="60">Poco · desde 60°</option><option value="45">La mitad superior · desde 45°</option><option value="30">Mucho · desde 30°</option><option value="90">Solo lo detectado por la cámara</option></select></label><p class="sub" id="canopyHelp"></p><div id="leafPeriod"><b>Meses con hojas</b><div id="leafMonths">'+names.map((n,i)=>'<button aria-pressed="'+months.includes(i)+'">'+n+'</button>').join('')+'</div></div></div><div id="coverActions"><button id="noCoverChange">'+(after?'Omitir':'Cancelar')+'</button><button class="primary" id="saveCover">'+(after&&prDraft.fresh?'Ir al plano':'Guardar')+'</button></div></div>')
+ if(!after&&linkedTree(q))$('coverEdit').querySelector('p').textContent='Este punto está vinculado a un árbol del plano. Guardar aquí desvincula su cubierta y añade una estimación local. Para ajustar el árbol usa Editar árbol.'
+ const leaves=[...$('leafMonths').children]
+ if(after&&missing){
+ const resume=document.createElement('button')
+ resume.className='full';resume.textContent='Seguir midiendo';resume.onclick=()=>{Object.assign(prDraft,{heading:null,rotation:0,min:0,max:0,swept:0,turnDone:false});autoScan()}
+ $('coverActions').before(resume)
+ }
+ if(after&&draft.vision?.tree)$('coverEdit').querySelector('p').prepend('Posible árbol detectado. Si estaba delante y no encima, pulsa Omitir. ')
+ $('canopySize').value=old?.angle??45
+ function update(){
+ for(const b of $('coverTypes').children)b.setAttribute('aria-pressed',String(b.dataset.cover===kind))
+ $('canopy').hidden=kind==='auto'||kind==='open'
+ $('leafPeriod').hidden=kind!=='deciduous'
+ $('saveCover').disabled=kind==='deciduous'&&!leaves.some(b=>b.ariaPressed==='true')
+ const detected=s.high.filter(h=>h<90).length
+ $('canopyHelp').textContent=(+$('canopySize').value===90?'La cámara detectó cubierta en '+detected+' direcciones.':'Estimación en todas las direcciones medidas. Sustituye el límite superior automático.')+(kind==='solid'?' Se estima sombra.':' Se estima luz filtrada.')+' Solo afecta a este punto.'
+ }
+ $('canopySize').onchange=update
+ for(const b of leaves)b.onclick=()=>{b.ariaPressed=String(b.ariaPressed!=='true');update()}
+ for(const b of $('coverTypes').children)b.onclick=()=>{kind=b.dataset.cover;update()}
+ function finish(c){
+ if(after){prDraft.cover=c;return prDraft.fresh?locateScan():savePr()}
+ delete q.treeId
+ if(c)q.cover=c;else delete q.cover
+ closeModal();refresh()
+ }
+ $('saveCover').onclick=()=>finish(checkedCover({type:kind,angle:+$('canopySize').value,months:leaves.flatMap((b,i)=>b.ariaPressed==='true'?[i]:[])}))
+ $('noCoverChange').onclick=()=>after?finish(old):closeModal()
+ update()
+}
+function trackTurn(){
+ if(!prDraft||!$('percent')||paused||!Number.isFinite(bearing)||!stream||!$('vid')?.videoWidth)return
+ const d=prDraft,t=performance.now()
+ if(d.heading!=null&&t-d.at<1200){
+ const delta=wrap(bearing-d.heading+180)-180
+ if(Math.abs(delta)<40){
+ d.rotation=(d.rotation||0)+delta
+ d.min=Math.min(d.min||0,d.rotation);d.max=Math.max(d.max||0,d.rotation)
+ d.swept=Math.min(360,d.max-d.min)
+ }
+ }
+ d.heading=bearing;d.at=t
+ if(d.swept>=355&&!d.turnDone){
+ d.turnDone=true
+ const current=session
+ setTimeout(()=>{if(prDraft===d&&current===session&&camMode&&!paused&&$('percent')){if(!d.fresh&&draft.low.every(x=>x==null))$('guide').textContent='Sin lecturas. Revisa las direcciones a mano para conservar el escaneo anterior.';else save()}},700)
+ }
+}
+
+const trees=()=>plan.trees||[]
+let compareBare=false,treeHeat=false
+function toggleTreeHeat(){
+ treeHeat=!treeHeat;compareBare=false;cacheHeat=null;pausePlan();guideMap();paint()
+}
+function treeHours(p){
+ const grid=cacheHeat?.grid,values=cacheHeat?.values
+ if(!grid||!values)return
+ const x=Math.min(grid.width-1,Math.floor(p.x/plan.w*grid.width)),y=Math.min(grid.height-1,Math.floor(p.y/plan.h*grid.height))
+ $('treeReadout').textContent='Sombra adicional aquí · '+duration(values[y*grid.width+x]*3)
+}
+const foliage=(t,m)=>t.type==='evergreen'||t.months.includes(m)
+const trunkRadius=t=>Math.min(.22,t.width*.039,t.height*.036)
+const treeTag=p=>['deciduous','evergreen'].includes(p?.cover?.type)
+function linkedTree(p){return treeTag(p)&&trees().find(t=>t.id===p.treeId)}
+function treeStatus(){
+ const n=trees().length
+ if(!n||view!=='heat')treeHeat=false
+ const bar=$('treePlayback'),play=$('playDay').parentElement
+ if(n&&play.parentElement!==bar)bar.append(play,$('treeNote'))
+ else if(!n&&play.parentElement===bar){$('sunPanel').append(play);$('treeBar').after($('treeNote'))}
+ $('treeMode').hidden=!n||view!=='heat'
+ $('treeMode').textContent=treeHeat?'Volver a horas de sol':'Ver sombra de los árboles'
+ $('treeScale').hidden=!treeHeat
+ $('treeOpen').textContent=n?(n===1?'Editar árbol':'Árboles ('+n+')'):'＋ Situar árbol'
+ $('treeCompare').hidden=!n||treeHeat
+ $('treeCompare').textContent=compareBare?'Ver con árboles':'Ver sin árboles'
+ $('treeCompare').setAttribute('aria-pressed',String(compareBare))
+ $('treeNote').hidden=!n
+ if(!n)return
+ const m=dayAt(selected).getMonth(),leaves=trees().filter(t=>foliage(t,m)).length
+ $('treeNote').textContent=(compareBare?'Comparación sin árboles':n===1?(leaves?'Árbol con hojas':'Árbol sin hojas'):leaves+' de '+n+' con hojas')+' · '+dayAt(selected).getDate()+' '+names[m]+(view==='heat'?'':' · '+fmt(+$('minute').value))+(!plan.metres||plan.provisional?' · Escala provisional':'')
+}
+function compareTrees(){
+ compareBare=!compareBare;cacheHeat=null;paint()
+}
+function treeMenu(){
+ pausePlan()
+ if(!trees().length)return plantTree()
+ if(trees().length===1)return treeForm({...trees()[0]})
+ show('Árboles del plano','<p>Elige un árbol para moverlo o cambiar su tamaño.</p><div id="grove"></div><button class="full primary" onclick="plantTree()">＋ Situar otro árbol</button>')
+ trees().forEach((t,i)=>{
+ const b=document.createElement('button');b.className='full'
+ b.textContent='Árbol '+(i+1)+' · '+(t.type==='evergreen'?'Perenne':'Caducifolio')+' · '+t.height+' m'
+ b.onclick=()=>treeForm({...t});$('grove').append(b)
+ })
+
+}
+function plantTree(){
+ const c=treeTag(point())?point().cover:null
+ const t={height:3.5,base:1.4,width:3,type:c?.type||'evergreen',months:c?.months|| (plan.lat<0?[0,1,2,9,10,11]:[3,4,5,6,7,8,9])}
+ locateScan(t)
+}
+function treeForm(t){
+ const i=trees().findIndex(a=>a.id===t.id),fresh=i<0
+ const fields=[['height','Altura total',t.height],['width','Ancho de la copa',t.width],['base','Inicio de la copa',t.base]]
+ const linked=scans().filter(q=>treeTag(q)||q.scan.vision?.tree)
+ show(t.smart?'Ajustar árbol nuevo':fresh?'Nuevo árbol':'Árbol '+(i+1),`<form id="treeForm">
+ <div class="treeIntro"><svg viewBox="0 0 140 128" width="125" aria-hidden="true"><path stroke="#885f42" stroke-width="7" d="M66 110V60"/><ellipse cx="66" cy="50" rx="43" ry="33" fill="#849f68"/><ellipse cx="56" cy="43" rx="32" ry="25" fill="#9bb67c"/><path d="M12 110H122M118 17H128M123 17V110M23 13V5M109 13V5M23 9H109M7 83H18M12 83V110" fill="none" stroke="#1b302c" stroke-width="1.5"/><g font-size="13" font-weight="700" fill="#142420"><text x="128" y="65">1</text><text x="62" y="33">2</text><text x="1" y="100">3</text></g></svg><p>Medidas en metros desde el suelo de la terraza. Puedes aproximarlas y ajustarlas después.</p></div>
+ ${fields.map(([id,label,value],j)=>'<label class="treeField">'+(j+1)+' · '+label+'<input type="number" inputmode="decimal" step="any" min="'+(j===2?0:.1)+'" max="60" required id="tree_'+id+'" value="'+value+'"></label>').join('')}
+ <label>Tipo de árbol<select id="treeKind"><option value="evergreen">Conserva las hojas todo el año</option><option value="deciduous">Pierde las hojas</option></select></label>
+ <div id="treePeriod"><b>Meses con hojas</b><div id="leafMonths">${names.map((n,j)=>'<button type="button" aria-pressed="'+t.months.includes(j)+'">'+n+'</button>').join('')}</div></div>
+ <div id="links"></div>
+ <label class="flag"><input type="checkbox" id="treeFollow" ${t.followScans?'checked':''}> Actualizar posición y tamaño con los próximos escaneos</label>
+ <p class="sub">${!plan.metres||plan.provisional||plan.example?'Escala provisional. Ajusta el ancho en «Plano y medidas» para calcular las distancias. ':''}La copa se aproxima con un óvalo en 3D. La luz real puede pasar entre las hojas.</p>
+ <div class="row"><button id="moveTree" type="button">Mover tronco</button><button id="saveTree" class="primary">Ver en 3D</button></div>
+ ${fresh?'':'<button type="button" class="full" onclick="plantTree()">＋ Situar otro árbol</button><button type="button" class="full" id="removeTree">Eliminar árbol</button>'}</form>`)
+ const kind=$('treeKind'),leaves=[...$('leafMonths').children],form=$('treeForm')
+ kind.value=t.type
+ function season(){
+ $('treePeriod').hidden=kind.value==='evergreen'
+ $('saveTree').disabled=kind.value==='deciduous'&&!leaves.some(b=>b.ariaPressed==='true')
+ }
+ for(const b of leaves)b.onclick=()=>{b.ariaPressed=String(b.ariaPressed!=='true');season()}
+ kind.onchange=season;season()
+ const links=[]
+ if(linked.length)$('links').innerHTML='<b>¿Es el árbol de estos escaneos?</b><p class="sub">En los puntos marcados, la posición y el tamaño sustituyen la estimación de la cubierta. Las lecturas se conservan.</p>'
+ for(const q of linked){
+ const label=document.createElement('label'),check=document.createElement('input')
+ check.type='checkbox';check.checked=t.pendingLinks?t.pendingLinks.includes(q):fresh?q===point()&&!linkedTree(q):q.treeId===t.id
+ label.className='flag';label.append(check,' '+pinName(q));$('links').append(label);links.push({q,check})
+ }
+ function read(){
+ const base=$('tree_base')
+ base.setCustomValidity(+base.value>=+$('tree_height').value?'El inicio de la copa debe estar por debajo de la altura total.':'')
+ if(!form.reportValidity()||$('saveTree').disabled)return false
+ for(const [id] of fields)t[id]=+$('tree_'+id).value
+ t.months=leaves.flatMap((b,j)=>b.ariaPressed==='true'?[j]:[]);t.type=kind.value
+ t.pendingLinks=links.filter(l=>l.check.checked).map(l=>l.q)
+ return true
+ }
+ form.oninput=e=>{
+ $('tree_base').setCustomValidity('')
+ if(e.target.id.startsWith('tree_'))$('treeFollow').checked=false
+ }
+ $('moveTree').onclick=()=>{if(read()){t.followScans=false;locateScan(t)}}
+ if(!fresh)$('removeTree').onclick=()=>{
+ if(!confirm('¿Eliminar este árbol del modelo? Se conservarán los escaneos.'))return
+ plan.trees.splice(i,1);for(const q of plan.points)if(q.treeId===t.id){delete q.treeId;q.visionDismissed=true}
+ compareBare=false;closeModal();refresh()
+ }
+ form.onsubmit=async e=>{
+ e.preventDefault();if(!read())return
+ if(fresh)t.id=crypto.randomUUID()
+ for(const {q,check} of links){if(check.checked)q.treeId=t.id;else if(q.treeId===t.id)delete q.treeId}
+ delete t.pendingLinks;delete t.smart;t.followScans=$('treeFollow').checked;previewTree=null
+ if(plan.example){if(plan.walls.every((w,j)=>w.h===example().walls[j]?.h)){plan.walls=[];plan.provisional=true}clearDemo()}
+ if(!plan.trees)plan.trees=[]
+ if(fresh)plan.trees.push(t);else plan.trees[i]=t
+ compareBare=false;closeModal();persist()
+ $('sunPanel').open=true;viewHome(false)
+ await setView('3d')
+ $('mapTools').scrollIntoView({block:'start'})
+ }
+}
+// Ray from the receiver to the sun, intersecting a vertical trunk and an ellipsoid.
+function treeLight(p,az,el,m){
+ const k=factor(),a=(az+plan.north)*rad,dx=sin(a),dy=-cos(a),rise=Math.tan(el*rad)
+ let light=2
+ for(const t of trees()){
+ const x=(t.x-p.x)/k,y=(t.y-p.y)/k,d=x*dx+y*dy,cross=x*dy-y*dx
+ const r=t.width/2,h=(t.height-t.base)/2,z=t.base+h-p.eye,b=trunkRadius(t)
+ if(Math.abs(cross)<=b&&d+Math.sqrt(b*b-cross*cross)>=0&&Math.max(0,d-Math.sqrt(b*b-cross*cross))*rise<=z)return 1
+ if(!foliage(t,m)||d < -r||Math.abs(cross)>r||p.eye>=t.height)continue
+ const u=Math.max(0,(d*h*h+z*rise*r*r)/(h*h+rise*rise*r*r))
+ if(((u-d)**2+cross**2)/(r*r)+(u*rise-z)**2/(h*h)<=1)light=4
+ }
+ return light
+}
+function drawTrees(c,a,el,shade,u){
+ const k=factor(),m=dayAt(selected).getMonth()
+ for(const t of trees()){
+ const r=k*t.width/2,h=k*(t.height-t.base)/2,z=t.base*k+h,leaf=foliage(t,m)
+ c.save();c.translate(t.x,t.y)
+ if(shade&&el>0){
+ const cot=1/Math.tan(el*rad)
+ c.save();c.rotate(a+Math.PI/2)
+ c.fillStyle='#2833489c';c.fillRect(0,-k*trunkRadius(t),z*cot,k*trunkRadius(t)*2)
+ if(leaf){c.beginPath();c.ellipse(z*cot,0,Math.hypot(r,h*cot),r,0,0,2*Math.PI);c.fillStyle='#25463594';c.fill()}
+ c.restore()
+ }
+ c.lineWidth=2*u;c.strokeStyle=leaf?'#426f44':'#947a56';c.setLineDash([5*u,4*u]);c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke()
+ c.setLineDash([]);c.beginPath();c.arc(0,0,Math.max(k*trunkRadius(t),6*u),0,2*Math.PI);c.fillStyle='#795137';c.fill();c.strokeStyle='white';c.stroke();c.restore()
+ }
+}
+function makeTree3(T,t,W,D){
+ const node=new T.Group(),crown=new T.Group(),r=t.width/2,h=(t.height-t.base)/2,z=t.base+h,b=trunkRadius(t)
+ node.position.set((t.x/plan.w-.5)*W,0,(t.y/plan.h-.5)*D)
+ const V=(x,y,z)=>new T.Vector3(x,y,z)
+ function branch(a,end,width,tip){
+ const delta=end.clone().sub(a)
+ const stem=new T.Mesh(new T.CylinderGeometry(tip,width,delta.length(),8),new T.MeshStandardMaterial({color:0x815439,roughness:1}))
+ stem.position.copy(a).lerp(end,.5);stem.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());stem.castShadow=true;stem.receiveShadow=true;node.add(stem)
+ }
+ branch(V(0,0,0),V(0,z+.55*h,0),b*1.12,b*.33)
+ for(let j=0;j<10;j++){
+ const a=j*2.39996,f=(j+.5)/10,q=r*(.74-.32*f),end=V(q*sin(a),z+h*(f-.33),q*cos(a))
+ branch(V(0,(t.base+.25*h)*(.75+.25*f),0),end,b*.46,b*.1)
+ for(const dir of [-1,1])branch(end.clone().multiplyScalar(.96),end.clone().add(V(.17*r*sin(a+dir),h*.24,.17*r*cos(a+dir))),b*.12,b*.025)
+ }
+ const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({flatShading:true,roughness:1}),105)
+ const dummy=new T.Object3D()
+ for(let j=0;j<105;j++){
+ const y=1-2*(j+.5)/105,l=Math.sqrt(1-y*y),a=j*2.39996,size=.205+.065*sin(j*9.1)
+ dummy.position.set(.79*l*sin(a),y*.79,.79*l*cos(a));dummy.scale.set(size,.92*size,size*1.08)
+ dummy.rotation.set(j,a,j*.12);dummy.updateMatrix();leaves.setMatrixAt(j,dummy.matrix)
+ leaves.setColorAt(j,new T.Color([0x59814a,0x77994c,0x427044,0x698c43,0x92ad5b][j%5]))
+ }
+ leaves.castShadow=true;leaves.receiveShadow=true;crown.add(leaves);crown.scale.set(r,h,r);crown.position.y=z
+ node.add(crown);group3.add(node)
+ return {t,node,crown}
+}
+
+// One transient camera sample per bearing. Keep only the angular summary.
+let analyzer=null
+function endVision(){
+ if(!analyzer)return
+ clearTimeout(analyzer.deadline);analyzer.worker?.terminate()
+ analyzer.queue.length=0;analyzer=null
+}
+function startVision(){
+ if(!prDraft||analyzer?.owner===prDraft)return
+ endVision()
+ const a=analyzer={owner:prDraft,queue:[],seen:new Set(),frames:[],canvas:document.createElement('canvas'),ready:false}
+ a.canvas.width=225;a.canvas.height=385
+ a.ctx=a.canvas.getContext('2d',{willReadFrequently:true})
+ try{
+ const worker=a.worker=new Worker('./vision/segment.js')
+ worker.onerror=()=>visionFail(a)
+ worker.onmessage=({data})=>{
+ if(analyzer!==a)return
+ if(data.error)return visionFail(a)
+ if(data.ready)a.ready=true
+ else{
+ data.results.forEach((result,i)=>{
+ const f=a.batch[i]
+ const {heading,pitch,fov,aspect}=f
+ const entry={heading,pitch,area:result.area,sky:result.sky,wall:result.wall,building:result.building,plant:result.plant,awning:result.awning}
+ if(result.tree){
+ const box=result.tree,tan=Math.tan(fov*rad/2)
+ const vertical=y=>pitch+Math.atan((1-2*y)*tan)/rad
+ const offset=x=>Math.atan2((2*x-1)*aspect*tan,Math.max(.3,cos(pitch*rad)))/rad
+ entry.tree={bearing:wrap(heading+offset(box.center)),span:offset(box.right)-offset(box.left),top:vertical(box.top),bottom:vertical(box.bottom),clipped:box.top<.04||box.left<.05||box.right>.95}
+ }
+ a.frames.push(entry)
+ })
+ a.batch=null
+ }
+ runVision(a)
+ }
+ }catch{visionFail(a)}
+}
+function visionFail(a){
+ if(a!==analyzer)return
+ a.failed=true;a.queue.length=0;a.batch=null;a.worker?.terminate();runVision(a)
+}
+function sampleScene(v){
+ const a=analyzer
+ if(!a||a.failed||a.finishing||a.owner!==prDraft||!Number.isFinite(bearing))return
+ const k=Math.round(bearing/20)%18
+ if(a.seen.has(k))return
+ a.seen.add(k)
+ const aspect=v.videoWidth/v.videoHeight
+ a.ctx.drawImage(v,0,0,225,385)
+ const frame=a.ctx.getImageData(0,0,225,385),d=frame.data
+ let green=0
+ for(let i=0;i<d.length;i+=64)if(d[i+1]>d[i]*1.05&&d[i+1]>d[i+2]*1.14&&d[i+1]>32)green++
+ a.queue.push({heading:bearing,pitch:tilt,fov:+$('fov').value,aspect,pixels:d.buffer,green})
+ runVision(a)
+}
+function runVision(a){
+ if(a!==analyzer)return
+ if(a.finishing&&!a.batch&&!a.queue.length)return finishVision(a)
+ if(a.ready&&!a.failed&&!a.batch&&a.queue.length){
+ a.queue.sort((f,g)=>g.green-f.green)
+ a.batch=a.queue.splice(0,2)
+ const images=a.batch.map(f=>f.pixels)
+ a.worker.postMessage({images,w:225,h:385},images)
+ }
+ const found=a.frames.some(f=>f.tree)
+ if($('visionState'))$('visionState').textContent=a.failed?'Detector no disponible · El escaneo solar sigue activo':(found?'Posible árbol detectado':a.ready?'Buscando árboles…':'Preparando detector…')+(a.frames.length?' · '+a.frames.length+(a.frames.length===1?' vista':' vistas'):'')
+ if($('visionWait'))$('visionWait').textContent=a.frames.length+' de '+a.seen.size+' vistas analizadas en el móvil.'
+}
+function waitVision(){
+ const a=analyzer
+ if(a.finishing)return
+ stop();a.finishing=true
+ show('Revisando el entorno','<p id="visionWait" role="status">Buscando árboles…</p><progress id="treeProgress" style="width:100%"></progress><p class="sub">Las fotos no se guardan. Puedes continuar con las vistas ya analizadas.</p><button class="full" id="skipAnalysis">Continuar ahora</button>')
+ $('skipAnalysis').onclick=()=>finishVision(a)
+ a.deadline=setTimeout(()=>finishVision(a),12000);runVision(a)
+}
+function finishVision(a){
+ if(a!==analyzer||a.owner!==prDraft)return
+ const candidates=a.frames.filter(f=>f.tree).sort((a,b)=>b.area-a.area)
+ const best=candidates[0],summary={frames:a.frames.length,sampled:a.seen.size,hits:candidates.length,failed:!!a.failed}
+ summary.scene=['wall','building','plant','sky','awning'].filter(key=>a.frames.some(f=>f[key]>.18))
+ if(best){
+ const close=candidates.filter(f=>Math.abs(angleDiff(f.tree.bearing,best.tree.bearing))<33)
+ const weights=close.map(f=>Math.sqrt(f.area))
+ const center=wrap(best.tree.bearing+close.reduce((sum,f,i)=>sum+weights[i]*angleDiff(f.tree.bearing,best.tree.bearing),0)/weights.reduce((a,b)=>a+b))
+ const left=Math.min(...close.map(f=>angleDiff(f.tree.bearing,center)-f.tree.span/2)),right=Math.max(...close.map(f=>angleDiff(f.tree.bearing,center)+f.tree.span/2))
+ summary.tree={bearing:center,span:Math.min(110,right-left),top:Math.max(...close.map(f=>f.tree.top)),bottom:Math.min(...close.map(f=>f.tree.bottom)),clipped:close.every(f=>f.tree.clipped),views:close.length}
+ }
+ draft.vision=summary
+ endVision();save()
+}
+function angleDiff(a,b){return wrap(a-b+180)-180}
+function sightRay(p){
+ const a=(p.scan.vision.tree.bearing+plan.north)*rad
+ return {x:sin(a),y:-cos(a)}
+}
+function proposeTree(q){
+ const s=q.scan.vision.tree,k=factor(),v=sightRay(q)
+ const bound=(a,d,m)=>Math.abs(d)<1e-6?Infinity:(d>0?m-a:-a)/d
+ const room=Math.min(bound(q.x,v.x,plan.w),bound(q.y,v.y,plan.h))/k
+ const limit=Math.max(0,room*.96)
+ let length=Math.min(2.5,limit*.68),from=null,quality=0
+ const cross=(a,b)=>a.x*b.y-a.y*b.x
+ for(const p of scans()){
+ if(p===q||!p.scan.vision?.tree||p.unplaced||p.visionDismissed||p.treeId&&trees().some(t=>t.id===p.treeId&&!t.followScans)||dist(p,q)<.55*k)continue
+ const w=sightRay(p),den=cross(v,w)
+ if(Math.abs(den)<.23)continue
+ const diff={x:(p.x-q.x)/k,y:(p.y-q.y)/k}
+ const a=cross(diff,w)/den,b=cross(diff,v)/den
+ if(a<.45||b<.45||a>limit||b>35)continue
+ const other=p.scan.vision.tree
+ const ratio=(a*Math.tan(s.span*rad/2))/(b*Math.tan(other.span*rad/2))
+ if(ratio<.27||ratio>3.7)continue
+ const score=Math.abs(den)/(1+Math.abs(Math.log(ratio)))
+ if(score>quality){quality=score;length=a;from=p}
+ }
+ const x=q.x+v.x*k*length,y=q.y+v.y*k*length
+ const nearby=trees().find(t=>dist(t,{x,y})/k<Math.max(.6,t.width*.45)||t.id===q.treeId||t.id===from?.treeId)
+ const round=a=>Math.round(a*10)/10
+ const height=round(Math.min(25,Math.max(1.2,q.eye+length*Math.tan(Math.max(8,Math.min(74,s.top))*rad))))
+ const width=round(Math.min(16,Math.max(.6,2*length*Math.tan(s.span*rad/2))))
+ const base=round(Math.min(height*.68,Math.max(.2,q.eye+length*Math.tan(Math.max(-50,s.bottom)*rad))))
+ const cover=treeTag(q)?q.cover:treeTag(from)?from.cover:null
+ return {tree:{x,y,width,height,base,type:cover?.type||'evergreen',months:cover?.months||(plan.lat<0?[0,1,2,9,10,11]:[3,4,5,6,7,8,9]),id:crypto.randomUUID()},length,from,nearby}
+}
+let previewTree=null
+function smartPanel(){
+ const q=point(),s=q?.scan?.vision
+ $('smartCard').hidden=!s||!!placement||action!=='pin'||view==='heat'
+ if($('smartCard').hidden)return
+ const card=$('smartCard')
+ const tags={wall:'muro',plant:'plantas',sky:'cielo',building:'edificio',awning:'toldo'}
+ const note='Vistas analizadas · '+s.frames+' de '+s.sampled+(s.scene.length?' · Posibles elementos · '+s.scene.map(k=>tags[k]).join(', '):'')
+ const visible=previewTree?.q===q&&view==='3d'
+ if(!s.tree||!visible){
+ const linked=trees().some(t=>t.id===q.treeId)
+ card.innerHTML='<b>'+(s.tree?(linked?'Árbol vinculado':'Posible árbol · '+Math.round(s.tree.bearing)+'°'):s.failed||!s.frames?'Sin análisis visual':'No se identificó un árbol')+'</b><p>'+note+'</p>'
+ if(s.tree&&!linked)card.insertAdjacentHTML('beforeend','<button class="full" onclick="previewDetection()">Revisar en 3D</button>')
+ return
+ }
+ const {tree:t,from,nearby,length}=previewTree
+ const location=from?'Cruce de vistas con '+pinName(from)+'. Comprueba que sea el mismo árbol.':'Una vista · Distancia supuesta de '+length.toFixed(1)+' m. Escanea desde otro punto para afinar.'
+ card.innerHTML='<b>¿Es este el árbol?</b><p>'+location+(!plan.metres||plan.provisional?' Escala provisional.':'')+'</p><p>'+(!treeTag(q)&&!treeTag(from)?'Con hojas todo el año · ':'')+'Altura ≈ '+t.height+' m · Copa ≈ '+t.width+' m'+(s.tree.clipped?' · Vista parcial':'')+'</p>'+(nearby?'<p>Ya hay un árbol cerca. Puedes vincularlo sin cambiar sus medidas.</p>':'')+'<div class="row"><button id="acceptSmart" class="primary">'+(nearby?'Vincular al existente':'Añadir al modelo')+'</button><button onclick="editSuggestion()">Ajustar</button><button onclick="rejectTree()">Descartar</button></div><small>'+note+'</small>'
+ $('acceptSmart').onclick=()=>acceptSmart(nearby||t)
+ if(nearby&&from){
+ const refine=document.createElement('button');refine.textContent='Aplicar nueva posición'
+ refine.onclick=()=>{if(confirm('¿Mover el árbol existente al cruce de las dos vistas? Se conservarán su tamaño y sus meses con hojas.')){nearby.x=t.x;nearby.y=t.y;nearby.followScans=false;acceptSmart(nearby)}}
+ $('acceptSmart').after(refine)
+ }
+}
+async function previewDetection(){
+ const q=point()
+ if(!q?.scan?.vision?.tree)return
+ $('buildSummary').open=false
+ previewTree={q,...proposeTree(q)};compareBare=false;viewHome(false)
+ await setView('3d')
+ $('orbit').scrollIntoView({block:'start'})
+}
+function acceptSmart(t){
+ if(!previewTree)return
+ if(!trees().includes(t)){t.followScans=true;plan.trees??=[];plan.trees.push(t)}
+ const {q,from}=previewTree
+ q.treeId=t.id;delete q.visionDismissed
+ if(from&&!from.treeId)from.treeId=t.id
+ previewTree=null;$('sunPanel').open=true
+ if(t.followScans&&from&&from.treeId===t.id)runReconstruction(q,wallSnapshot())
+ else refresh()
+}
+function rejectTree(){
+ if(previewTree)previewTree.q.visionDismissed=true
+ previewTree=null;refresh()
+}
+function editSuggestion(){
+ const {tree,q,from,nearby}=previewTree
+ treeForm({...tree,smart:true,pendingLinks:[q,from].filter(Boolean)})
+}
+
+// Intersect rays in plan coordinates. A pair seeds each hypothesis, then every
+// compatible view contributes to a weighted least-squares fit in metres.
+function reconcileTrees(pins){
+ const result={added:0,adjusted:0,checked:0,used:new Set(),fixed:trees().filter(t=>!t.followScans).length}
+ if(!plan.metres||plan.provisional)return result
+ const k=factor(),cross=(a,b)=>a.x*b.y-a.y*b.x
+ const rays=[]
+ for(const p of pins){
+ const s=p.scan.vision?.tree
+ if(p.unplaced||p.visionDismissed||!s||![s.bearing,s.top,s.bottom,s.span].every(Number.isFinite)||s.span<3)continue
+ const tree=trees().find(t=>t.id===p.treeId)
+ if(tree&&!tree.followScans)continue
+ rays.push({p,s,tree,d:sightRay(p),x:p.x/k,y:p.y/k})
+ }
+ const inside=c=>c.x>=0&&c.y>=0&&c.x<=plan.w/k&&c.y<=plan.h/k
+ const projection=(a,c)=>(c.x-a.x)*a.d.x+(c.y-a.y)*a.d.y
+ const miss=(a,c)=>Math.abs((c.x-a.x)*a.d.y-(c.y-a.y)*a.d.x)
+ const compatible=(a,c)=>{
+ const d=projection(a,c)
+ return d>.4&&d<35&&miss(a,c)<Math.min(1.1,.10+.13*d)
+ }
+ const widthAt=(a,c)=>2*projection(a,c)*Math.tan(a.s.span*.5*rad)
+ const topAt=(a,c)=>a.p.eye+projection(a,c)*Math.tan(Math.min(78,a.s.top)*rad)
+ const candidates=[]
+ for(let i=0;i<rays.length;i++)for(let j=0;j<i;j++){
+ const a=rays[i],b=rays[j],den=cross(a.d,b.d)
+ if(Math.abs(den)<.30||dist(a,b)<.55||a.tree&&b.tree&&a.tree!==b.tree)continue
+ const length=cross({x:b.x-a.x,y:b.y-a.y},b.d)/den
+ let c={x:a.x+length*a.d.x,y:a.y+length*a.d.y}
+ if(!inside(c)||!compatible(a,c)||!compatible(b,c))continue
+ let group=rays.filter(r=>compatible(r,c))
+ const ids=new Set(group.map(v=>v.tree).filter(Boolean))
+ if(ids.size>1)continue
+ const tree=[...ids][0]
+ if(!tree&&group.length<3)continue
+ if(tree&&group.length===2&&Math.abs(den)<.42)continue
+ if(tree&&group.length===2&&group.some(v=>v.s.clipped)&&!group.every(v=>v.tree===tree))continue
+ const full=group.filter(v=>!v.s.clipped)
+ if(!full.length)continue
+ const width=medianPr(full.map(v=>widthAt(v,c))),top=medianPr(full.map(v=>topAt(v,c)))
+ if(width<.35||width>16||top<1||top>25)continue
+ group=group.filter(v=>{
+ const ratio=widthAt(v,c)/width,h=topAt(v,c)
+ return ratio>(v.s.clipped ? .2 : .53)&&ratio<1.9&&(v.s.clipped?h<top*1.5:Math.abs(h-top)<Math.max(1,top*.32))
+ })
+ if(!group.includes(a)||!group.includes(b)||(!tree&&group.length<3)||!group.some(v=>!v.s.clipped))continue
+ if(tree&&!group.some(v=>v.tree===tree))continue
+ for(let iteration=0;iteration<3;iteration++){
+ let xx=0,xy=0,yy=0,x=0,y=0
+ for(const v of group){
+ const nx=v.d.y,ny=-v.d.x,weight=(v.s.clipped ? .45 : 1)/Math.max(1,dist(v,c))**2,intercept=nx*v.x+ny*v.y
+ xx+=weight*nx*nx;xy+=weight*nx*ny;yy+=weight*ny*ny
+ x+=weight*nx*intercept;y+=weight*ny*intercept
+ }
+ const det=xx*yy-xy*xy
+ if(det<1e-10){c=null;break}
+ c={x:(x*yy-y*xy)/det,y:(y*xx-x*xy)/det}
+ }
+ if(!c||!inside(c)||!group.every(v=>compatible(v,c)))continue
+ const at=pos(c.x*k,c.y*k)
+ if(trees().some(t=>t!==tree&&dist(t,at)/k<Math.max(.7,t.width*.5)))continue
+ if(tree&&tree.fitViews>=2&&dist(tree,at)/k>Math.max(1,tree.width*.55))continue
+ if(tree&&tree.fitViews>group.length)continue
+ const error=group.reduce((n,r)=>n+miss(r,c)/projection(r,c),0)/group.length
+ candidates.push({group,c,at,tree,error})
+ }
+ candidates.sort((a,b)=>b.group.length-a.group.length||a.error-b.error)
+ const claimed=new Set(),done=new Set()
+ for(const fit of candidates){
+ const {group,c,at,tree}=fit
+ if(group.some(v=>claimed.has(v))||tree&&done.has(tree))continue
+ if(candidates.some(alt=>alt!==fit&&alt.group.length===group.length&&dist(alt.c,c)>.85&&alt.group.some(v=>group.includes(v))))continue
+ if(trees().some(t=>t!==tree&&dist(t,at)/k<Math.max(.7,t.width*.5)))continue
+ const clean=group.filter(v=>!v.s.clipped),round=n=>Math.round(n*10)/10
+ const height=round(medianPr(clean.map(v=>topAt(v,c)))),width=round(medianPr(clean.map(v=>widthAt(v,c))))
+ const base=round(Math.min(height*.75,Math.max(.15,medianPr(clean.map(v=>v.p.eye+projection(v,c)*Math.tan(Math.max(-50,v.s.bottom)*rad))))))
+ if(!(height>base&&height<=25&&width>=.3&&width<=16))continue
+ const cover=group.find(v=>treeTag(v.p))?.p.cover
+ const t=tree||{id:crypto.randomUUID(),followScans:true,type:cover?.type||'evergreen',months:cover?.months||(plan.lat<0?[0,1,2,9,10,11]:[3,4,5,6,7,8,9])}
+ if(!tree){plan.trees??=[];plan.trees.push(t);result.added++}
+ else if(dist(t,at)/k>.01||t.height!==height||t.width!==width||t.base!==base)result.adjusted++
+ Object.assign(t,at,{height,width,base,fitViews:group.length})
+ result.checked++;done.add(t)
+ for(const v of group){claimed.add(v);result.used.add(v.p);v.p.treeId=t.id}
+ }
+ return result
+}
+function wallSnapshot(){
+ return geom.filter(w=>w.auto!=null).map(w=>({side:w.auto,d:prBounds[w.auto].d,h:w.h,length:dist(w.a,w.b)/factor()}))
+}
+let rebuilding=false
+function syncRecalculate(n){
+ const b=$('recalculate')
+ b.hidden=!n
+ b.disabled=!n||rebuilding
+ b.setAttribute('aria-busy',String(rebuilding))
+ $('recalcLabel').textContent=rebuilding?'Recalculando…':'Recalcular modelo 3D'
+ $('recalcCount').textContent=n+(n===1?' escaneo':' escaneos')
+}
+async function recalculateSaved(){
+ const pins=scans()
+ if(rebuilding||!initialized||modal.open||!pins.length)return
+ const q=pins.includes(point())&&!point().unplaced?point():pins.find(p=>!p.unplaced)||pins[0]
+ rebuilding=true;syncRecalculate(pins.length);$('recalcError').textContent=''
+ pausePlan()
+ try{
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ if(!plan.points.includes(q)||modal.open||$('plan').hidden)return
+ plan.active=plan.points.indexOf(q);adjustingPin=null;targetPin=null
+ await runReconstruction(q,wallSnapshot(),true)
+ }catch(e){
+ console.error(e)
+ $('recalcError').textContent='No se pudo completar el cálculo. Vuelve a intentarlo.'
+ }finally{rebuilding=false;syncRecalculate(scans().length)}
+}
+function runReconstruction(q,previous,manualRun=false){
+ compareBare=false;treeHeat=false;previewTree=null;placement=null;first=null;action='pin';pausePlan()
+ updateFit();fitExtents();updateFit()
+ const pins=scans(),tree=reconcileTrees(pins),walls=wallSnapshot()
+ const participants=new Set(tree.used)
+ const changes=[]
+ for(const w of walls){
+ const old=previous.find(a=>a.side===w.side)
+ const {used=[]}=prFits[w.side],manual=plan.manual[w.side]
+ if(manual?.d==null||manual?.h==null)used.forEach(i=>participants.add(pins[i]))
+ const changed=!old||Math.abs(old.h-w.h)>.01||Math.abs(old.d-w.d)>.01||Math.abs(old.length-w.length)>.01
+ if(changed)changes.push({side:w.side,added:!old,h:w.h,d:w.d})
+ }
+ const lost=previous.filter(w=>!walls.some(a=>a.side===w.side)).map(w=>w.side)
+ const report={at:Date.now(),manualRun,total:pins.length,placed:pins.filter(p=>!p.unplaced).length,used:participants.size,usedNew:participants.has(q),
+ measured:24-count(q.scan.low,null),walls:walls.length,drawn:plan.walls.length,changes,lost,
+ treesAdded:tree.added,treesMoved:tree.adjusted,treesFitted:tree.checked,fixed:tree.fixed,
+ treeViews:tree.used.size,scale:!!plan.metres&&!plan.provisional,auto:!!plan.autoFit,manual:plan.manual.filter(row=>row?.d!=null||row?.h!=null).length}
+ if(manualRun)q.savedBuild=report
+ else{delete q.savedBuild;q.lastBuild=report}
+ cacheHeat=null
+ if(manualRun||!q.scan.vision?.tree||trees().some(t=>t.id===q.treeId)||q.visionDismissed)previewTree=null
+ else previewTree={q,...proposeTree(q)}
+ // Recompute the saved point's annual profile from the accepted scene, never the preview.
+ const profile=pointProfile(q)
+ days=Array.from({length:N},(_,i)=>solar(i,profile))
+ const yearHours=days.reduce((a,d)=>a+count(d,2),0)
+ report.meanSun=Math.round(yearHours/N)
+ report.gaps=days.some(d=>d.includes(3))
+ persist()
+ return showBuild(q,report)
+}
+async function showBuild(q,report){
+ const request=++buildRequest
+ if(view!=='3d'||!renderer3)await setView('3d')
+ else refresh(false,true)
+ if(request!==buildRequest||point()!==q||(q.savedBuild||q.lastBuild)!==report||$('plan').hidden)return
+ if(view!=='3d')previewTree=null
+ renderBuild(true)
+ const target=view==='3d'?$('orbit'):$('scene')
+ target.scrollIntoView({block:'start'})
+}
+let buildRequest=0
+function renderBuild(open=false){
+ const q=point(),s=q?.savedBuild||q?.lastBuild,box=$('buildSummary')
+ box.hidden=!s||action!=='pin'||!!placement||view==='heat'
+ if(box.hidden)return
+ if(box.dataset.key!==String(s.at)||open){box.open=open;box.dataset.key=String(s.at)}
+ const noun=(n,s,p)=>n+' '+(n===1?s:p)
+ $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Terraza actualizada':'Resumen del escaneo')+' · '+pinName(q)
+ const list=$('buildList');list.replaceChildren()
+ function line(label,info,warning=false){
+ const row=document.createElement('div'),mark=document.createElement('b'),body=document.createElement('div'),head=document.createElement('strong')
+ mark.textContent=warning?'!':'✓';head.textContent=label;body.append(head)
+ if(info){const detail=document.createElement('small');detail.textContent=info;body.append(detail)}
+ row.className=warning?'issue':'';row.append(mark,body);list.append(row)
+ }
+ line(noun(s.total,'escaneo revisado','escaneos revisados'),(s.manualRun?pinName(q)+' · ':'')+s.measured+'/24 direcciones medidas aquí.'+(s.used>1?' Se combinaron '+s.used+' vistas.':'')+(s.placed<s.total?' '+(s.total-s.placed)+' sin ubicar.':''),s.measured<24||s.placed<s.total)
+ const manual=[s.drawn?noun(s.drawn,'muro dibujado','muros dibujados'):'',s.manual?noun(s.manual,'lado con medidas manuales','lados con medidas manuales'):''].filter(Boolean).join(' y ')
+ const diffs=s.changes.map(w=>sides[w.side]+(w.added?' nuevo':'')+' · '+w.h.toFixed(1).replace('.',',')+' m de alto').join(' / ')
+ line(s.changes.length?noun(s.changes.length,'muro actualizado','muros actualizados'):s.walls?'Muros sin cambios':'Sin nuevos muros', [diffs,manual?(s.drawn+s.manual===1?'Se mantiene ':'Se mantienen ')+manual+'.':'',s.lost.length?'Sin ajuste fiable en '+s.lost.map(j=>sides[j]).join(', ')+'.':''].filter(Boolean).join(' '),!!s.lost.length)
+ const outstanding=scans().filter(p=>p.scan.vision?.tree&&!p.visionDismissed&&!p.unplaced&&!trees().some(t=>t.id===p.treeId))
+ if(s.treesFitted||s.fixed||q.scan.vision?.tree||outstanding.length){
+ const pending=outstanding.length>0
+ const text=[s.treesAdded?noun(s.treesAdded,'árbol añadido','árboles añadidos'):'',s.treesMoved?noun(s.treesMoved,'árbol reajustado','árboles reajustados'):''].filter(Boolean).join(' · ')
+ if(text||s.fixed||s.treeViews||!pending)line(text||(q.visionDismissed?'Detección descartada':trees().some(t=>t.id===q.treeId)?'Árbol vinculado':'Árboles sin cambios'),[s.treeViews?'Se usaron '+s.treeViews+' vistas.':'',s.fixed?noun(s.fixed,'árbol fijo','árboles fijos')+'.':''].filter(Boolean).join(' '))
+ if(pending){
+ line(noun(outstanding.length,'detección pendiente','detecciones pendientes'),previewTree?'El árbol en vista previa aún no cuenta en las horas de sol.':'Solo los árboles confirmados afectan al cálculo de luz.',true)
+ const links=document.createElement('section')
+ for(const p of outstanding){
+ const btn=document.createElement('button')
+ btn.textContent='Revisar punto '+letter(scans().indexOf(p))
+ btn.onclick=async()=>{
+ box.open=false
+ if(p!==point())setPoint(plan.points.indexOf(p))
+ await previewDetection()
+ if(view!=='3d')notice('No hay vista 3D disponible. Puedes situar el árbol en el plano.')
+ }
+ links.append(btn)
+ }
+ list.append(links)
+ }
+ }
+ if(s.meanSun!=null)line('Sombras y luz anual recalculadas',(s.manualRun?'Sol directo en el punto '+letter(scans().indexOf(q))+' · ':'Sol directo al guardar · ')+(s.gaps?'al menos ':'')+duration(s.meanSun)+' al día de media.')
+ const tip=s.measured<8?'Quedaron muchas direcciones sin medir. Si había un árbol encima, indícalo en «Árbol o cubierta».':!s.scale?'Fija la escala en «Plano y medidas» para calcular distancias reales.':!s.auto?'La estimación automática de muros está desactivada.':s.placed<2?'Escanea desde otra posición para estimar distancias.':!s.usedNew?'Este punto no aportó un cruce fiable. Prueba desde otro ángulo.':''
+ if(tip)line('Para mejorar la precisión',tip,true)
+ if(s.manualRun&&view!=='3d')line('Vista 2D','No se pudo abrir la vista 3D en este dispositivo.',true)
+ $('buildWhen').textContent=new Date(s.at).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+}
+
+</script>
+<script src="integration.js"></script>
+<script>
+const planLoaded=loadPlan().catch(e=>{console.error(e);$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'})
+</script></html>

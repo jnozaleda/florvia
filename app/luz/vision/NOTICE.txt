@@ -1,0 +1,5 @@
+TensorFlow.js 4.22.0 and WASM backend 4.22.0, Google LLC, Apache 2.0
+https://github.com/tensorflow/tfjs
+DeepLab ADE20K, TensorFlow, Apache 2.0
+https://www.kaggle.com/models/tensorflow/deeplab/tfJs/ade20k-1-quantized/1
+The model manifest references a renamed local weight file. Model weights are unchanged.

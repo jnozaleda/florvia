@@ -664,6 +664,7 @@ function zoneSheet(zone) {
       <div class="seg" role="radiogroup" aria-label="Sol en ${esc(zone || "Sin zona")}">${[["sun", "Sol"], ["partial", "Media sombra"], ["shade", "Sombra"]].map(([v, t]) =>
         `<button type="button" role="radio" aria-checked="${zoneSun()[zone] === v}" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${v}">${t}</button>`).join("")}</div>
       <p class="muted small">Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.</p>
+      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">Abrir mapa de luz</button>
       <div class="group-title">Riego</div>
       ${(() => {
         const n = state.data.plants.filter((p) => p.autoWater && (p.zone || "") === zone).length;
@@ -1141,6 +1142,7 @@ function moreView() {
     <div class="group-title">General</div>
     <section class="card list-card settings">
       ${row("open-place", "pin", "#3b82f6", "Ubicación", esc(loc.name))}
+      ${row("open-light", "sun", "#ed711c", "Mapa de luz", "Mi terraza")}
       ${emailMode !== "off" || myEmail() ? row("email-open", "mail", "#2f8f4e", "Tu email", myEmail() ? `<span class="l-email">${esc(myEmail())}</span>` : me?.email ? `<span class="ok">${ICONS.circleCheck}Guardado</span>` : "Sin poner") : ""}
       ${row("open-sync", "sync", "#0a84ff", "Sincronizar", syncKey() ? `<span class="ok">${ICONS.circleCheck}Activada</span>` : "Desactivada")}
       ${row("open-share", "share", "#0a84ff", "Compartir mi jardín", "Solo ver")}
@@ -3512,6 +3514,16 @@ const actions = {
     if (!c) { const e = $("placeCoordsErr"); e.textContent = "No entiendo esas coordenadas. Escribe latitud y longitud, por ejemplo 36.7213, -4.4214."; e.hidden = false; return; }
     setLoc({ name: $("placeCoordName").value.trim().slice(0, 40) || `${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}`, ...c });
   },
+  "open-light": (d) => {
+    const form = $("zoneForm");
+    try {
+      const draft = form ? Object.fromEntries(new FormData(form)) : null;
+      sessionStorage.setItem("mj_light", JSON.stringify({ zone: d.zone, draft, loc: state.loc }));
+    } catch {
+      if (form) return toast("Guarda la zona y abre el mapa desde Ajustes.");
+    }
+    location.assign("./luz/index.html");
+  },
   "zone-open": (d) => zoneSheet(d.zone ?? ""),
   "welcome-install": () => installSheet(),
   "indoor-set": (d) => {
@@ -4205,6 +4217,37 @@ if (new URLSearchParams(location.search).get("premium") === "ok") {
 }
 movePlan();
 loadWeather();
+
+// Only the explicit return from the light map can populate an unsaved zone draft.
+if (location.hash === "#mapa-luz") {
+  history.replaceState(null, "", location.pathname);
+  state.tab = "more";
+  render();
+  let context;
+  try {
+    context = JSON.parse(sessionStorage.getItem("mj_light"));
+    sessionStorage.removeItem("mj_light");
+  } catch {}
+  if (typeof context?.zone === "string" && state.data.plants.some(p => (p.zone || "") === context.zone)) {
+    zoneSheet(context.zone);
+    const form = $("zoneForm");
+    for (const key of ["desc", "every", "mins"]) {
+      if (typeof context.draft?.[key] === "string") form.elements[key].value = context.draft[key];
+    }
+    if (context.summary) {
+      const desc = form.elements.desc;
+      const note = document.createElement("p");
+      note.className = "muted small";
+      note.textContent = context.summary;
+      form.querySelector('[data-action="open-light"]').before(note);
+      const next = [desc.value.trim(), context.summary].filter(Boolean).join("\n");
+      if (!desc.value.includes(context.summary)) {
+        if (next.length <= desc.maxLength) desc.value = next;
+        else note.textContent += " No cabe en la descripción. Acórtala para añadir el resultado.";
+      }
+    }
+  }
+}
 if (isNative) {
   setTimeout(appleCheck, 3000);
   if (store.get("mj_push", false)) nativePushResume(() => { if (syncKey()) subscribeApns().catch(() => {}); });
