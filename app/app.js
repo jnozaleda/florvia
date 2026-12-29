@@ -220,24 +220,63 @@ function keepCard() {
     <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="${emailMode === "off" ? "open-sync" : "email-open"}">${emailMode === "off" ? "Sincronizar" : "Poner mi email"}</button></div></div></section>`;
 }
 
-// Moves through the history, which brings a page back at once; if nothing happens, opens it the usual way.
-let terraceAhead = false;
-function stepOr(step, otherwise) {
-  const timer = setTimeout(otherwise, 500);
-  addEventListener("pagehide", () => clearTimeout(timer), { once: true });
-  step();
+// Terraza is a page of its own (app/luz/), shown in a frame that stays loaded: entering and leaving never loads it again.
+let terrace = null, terraceReady = false, terraceWanted = 0;
+function loadTerrace() {
+  if (terrace) return;
+  terrace = document.createElement("iframe");
+  terrace.className = "terrace";
+  terrace.title = "Terraza";
+  terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
+  terrace.src = "./luz/index.html?v=barra1";
+  document.body.append(terrace);
 }
-// Terraza's files are fetched while the person looks at another tab, so that entering does not wait for the network.
-let terraceWarm = false;
-async function warmTerrace() {
-  if (terraceWarm || isNative || navigator.connection?.saveData) return;
-  terraceWarm = true;
-  try {
-    const base = new URL("luz/index.html?v=barra1", location.href);
-    const html = await (await fetch(base)).text();
-    const files = [...html.matchAll(/<(?:script src|link rel="(?:stylesheet|modulepreload)" href)="([^":]+)"/g)].map((m) => m[1]);
-    for (const f of files) await (await fetch(new URL(f, base))).blob();
-  } catch {}
+function openTerrace() {
+  loadTerrace();
+  document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.action === "open-light")));
+  if (terraceReady) terraceReady = terrace.contentWindow.terraceShown?.() ?? false; // false: it needs to load again, for another plant or city
+  if (terraceReady) return showTerrace();
+  // The tab on screen stays until Terraza is drawn; if that takes long, its empty cards are shown.
+  clearTimeout(terraceWanted);
+  terraceWanted = setTimeout(showTerrace, 700);
+}
+function showTerrace() {
+  clearTimeout(terraceWanted);
+  terraceWanted = 0;
+  if (sheet.open) { formDirty = false; sheet.close(); }
+  document.body.classList.add("in-terrace");
+}
+function hideTerrace() {
+  clearTimeout(terraceWanted);
+  terraceWanted = 0;
+  document.body.classList.remove("in-terrace");
+}
+// What the Terraza page calls (app/luz/bar.js and cloud.js).
+window.florviaTerrace = {
+  ready() { terraceReady = true; if (terraceWanted) showTerrace(); },
+  leave(hash) {
+    readTerrace();
+    if (hash.startsWith("#ir-")) showTab(hash.slice(4));
+    else if (hash === "#sincronizar-terraza") { showTab("more"); syncSheet(); }
+    else backFromLight();
+  },
+  // Inside a frame the browser may not give the notch and the home bar.
+  safe() {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+    document.body.append(probe);
+    const { paddingTop: top, paddingRight: right, paddingBottom: bottom, paddingLeft: left } = getComputedStyle(probe);
+    const sides = { top, right, bottom, left };
+    probe.remove();
+    return sides;
+  },
+};
+function showTab(tab) {
+  hideTerrace();
+  sessionStorage.removeItem("mj_light");
+  if (["today", "plants", "chat", "more"].includes(tab)) state.tab = tab;
+  render();
+  if (state.tab === "chat") { track("chat_open"); chatBottom(); } else scrollTo(0, 0);
 }
 
 // Whether the terrace has been scanned. Its plan lives in the Terraza page's own database (app/luz/), which is only read here.
@@ -262,7 +301,7 @@ function readTerrace() {
 function setTerrace(v) {
   if (terraceScanned === v) return;
   terraceScanned = v;
-  if (v) setTimeout(warmTerrace, 2500);
+  if (v) setTimeout(loadTerrace, 2500);
   if (state.tab === "today") render();
 }
 // Invitation in Hoy: one at a time with the other cards, and closing it is for good (zones and plants keep theirs).
@@ -1481,7 +1520,12 @@ function chatSave() {
   for (const m of [...chat.messages].reverse()) if (m.image && ++photos > 2) { delete m.image; m.hadImage = true; }
   store.set("mj_chat", chat.messages);
 }
-const chatBottom = () => requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
+// At once, before the screen is painted: otherwise the top of the conversation shows for an instant.
+function chatBottom() {
+  const down = () => { if (state.tab === "chat") scrollTo(0, document.body.scrollHeight); };
+  down();
+  document.querySelectorAll(".chat img").forEach((img) => { if (!img.complete) img.addEventListener("load", down, { once: true }); });
+}
 const CHAT_ERRORS = {
   chat_trial: "Has usado tus mensajes de prueba. El plan con chat todavía no se puede contratar.",
   chat_month: "Has usado todos los mensajes de este mes. Se renuevan el día 1.",
@@ -3619,15 +3663,7 @@ const actions = {
     } catch {
       if (form) return toast("Guarda la zona y pulsa Terraza en la barra inferior.");
     }
-    // With this mark, the browser's own «back» restores the tab, the sheet and the unsaved zone text.
-    history.replaceState(null, "", "#mapa-luz");
-    const go = () => { sessionStorage.setItem("mj_in_app", "1"); location.assign("./luz/index.html?v=barra1"); };
-    // From the bar, right after leaving Terraza: that page is still there as it was, one step forward.
-    if (d.zone === undefined && !d.plantId) {
-      document.querySelectorAll(".tabbar button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.action === "open-light")));
-      if (terraceAhead) { terraceAhead = false; return stepOr(() => history.forward(), go); }
-    }
-    go();
+    openTerrace();
   },
   "zone-open": (d) => zoneSheet(d.zone ?? ""),
   "welcome-install": () => installSheet(),
@@ -4067,7 +4103,7 @@ const actions = {
 
 document.addEventListener("click", (e) => {
   const tab = e.target.closest(".tabbar button[data-tab]");
-  if (tab) { state.tab = tab.dataset.tab; render(); if (state.tab === "chat") { track("chat_open"); chatBottom(); } else scrollTo(0, 0); return; }
+  if (tab) return showTab(tab.dataset.tab);
   if (e.target.closest("#placeBtn")) return placeSheet();
   const el = e.target.closest("[data-action]");
   if (el && actions[el.dataset.action]) {
@@ -4340,36 +4376,15 @@ if (location.hash === "#sincronizar-terraza") {
 if (location.hash.startsWith("#ir-")) {
   const tab = location.hash.slice(4);
   history.replaceState(null, "", location.pathname);
-  sessionStorage.removeItem("mj_light");
-  if (["today", "plants", "chat", "more"].includes(tab)) state.tab = tab;
-  render();
-  if (state.tab === "chat") { track("chat_open"); chatBottom(); }
+  showTab(tab);
 }
-// A tab tapped in Terraza that came back here through the history.
-function tabFromTerrace() {
-  const tab = sessionStorage.getItem("mj_tab");
-  if (!tab) return false;
-  sessionStorage.removeItem("mj_tab");
-  sessionStorage.removeItem("mj_light");
-  history.replaceState(null, "", location.pathname);
-  terraceAhead = true;
-  if (sheet.open) { formDirty = false; wiz = null; sheet.close(); }
-  if (["today", "plants", "chat", "more"].includes(tab)) state.tab = tab;
-  render();
-  if (state.tab === "chat") { track("chat_open"); chatBottom(); } else scrollTo(0, 0);
-  return true;
-}
-// The browser can bring the page back as it was, sheets included: only the mark is left over.
-addEventListener("pageshow", (e) => {
-  if (!e.persisted || tabFromTerrace()) return;
-  markBar();
-  if (location.hash !== "#mapa-luz") return;
-  history.replaceState(null, "", location.pathname);
-  sessionStorage.removeItem("mj_light");
-});
-tabFromTerrace();
 if (location.hash === "#mapa-luz") {
   history.replaceState(null, "", location.pathname);
+  backFromLight();
+}
+// Back from Terraza to the zone or plant it was opened from, with the unsaved text and the sun hours.
+function backFromLight() {
+  hideTerrace();
   let context;
   try {
     context = JSON.parse(sessionStorage.getItem("mj_light"));

@@ -1,8 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
-<style>@view-transition { navigation: auto; }</style>
-<link rel="stylesheet" href="map.css?v=1">
-<link rel="stylesheet" href="florvia.css?v=13">
+<link rel="stylesheet" href="map.css?v=2">
+<link rel="stylesheet" href="florvia.css?v=14">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -2578,8 +2577,8 @@ function renderBuild(open=false){
 
 <script src="dome.js?v=2"></script>
 <script src="integration.js?v=7"></script>
-<script src="cloud.js?v=4"></script>
-<script src="bar.js?v=3"></script>
+<script src="cloud.js?v=5"></script>
+<script src="bar.js?v=4"></script>
 <script src="placement.js?v=5"></script>
 <script>
 $('moreTools').ontoggle=()=>{
@@ -2591,5 +2590,5 @@ $('moreTools').ontoggle=()=>{
 }
 const planLoaded=loadPlan().catch(e=>{
  console.error(e);$('saved').className='error';$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'
-}).then(()=>{if(initialized)setupPlantChoice()}).finally(()=>requestAnimationFrame(()=>document.querySelector('main').classList.remove('loading')))
+}).then(()=>{if(initialized)setupPlantChoice()}).finally(()=>{document.querySelector('main').classList.remove('loading');inApp?.ready()})
 </script></html>

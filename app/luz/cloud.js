@@ -1,3 +1,5 @@
+// The app that shows this page in a frame, if there is one (window.florviaTerrace in app.js).
+const inApp = window.parent === window ? null : window.parent.florviaTerrace;
 // Each account owns a separate local snapshot. Never include the garden key in exports.
 const gardenAccount = () => readStore('mj_sync', null)?.key || '';
 const account = gardenAccount();
@@ -62,7 +64,7 @@ function startCloud() {
     if (account !== gardenAccount()) location.reload();
   });
   if (!account) {
-    cloudButton.onclick = () => location.assign('../index.html#sincronizar-terraza');
+    cloudButton.onclick = () => leaveMap('../index.html#sincronizar-terraza');
     return;
   }
   cloudButton.onclick = () => syncTerrace(true);
@@ -183,7 +185,9 @@ async function syncTerrace(explicit = false) {
 
 // Give a just-finished scan time to upload when returning to the garden.
 // Offline edits stay in IndexedDB and resume on the next visit.
-async function leaveMap(url, tab) {
+async function leaveMap(url) {
+  // Inside the app this page stays loaded, so the upload goes on by itself.
+  if (inApp) return inApp.leave(url.slice(url.indexOf('#')));
   if (account && enabled && pending && !conflict && !failed && navigator.onLine) {
     const until = Date.now()+2500;
     while (syncing && Date.now()<until) await new Promise(resolve=>setTimeout(resolve,80));
@@ -191,14 +195,8 @@ async function leaveMap(url, tab) {
       await Promise.race([syncTerrace(),new Promise(resolve=>setTimeout(resolve,2500))]);
     }
   }
-  if (!tab || !readFlag('mj_in_app')) return location.assign(url);
-  // The app is one step back, as it was: going back is immediate. If nothing happens, open it the usual way.
-  sessionStorage.setItem('mj_tab', tab);
-  const timer = setTimeout(() => { sessionStorage.removeItem('mj_tab'); location.assign(url); }, 500);
-  addEventListener('pagehide', () => clearTimeout(timer), {once: true});
-  history.back();
+  location.assign(url);
 }
-function readFlag(name) { try { return sessionStorage.getItem(name); } catch { return null; } }
 document.querySelector('header .brand').addEventListener('click', event => {
   if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
   event.preventDefault();
