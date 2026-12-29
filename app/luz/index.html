@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=1">
-<link rel="stylesheet" href="florvia.css?v=11">
+<link rel="stylesheet" href="florvia.css?v=12">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Florvia · Terraza</title>
@@ -55,6 +55,7 @@
 <button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
+<div id="noWalls" hidden><b>Faltan los muros</b><p id="noWallsWhy"></p><button onclick="rectangle()">Escribir las medidas</button></div>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
 <strong id="spotTitle"></strong><p id="spotInfo"></p>
@@ -502,7 +503,7 @@ function save(){
  const seeing=analyzer&&analyzer.owner===prDraft
  if(!seeing&&!prDraft?.levelDone&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent='Marca al menos una dirección del horizonte.';return}
  if(seeing)return waitVision()
- if(prDraft?.fresh&&prDraft.room&&roomFits())return placeInRoom()
+ if(prDraft?.fresh&&prDraft.room&&!scans().length&&roomFits())return placeInRoom()
  if(prDraft?.fresh&&draft.low.some(Number.isFinite))return locateScan()
  if(prDraft&&(count(draft.low,null)>(prDraft.seen?2:0)||!prDraft.seen&&draft.high.some(v=>v<90))){
  if(targetPin?.cover)prDraft.cover=targetPin.cover
@@ -879,13 +880,11 @@ function acceptPr(i,v){
  if(incoming&&v.scan.vision)delete p.visionDismissed
  if(v.cover)p.cover=v.cover
  if(prDraft){
- const {room}=prDraft
- delete p.room
- if(room&&roomFits(p)){p.room=room;layoutRoom(p)}
- else if(room&&!plan.provisional){
- const turn=Math.round(wrap(plan.heading-room.heading)/90)%4
- p.room={heading:wrap(room.heading+90*turn),sides:room.sides.map((_,j)=>room.sides[(j+turn)%4])}
- }
+ if(prDraft.room){
+ p.room=prDraft.room
+ if(roomFits())layoutRooms(p)
+ else p.room=turnRoom(p.room,plan.heading)
+ }else delete p.room
  }
  if(prDraft&&'cover' in prDraft){if(prDraft.cover)p.cover=prDraft.cover;else delete p.cover}
  plan.active=plan.points.indexOf(p);targetPin=null;adjustingPin=null
@@ -902,28 +901,43 @@ function applyPrManual(){
  }
  plan.manual=rows;refresh()
 }
-// One scan with the turn looking down measures the room around it. Drawn walls, plans and typed measures always win.
-function roomFits(p){
- return !plan.image&&!plan.manual.some(m=>m?.d!=null)&&!trees().some(t=>!t.followScans)&&scans().every(q=>q===p)&&
- (!plan.walls.length||plan.example&&plan.walls.every((w,i)=>w.h===example().walls[i]?.h))
+// A scan with the turn looking down measures the room around it. Drawn walls, plans and typed measures always win.
+function roomFits(){
+ return !plan.image&&!plan.manual.some(m=>m?.d!=null)&&(!plan.walls.length||plan.example&&plan.walls.every((w,i)=>w.h===example().walls[i]?.h))
 }
 function placeInRoom(){
  acceptPr(prDraft.i,{location:pos(plan.w/2,plan.h/2),eye:prDraft.eye,scan:structuredClone(draft),angles:[]})
  $('statusLine').textContent='Muros situados con el escaneo.'
 }
-// The floor plan takes the size of the room, with its walls parallel to the edges.
-function layoutRoom(p){
- const heading=wrap(p.room.heading+45)%90-45,shift=Math.round(wrap(heading-p.room.heading)/90)%4
- p.room={heading:wrap(heading),sides:p.room.sides.map((_,j)=>p.room.sides[(j+shift)%4])}
- const [n,e,s,w]=p.room.sides.map(v=>v?.d??2)
- plan.heading=wrap(heading);plan.north=wrap(-heading)
- plan.metres=e+w;plan.w=1200;plan.h=1200*(n+s)/(e+w);plan.provisional=false;plan.autoFit=true
- plan.trees=[];delete p.treeId
- Object.assign(p,{x:plan.w*w/(e+w),y:plan.h*n/(n+s),unplaced:false})
+// The floor plan takes the size of the room, with its walls parallel to the edges. Each scan that measured the walls knows
+// where it was; the other points and the trees keep their place in proportion, since they were put on a plan of any size.
+function layoutRooms(last){
+ const quarter=a=>wrap(a+45)%90-45,ref=quarter(last.room.heading)
+ const pins=scans().filter(p=>p.room&&!p.unplaced&&Math.abs(quarter(p.room.heading-ref))<=15)
+ const heading=quarter(ref+medianPr(pins.map(p=>quarter(p.room.heading-ref))))
+ for(const p of pins)p.room=turnRoom(p.room,heading)
+ const span=(a,b)=>{
+ const both=pins.flatMap(({room:{sides:s}})=>s[a]&&s[b]?[s[a].d+s[b].d]:[]),far=j=>Math.max(0,...pins.map(p=>p.room.sides[j]?.d||0))||2
+ return both.length?medianPr(both):far(a)+far(b)
+ }
+ const W=span(1,3),D=span(0,2),fx=1200/plan.w,fy=1200*D/W/plan.h
+ if(scans().length===1){plan.trees=trees().filter(t=>!t.followScans);if(!trees().some(t=>t.id===last.treeId))delete last.treeId}
+ mapCoords(p=>pos(p.x*fx,p.y*fy))
+ plan.w=1200;plan.h=1200*D/W;plan.metres=W;plan.heading=wrap(heading);plan.north=wrap(-heading);plan.provisional=false;plan.autoFit=true
+ const inside=(from,to,size)=>{const v=from&&to?from.d/(from.d+to.d):from?from.d/size:to?1-to.d/size:null;return v==null?null:Math.max(.03,Math.min(.97,v))}
+ for(const p of pins){
+ const [n,e,s,w]=p.room.sides,x=inside(w,e,W),y=inside(n,s,D)
+ if(x!=null)p.x=x*plan.w
+ if(y!=null)p.y=y*plan.h
+ }
+}
+function turnRoom(room,heading){
+ const turn=Math.round(wrap(heading-room.heading)/90)%4
+ return {heading:wrap(room.heading+90*turn),sides:room.sides.map((_,j)=>room.sides[(j+turn)%4])}
 }
 // Distance from A and height of one side, from every scan that measured it.
 function roomSide(j){
- const seen=scans().flatMap(p=>p.room&&!p.unplaced&&Math.abs(angleDiff(p.room.heading,plan.heading))<10&&p.room.sides[j]?[{d:p.room.sides[j].d+(({x,y})=>[y,x,-y,-x][j])(relative(p)),h:p.room.sides[j].h}]:[])
+ const seen=scans().flatMap(p=>p.room&&!p.unplaced&&Math.abs(angleDiff(p.room.heading,plan.heading))<=16&&p.room.sides[j]?[{d:p.room.sides[j].d+(({x,y})=>[y,x,-y,-x][j])(relative(p)),h:p.room.sides[j].h}]:[])
  const h=seen.map(v=>v.h).filter(Number.isFinite)
  return {d:seen.length?medianPr(seen.map(v=>v.d)):null,h:h.length?medianPr(h):null}
 }
@@ -1105,7 +1119,7 @@ function rectangle(b=null){
  const W=plan.metres||6,D=W*plan.h/plan.w
  show(b?'Medidas anteriores':'Dimensiones de la terraza',`<form id="rect"><p>Define el perímetro. Se mantienen los puntos, el fondo y los muros interiores. El plano se adapta a estas proporciones.</p>
  <div class="row"><label>Ancho (m)<input id="rw" required type="number" step="any" min=".2" max="100" value="${b?.eastSpan??W}"></label><label>Fondo (m)<input id="rd" required type="number" step="any" min=".2" max="100" value="${b?.northSpan??D}"></label></div>
- ${['Superior','Derecho','Inferior','Izquierdo'].map((side,i)=>'<label>'+side+' · altura (m)<input id="rh'+i+'" type="number" min="0" max="100" required step="any" value="'+(b?.[['nWall','eWall','sWall','wWall'][i]]??plan.walls.find(w=>w.side===i)?.h??0)+'"></label>').join('')}
+ ${['Superior','Derecho','Inferior','Izquierdo'].map((side,i)=>'<label>Lado '+dir(Math.round(wrap(i*90-plan.north)/15)%24)+' ('+side.toLowerCase()+' del plano) · altura (m)<input id="rh'+i+'" type="number" min="0" max="100" required step="any" value="'+(b?.[['nWall','eWall','sWall','wWall'][i]]??plan.walls.find(w=>w.side===i)?.h??(plan.walls.length?0:2.5))+'"></label>').join('')}
  <p class="sub">Altura 0 deja el lado abierto.</p><div id="priorBox"></div><button class="primary full">Aplicar al modelo</button></form>`)
  if(b)$('priorBox').textContent='Cámara · '+b.cx3+' m desde la izquierda, '+b.cz3+' m desde arriba, altura '+b.eye3+' m. Distancia del horizonte '+b.range3+' m.'
  $('rect').onsubmit=e=>{
@@ -1616,6 +1630,8 @@ function guideMap(){
  return
  }
  $('statusLine').textContent=''
+ $('noWalls').hidden=!s.length||!!geom.length||heat||edit||!!placement||ready
+ $('noWallsWhy').textContent=s.some(p=>p.scan.vision?.floor)?'No se ha visto bien dónde se juntan el suelo y los muros. Repite el escaneo apuntando más abajo en la tercera vuelta, o escribe tú las medidas.':'Vuelve a escanear un punto dando las tres vueltas, o escribe tú las medidas.'
  $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
  $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
  smartPanel();renderBuild()
@@ -2216,7 +2232,8 @@ function runVision(a){
  if(a!==analyzer)return
  if(a.finishing&&!a.batch&&!a.queue.length)return finishVision(a)
  if(a.ready&&!a.failed&&!a.batch&&a.queue.length){
- a.queue.sort((f,g)=>g.green-f.green)
+ // Without the turn looking down there are no walls, so it goes first if the person does not wait for all of them.
+ a.queue.sort((f,g)=>(g.phase===2)-(f.phase===2)||g.green-f.green)
  a.batch=a.queue.splice(0,2)
  const images=a.batch.map(f=>f.pixels)
  a.worker.postMessage({images,w:225,h:385},images)
@@ -2250,7 +2267,7 @@ function finishVision(a){
  draft.low=seen.low;draft.high=seen.high
  if(summary.tree)summary.tree=readTree(seen,summary.tree)
  Object.assign(prDraft,{seen:true,room:seen.room})
- summary.roofed=seen.roofed
+ Object.assign(summary,packDome(seen),{roofed:seen.roofed})
  }
  draft.vision=summary
  endVision();save()
@@ -2450,7 +2467,11 @@ async function recalculateSaved(){
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  if(!plan.points.includes(q)||modal.open)return
  plan.active=plan.points.indexOf(q);adjustingPin=null;targetPin=null
- await runReconstruction(q,wallSnapshot(),true)
+ const before=wallSnapshot()
+ for(const p of pins)if(p.scan.vision?.floor){const room=unpackRoom(p.scan.vision,p.eye);if(room)p.room=room;else delete p.room}
+ const measured=q.room?q:pins.find(p=>p.room&&!p.unplaced)
+ if(measured&&roomFits())layoutRooms(measured)
+ await runReconstruction(q,before,true)
  }catch(e){
  console.error(e)
  $('recalcError').textContent='No se pudo completar el cálculo. Vuelve a intentarlo.'
@@ -2553,7 +2574,7 @@ function renderBuild(open=false){
 </script>
 
 
-<script src="dome.js?v=1"></script>
+<script src="dome.js?v=2"></script>
 <script src="integration.js?v=7"></script>
 <script src="cloud.js?v=3"></script>
 <script src="bar.js?v=2"></script>

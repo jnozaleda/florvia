@@ -60,10 +60,11 @@ function skyOpening(column) {
   return seen.filter(s => s.v === LEAF).length > seen.length / 2 ? null : {low: 90, high: 90};
 }
 
-// Points where the floor meets something. The height of the phone and the angle give the distance.
-function floorEdges(frames, eye) {
-  const walls = [], leaves = [];
-  for (const f of frames) for (let c = 1; c < f.w; c += 3) {
+// Where the floor ends, every 5°: `wall` when a wall starts right there, `soft` when something is in front of it (pots,
+// furniture) and `leaf` for the foot of a tree. In phone heights: times its height above the floor, it is the distance.
+function floorEdges(frames) {
+  const found = {wall: [], soft: [], leaf: []};
+  for (const f of frames) for (let c = 1; c < f.w; c += 2) {
     let r = f.h - 1, floor = 0;
     for (; r >= 2; r--) {
       if (domeKind[f.mask[r * f.w + c]] === FLOOR) floor++;
@@ -73,16 +74,30 @@ function floorEdges(frames, eye) {
     const kinds = [r, r-1, r-2].map(y => domeKind[f.mask[y * f.w + c]]);
     const {az, el} = pixelRay(f, (c + .5) / f.w, (r + 1) / f.h);
     if (el > -5) continue;
-    const point = {az, d: eye / Math.tan(-el * domeRad)};
-    if (kinds.every(v => v === NEAR || v === FAR)) walls.push(point);
-    else if (kinds.every(v => v === LEAF)) leaves.push(point);
+    const kind = kinds.every(v => v === NEAR || v === FAR) ? 'wall' : kinds.every(v => v === LEAF) ? 'leaf' : 'soft';
+    (found[kind][Math.round(az / 5) % 72] ??= []).push(1 / Math.tan(-el * domeRad));
   }
-  return {walls, leaves};
+  return Object.fromEntries(Object.entries(found).map(([kind, list]) =>
+    [kind, Array.from({length: 72}, (_, i) => list[i]?.length > 1 ? Math.round(middle(list[i]) * 100) / 100 : null)]));
+}
+function edgePoints(list, eye) { return list.flatMap((v, i) => v == null ? [] : [{az: i * 5, d: v * eye}]); }
+
+// The room, from what is kept of a scan: it can be worked out again with another phone height, without scanning.
+function roomFrom(column, floor, eye) {
+  const strict = fitRoom(edgePoints(floor.wall, eye), column, eye);
+  if (strict?.sides.every(Boolean)) return strict;
+  // Things in front of a wall hide its foot, so the farthest points are the ones that count.
+  const loose = fitRoom(['wall','soft','leaf'].flatMap(k => edgePoints(floor[k], eye)), column, eye, .75);
+  if (!strict || !loose) return strict || loose;
+  const turn = Math.round(turn360(strict.heading - loose.heading) / 90) % 4;
+  if (Math.abs(turnDiff(strict.heading, loose.heading + 90 * turn)) > 12) return strict;
+  return {...strict, sides: strict.sides.map((side, j) => side || loose.sides[(j + turn) % 4])};
 }
 
 // The rectangle that best explains those points, seen from inside. Sides without enough points stay null.
-function fitRoom(points, column, eye) {
+function fitRoom(points, column, eye, part = .5) {
   if (points.length < 12) return null;
+  const typical = a => part === .5 ? middle(a) : [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * part)];
   const range = (sides, heading, az) => {
     let best = Infinity, side = -1;
     sides.forEach((d, j) => {
@@ -95,8 +110,9 @@ function fitRoom(points, column, eye) {
   for (let heading = -44; heading <= 45; heading++) {
     const along = (p, j) => p.d * Math.cos(turnDiff(p.az, heading + 90*j) * domeRad);
     let sides = [0,1,2,3].map(j => {
-      const near = points.filter(p => Math.abs(turnDiff(p.az, heading + 90*j)) < 20);
-      return near.length > 2 ? middle(near.map(p => along(p, j))) : null;
+      const within = a => points.filter(p => Math.abs(turnDiff(p.az, heading + 90*j)) < a);
+      const near = [20, 32, 44].map(within).find(list => list.length > 2) || [];
+      return near.length > 2 ? typical(near.map(p => along(p, j))) : null;
     });
     if (sides.filter(d => d != null).length < 2) continue;
     let groups;
@@ -104,14 +120,14 @@ function fitRoom(points, column, eye) {
       groups = [[],[],[],[]];
       for (const p of points) {
         const hit = range(sides, heading, p.az);
-        if (hit.side >= 0 && Math.abs(Math.log(p.d / hit.d)) < .3) groups[hit.side].push(p);
+        if (hit.side >= 0 && Math.abs(Math.log(p.d / hit.d)) < (part === .5 ? .3 : .6)) groups[hit.side].push(p);
       }
-      sides = sides.map((d, j) => groups[j].length > 2 ? middle(groups[j].map(p => along(p, j))) : null);
+      sides = sides.map((d, j) => groups[j].length > 2 ? typical(groups[j].map(p => along(p, j))) : null);
     }
     const cost = points.reduce((n, p) => n + Math.min(.4, Math.abs(Math.log(p.d / range(sides, heading, p.az).d))), 0) / points.length;
     if (!found || cost < found.cost) found = {heading, sides, groups, cost};
   }
-  if (!found || found.cost > .22) return null;
+  if (!found || found.cost > (part === .5 ? .22 : .32)) return null;
   const sides = found.sides.map((d, j) => {
     const spread = new Set(found.groups[j].map(p => Math.round(p.az / 5)));
     if (d == null || spread.size < 3 || d < .3 || d > 15) return null;
@@ -127,10 +143,13 @@ function wallHeight(column, facing, d, eye) {
     const reach = d / Math.cos(off * domeRad);
     // Begin just above the floor. A house behind a low wall is not part of that wall.
     let b = Math.ceil((-Math.atan(eye / reach) / domeRad - LOWEST) / BIN) + 1;
+    while (binFrom(b) < 30 && column[k][b] !== NEAR && column[k][b] !== FAR && column[k][b] !== SKY) b++;
     const first = column[k][b];
     if (first !== NEAR && first !== FAR) continue;
     while (b < BINS && (column[k][b] === NEAR || first === FAR && column[k][b] === FAR)) b++;
-    if (b >= BINS || !column[k][b]) continue;
+    // Up to overhead there is a roof that looks like the wall: one storey, not a tower.
+    if (binFrom(b) >= 72) { tops.push(2.7); continue; }
+    if (!column[k][b]) continue;
     const h = eye + reach * Math.tan(binFrom(b) * domeRad);
     if (h > .15) tops.push(Math.min(12, h));
   }
@@ -149,10 +168,18 @@ function readDome(frames, eye, scan) {
     if (low[k] == null) filled++;
     if (low[k] == null || Math.abs(low[k] - sky.low) > 12) low[k] = sky.low;
     high[k] = sky.high < 90 ? sky.high : c.slice((60 - LOWEST) / BIN).includes(SKY) ? 90 : high[k];
+    if (low[k] === 90) high[k] = 90;
     if (sky.low === 90 || sky.high < 90) roofed++;
   });
-  const edges = floorEdges(usable, eye);
-  return {low, high, filled, roofed, room: fitRoom(edges.walls, column, eye), leaves: edges.leaves, column};
+  const floor = floorEdges(usable);
+  return {low, high, filled, roofed, room: roomFrom(column, floor, eye), leaves: edgePoints(floor.leaf, eye), column, floor};
+}
+// What is kept with the scan: one digit for each direction and height, and where the floor ends. No pictures.
+function packDome(dome) { return {seen: dome.column.map(c => c.join('')).join(''), floor: dome.floor}; }
+function unpackRoom(kept, eye) {
+  const {seen, floor} = kept;
+  if (seen?.length !== 24 * BINS || !['wall','soft','leaf'].every(k => floor?.[k]?.length === 72)) return null;
+  return roomFrom(Array.from({length: 24}, (_, k) => Array.from(seen.slice(k * BINS, (k + 1) * BINS), Number)), floor, eye);
 }
 // Distance to the foot of a tree and its real top, which often does not fit in the level turn.
 function readTree(dome, tree) {
@@ -164,5 +191,5 @@ function readTree(dome, tree) {
     while (b < BINS && c[b] === LEAF) b++;
     if (b < BINS && c[b]) top = Math.max(top, binFrom(b));
   });
-  return {...tree, top, ...(feet.length > 3 ? {distance: Math.round(middle(feet.map(p => p.d)) * 100) / 100} : {})};
+  return {...tree, top, ...(feet.length > 1 ? {distance: Math.round(middle(feet.map(p => p.d)) * 100) / 100} : {})};
 }
