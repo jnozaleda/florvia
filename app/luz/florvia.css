@@ -230,3 +230,20 @@ body main #plantNotice button {display:block;width:100%;min-height:44px;margin-t
 #noWalls[hidden] {display:none}
 #noWalls p {margin:4px 0 0;font-size:14px;color:var(--text)!important}
 #board .panel #noWalls button {width:100%;min-height:44px;margin-top:12px;background:var(--card);color:var(--accent);font-size:15px}
+
+/* Entering and leaving Terraza is a change of page: the old one stays until the new one is ready, and the bar does not move (@view-transition is in the page itself). */
+::view-transition-group(*) { animation-duration: 0.14s; }
+::view-transition-old(tabbar) { display: none; }
+::view-transition-new(tabbar) { animation: none; }
+.tabbar { view-transition-name: tabbar; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* While the saved terrace opens: two empty cards, instead of the screen half built. It shows by itself if that takes too long. */
+main {position:relative}
+main > * {transition:opacity .16s}
+main.loading > * {opacity:0;animation:loaded 0s 4s forwards}
+main::before, main::after {content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:60px;border-radius:16px;background:var(--card);opacity:0;pointer-events:none;transition:opacity .16s .12s}
+main::after {top:72px;height:430px}
+main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwards}
+@keyframes loaded {to {opacity:1}}
+@keyframes gone {to {opacity:0}}

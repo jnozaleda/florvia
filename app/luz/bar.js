@@ -5,8 +5,25 @@ tabbar.querySelector('[data-tab=more]').classList.toggle('has-dot', readStore('m
 tabbar.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.dataset.tab) leaveMap('../index.html#ir-' + button.dataset.tab);
-  else scrollTo(0, 0);
+  if (!button.dataset.tab) return scrollTo(0, 0);
+  markTab(button);
+  leaveMap('../index.html#ir-' + button.dataset.tab, button.dataset.tab);
+});
+function markTab(button) {
+  for (const b of tabbar.querySelectorAll('button')) b === button ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+}
+// The app brings this page back as it was. If what it shows has changed meanwhile, or the phone dropped something, load it again.
+const shownWith = () => JSON.stringify([['mj_loc', 'mj_sync', 'mj_chat_on', 'mj_more_dot'].map(k => readStore(k, null)),
+  (readStore('mj_data', {})?.plants || []).map(p => [p?.id, p?.name, p?.nick, p?.zone, p?.sunNeed, p?.sunSensitive])]);
+let shown = '';
+addEventListener('pagehide', () => { shown = shownWith(); });
+addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  markTab(tabbar.querySelector('button:not([data-tab])'));
+  let usable = shown === shownWith() && !lightContext?.plant && typeof lightContext?.zone !== 'string';
+  try { storeDB?.transaction('plans').abort(); } catch { usable = false; }
+  if (renderer3?.getContext().isContextLost()) usable = false;
+  if (!usable) location.reload();
 });
 // Opened from a zone or a plant: offer the way back to it.
 if (typeof lightContext?.zone === 'string' || lightContext?.plant) {

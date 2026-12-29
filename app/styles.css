@@ -1037,3 +1037,10 @@ body.in-chat { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 .place-steps > * { margin: 0; }
 .place-steps > .fit-row { align-self: stretch; }
 .place-steps > .btn + .sec { margin-top: 10px; }
+
+/* Entering and leaving Terraza is a change of page: the old one stays until the new one is ready, and the bar does not move (@view-transition is in the page itself). */
+::view-transition-group(*) { animation-duration: 0.14s; }
+::view-transition-old(tabbar) { display: none; }
+::view-transition-new(tabbar) { animation: none; }
+.tabbar { view-transition-name: tabbar; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
