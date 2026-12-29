@@ -87,3 +87,15 @@ body #modal #confirmTrash {background:var(--danger);color:white}
 #annualView #annualSelect {flex:1}
 #annualView #shareYear {font-size:13px}
 #board #sunPanel #minute,#board #sunPanel #yd {accent-color:var(--accent)}
+#board #mapTools {display:flex;align-items:center;gap:4px;margin:-6px -4px 0 0}
+#board #headline {flex:1;min-width:0}
+#board #mapTools button,#board #shadeToggle {color:var(--accent);background:none;min-height:44px;font-size:14px;padding:4px 7px}
+#board #expandMap {min-width:44px}
+#board #shadeToggle {margin:0 auto -6px}
+#board #mapGuide p {margin:0 0 10px}
+#board>div.expanded {background:var(--bg);padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+#board .expanded #orbit,#board .expanded #scene {height:calc(100dvh - 295px)}
+#board :is(#orbit,#scene):focus-visible {outline:3px solid var(--accent)}
+#board #treeBar #treeOpen,#board #treeBar #treeCompare[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
+#board #treeNote,#board #sunInfo {color:var(--text-2)}
+#modelCanvas:focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
