@@ -57,7 +57,7 @@
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
 
 <div id="noWalls" hidden><b>Faltan los muros</b><p id="noWallsWhy"></p><button onclick="rectangle()">Escribir las medidas</button></div>
-<label id="addPhoto" hidden>Medir un muro con foto o vídeo<input id="photoFile" type="file" accept="image/*,video/*"></label>
+<label id="addPhoto" hidden>Medir muros con foto o vídeo<input id="photoFile" type="file" accept="image/*,video/*"></label>
 <details id="buildSummary" hidden ontoggle="if(!this.hidden)renderBuild()"><summary id="buildTitle"></summary><div id="buildList" aria-live="polite"></div><div class="row"><span id="buildWhen"></span><button id="buildDone" onclick="$('buildSummary').open=false">Cerrar resumen</button></div></details>
 <section id="plantResult" aria-live="polite" hidden>
 <strong id="spotTitle"></strong><p id="spotInfo"></p>
@@ -2619,7 +2619,7 @@ function renderBuild(open=false){
 <script src="cloud.js?v=5"></script>
 <script src="bar.js?v=4"></script>
 <script src="placement.js?v=6"></script>
-<script src="photo.js?v=3"></script>
+<script src="photo.js?v=4"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){
