@@ -220,3 +220,9 @@ body #modal:not(.flow) button.primary {background:var(--accent);color:#fff;borde
 #plantNotice.stop {padding:14px;border-radius:14px;background:var(--warn-soft);color:var(--text);font-size:15px}
 body main #plantNotice button {display:block;width:100%;min-height:44px;margin-top:12px;background:var(--accent);color:#fff;font-size:15px}
 @media (prefers-color-scheme:dark) {body main #plantNotice button {color:#101b12}}
+/* The three turns of a scan */
+#turnSteps {display:flex;gap:6px;margin:0 0 10px}
+#turnSteps span {flex:1;text-align:center;padding:6px 2px;border-radius:9px;font-size:13px;font-weight:600;background:#ffffff14;color:#ffffffb0}
+#turnSteps .done {color:#8fd6a4}
+#turnSteps [aria-current] {background:#ff7825;color:#1d1206}
+#board #treeBar #treeCompare {color:var(--accent);background:var(--accent-soft)}

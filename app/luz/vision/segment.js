@@ -25,7 +25,7 @@ async function load(){
  const start=j*shape.at(-1)+i*70
  mask.set(labels.subarray(start,start+sw),j*sw)
  }
- return inspect(mask,sw,sh)
+ return {...inspect(mask,sw,sh),mask:Uint8Array.from(mask),w:sw,h:sh}
  })
  postMessage({results})
  }finally{out.dispose()}
@@ -33,11 +33,18 @@ async function load(){
  }
  postMessage({ready:tf.getBackend()})
 }
+// A small tree in a pot is often labelled as a plant: with no tree in sight, a tall plant is taken as one.
 function inspect(labels,w,h){
+ const info=measure(labels,w,h,false)
+ if(info.tree||info.area>.02)return info
+ const potted=measure(labels,w,h,true)
+ return potted.tree&&potted.tree.bottom-potted.tree.top>.3?potted:info
+}
+function measure(labels,w,h,potted){
  const sums=new Uint32Array(151),columns=new Uint32Array(w),rows=new Uint32Array(h)
  let sum=0
  for(let i=0;i<w*h;i++){
- const v=labels[i]===73?5:labels[i];sums[v]++
+ const v=labels[i]===73||potted&&labels[i]===18?5:labels[i];sums[v]++
  if(v===5){columns[i%w]++;rows[Math.floor(i/w)]++;sum+=i%w}
  }
  const area=sums[5]/(w*h)
