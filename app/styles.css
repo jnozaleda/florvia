@@ -966,7 +966,8 @@ html, body { touch-action: pan-x pan-y; }
 
 /* The person's email (Hoy card, sheets with the address and the code) */
 .email-card { border-color: var(--accent); }
-.email-card .kc-ico { background: var(--accent-soft); color: var(--accent); }
+.scan-card { border-color: transparent; }
+.email-card .kc-ico, .scan-card .kc-ico { background: var(--accent-soft); color: var(--accent); }
 .mail-form { display: grid; gap: 14px; }
 .mail-form p { margin: 0; }
 .mail-form .big-input { font-size: 18px; margin: 0; }

@@ -122,8 +122,10 @@ body main,body header {max-width:620px}
 #board #moreTools,#board #simulation {scroll-margin-bottom:calc(95px + env(safe-area-inset-bottom))}
 
 /* Plant placement */
-#plantChoice {display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:0 12px;color:var(--accent);background:var(--card);border-radius:14px}
-#plantChoice select {appearance:auto;flex:1;background:none;color:var(--text);font-size:16px;font-weight:600;min-height:50px;border:none;padding:0}
+#plantChoice {display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:0 14px;color:var(--accent);background:var(--card);border-radius:14px}
+/* Safari on iPhone ignores the height of a select with its own look, so this one is drawn here. */
+#plantChoice select {-webkit-appearance:none;appearance:none;flex:1;min-width:0;background:none;color:var(--text);font-size:16px;font-weight:600;height:52px;border:none;padding:0 26px 0 0;margin-right:-34px;text-overflow:ellipsis}
+#plantChoice .pick {flex:none;width:18px;height:18px;color:var(--text-2);pointer-events:none}
 #plantChoice #clearPlant {background:none;font-size:23px;font-weight:400;color:var(--text-2);min-width:40px;padding:0}
 #plantNotice,#chooseNeed {margin:0 0 10px;font-size:14px;color:var(--text-2)}
 #chooseNeed select {background:var(--card);margin-left:5px}
@@ -177,8 +179,8 @@ body:has(#plan:not([hidden])) {padding-bottom:calc(96px + env(safe-area-inset-bo
 #board .panel #floorMode button.chosen {color:var(--accent)}
 #scanDock {position:static;padding:0;margin:10px 0 0;background:none;border:0}
 body #scanDock button {width:100%;max-width:none;min-height:50px;padding:12px;font-size:16px;border-radius:12px}
-#board #orbit,#board #scene,#board.fitting:not(:has(.expanded)) #orbit {height:clamp(200px,calc(100dvh - 400px),460px);min-height:0}
-#board #scene {height:clamp(200px,calc(100dvh - 445px),460px)}
+#board #orbit,#board #scene,#board.fitting:not(:has(.expanded)) #orbit {height:clamp(200px,calc(100dvh - 430px),460px);min-height:0}
+#board #scene {height:clamp(200px,calc(100dvh - 475px),460px)}
 #board .expanded #orbit,#board .expanded #scene {height:calc(100dvh - 330px)}
 #cloudHome #cloudBar {padding-bottom:10px}
 #saved+#cloudBar {margin-bottom:10px;padding:2px 14px;background:var(--card);border-radius:14px}
@@ -211,3 +213,6 @@ body #modal:not(.flow) button.primary {background:var(--accent);color:#fff;borde
 #annualView .big {font-size:28px;letter-spacing:-.6px}
 #board #annualView .panel>.row:first-child {display:flex;flex-direction:row;flex-wrap:wrap;gap:4px 12px}
 #board #annualView .panel h2 {font-size:15px}
+/* The example must not look like the person's own terrace. */
+#exampleTag {position:absolute;left:10px;bottom:10px;z-index:2;padding:6px 12px;border-radius:10px;font-size:14px;font-weight:700;color:#2b1d00;background:#ffc861;pointer-events:none}
+#exampleTag[hidden] {display:none}

@@ -34,7 +34,8 @@ function setupPlantChoice() {
   select.onchange = choose;
   $('lightNeed').onchange = () => refresh(false);
   $('clearPlant').onclick = () => { clearPlantFit(); refresh(false); };
-  if (lightContext?.plant) {
+  // On the example the answer would be about a made-up terrace: scan first.
+  if (lightContext?.plant && !plan.example) {
     const i = fitPlants.findIndex(p=>p.id === lightContext.plant);
     if (i>=0) { select.value=String(i); choose(); }
   }
