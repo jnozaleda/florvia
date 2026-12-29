@@ -27,7 +27,7 @@ $('usePoint').onclick = () => {
     (gaps ? ' Hay direcciones sin medir.' : '');
   try {
     sessionStorage.setItem('mj_light', JSON.stringify({...lightContext, summary}));
-    location.assign('../index.html#mapa-luz');
+    leaveMap('../index.html#mapa-luz');
   } catch { alert('No se pudo volver a la zona. Puedes copiar este texto.\n' + summary); }
 };
 
@@ -92,7 +92,7 @@ $('restoreFile').onchange = async e => {
     refresh(false);
     await new Promise((resolve,reject) => {
       const tx = storeDB.transaction('plans','readwrite');
-      tx.objectStore('plans').put(plan,2);
+      saveLocal(tx,plan);
       tx.oncomplete = resolve;
       tx.onabort = reject;
     });
