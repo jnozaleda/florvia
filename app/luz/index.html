@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=1">
-<link rel="stylesheet" href="florvia.css?v=8">
+<link rel="stylesheet" href="florvia.css?v=9">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Florvia · Terraza</title>
@@ -21,6 +21,7 @@
 <div id="plantChoice">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9M12 12C12 6 16 4 22 4c0 6-4 8-10 8M12 16C12 10 8 8 2 8c0 6 4 8 10 8"/></svg>
 <select id="findPlant" aria-label="Buscar sitio para una planta"><option value="">¿Dónde pongo mi planta?</option></select>
+<svg class="pick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg>
 <button id="clearPlant" hidden aria-label="Quitar planta">×</button>
 </div>
 <p id="plantNotice" role="status" hidden></p>
@@ -49,6 +50,7 @@
 <div class="badges" id="pins3"></div><div id="compass">N</div></div>
 
 </div>
+<span id="exampleTag" hidden>Ejemplo · No es tu terraza</span>
 <button id="viewToggle" onclick="setView(view==='3d'?'flat':'3d')"></button></div>
 <button id="shadeToggle" aria-pressed="true" onclick="this.setAttribute('aria-pressed',String(this.getAttribute('aria-pressed')!=='true'));this.textContent=this.getAttribute('aria-pressed')==='true'?'Ocultar sombras':'Ver sombras';paint()">Ocultar sombras</button>
 <div id="scanDock"><button id="newScan" onclick="scanFirst()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7Z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanLabel">Escanear mi terraza</span></button></div>
@@ -911,7 +913,8 @@ function refresh(saveIt=true,prepared=false){
  $('outside').hidden=!outside.length
  $('outside').textContent=outside.map(pinName).join(', ')+' fuera del plano. Revisa la escala o mueve A para alinear los puntos.'
  selectedScan=q||null
- $('mode').textContent=plan.example?'Ejemplo · Aún sin escanear':countS+(countS===1?' escaneo':' escaneos')
+ $('exampleTag').hidden=!plan.example
+ $('mode').textContent=plan.example?'Aún sin escanear':countS+(countS===1?' escaneo':' escaneos')
  showPlace()
  for(const id of ['points','annualSelect']){
  $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?' · sin ubicar':''),i)))
@@ -1559,8 +1562,8 @@ function guideMap(){
  if(ready){title.textContent='Punto '+next+' listo para escanear';hint.textContent='Toca otro lugar para mover la marca o abre la cámara abajo.';return}
  if(!s.length||demo||!q){
  if(trees().length){title.textContent='Mi terraza';hint.textContent='Cambia la hora o la fecha para ver la sombra.';sec.textContent='Subir plano';sec.onclick=()=>$('upload').click();pri.hidden=true;return}
- title.textContent=demo?'Prueba con tu terraza':'Tu primer escaneo'
- hint.textContent='Gira con el móvil para escanear. Después, marca dónde estabas.'
+ title.textContent=demo?'Esta terraza es un ejemplo':'Tu primer escaneo'
+ hint.textContent=demo?'Escanea la tuya girando con el móvil y verás tu sol y tus sombras.':'Gira con el móvil para escanear. Después, marca dónde estabas.'
  sec.textContent='Subir plano';sec.onclick=()=>$('upload').click()
  pri.hidden=true;return
  }
@@ -2455,7 +2458,7 @@ function renderBuild(open=false){
 <script src="integration.js?v=7"></script>
 <script src="cloud.js?v=3"></script>
 <script src="bar.js?v=2"></script>
-<script src="placement.js?v=3"></script>
+<script src="placement.js?v=4"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){

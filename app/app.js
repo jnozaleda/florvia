@@ -220,6 +220,40 @@ function keepCard() {
     <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="${emailMode === "off" ? "open-sync" : "email-open"}">${emailMode === "off" ? "Sincronizar" : "Poner mi email"}</button></div></div></section>`;
 }
 
+// Whether the terrace has been scanned. Its plan lives in the Terraza page's own database (app/luz/), which is only read here.
+// Until it is known nothing is shown, so nobody who has scanned is asked to do it.
+let terraceScanned = null;
+function readTerrace() {
+  try {
+    const req = indexedDB.open("florviaPlans", 1);
+    let fresh = false;
+    req.onupgradeneeded = () => { fresh = true; req.transaction.abort(); }; // never opened: leave its creation to Terraza
+    req.onerror = (e) => { e.preventDefault(); if (fresh) setTerrace(false); };
+    req.onsuccess = () => {
+      const db = req.result;
+      try {
+        const all = db.transaction("plans").objectStore("plans").getAll();
+        all.onsuccess = () => { db.close(); setTerrace(all.result.some((r) => (r?.snapshot ?? r)?.points?.some((q) => q.scan && !q.scan.demo))); };
+        all.onerror = () => db.close();
+      } catch { db.close(); }
+    };
+  } catch {}
+}
+function setTerrace(v) {
+  if (terraceScanned === v) return;
+  terraceScanned = v;
+  if (state.tab === "today") render();
+}
+// Invitation in Hoy: one at a time with the other cards, and closing it is for good (zones and plants keep theirs).
+function scanCard() {
+  if (terraceScanned !== false || store.get("mj_scan_off", false) || emailCard() || keepCard() || trialNudge()) return "";
+  if (!state.data.plants.some((p) => !isIndoor(p))) return "";
+  return `<section class="card keep-card scan-card"><button type="button" class="kc-x" data-action="scan-dismiss" aria-label="No volver a mostrar">${ICONS.x ?? "×"}</button>
+    <span class="kc-ico">${ICONS.sun}</span><div class="body"><b>¿Cuánto sol da en tu terraza?</b>
+    <span class="muted small">Escanéala girando con el móvil y verás dónde está mejor cada planta.</span>
+    <div class="row"><button type="button" class="btn small" data-action="open-light">Escanear mi terraza</button></div></div></section>`;
+}
+
 // For whoever already had plants when the email started to be asked: nothing is blocked, and closing it hides it for a week.
 function emailCard() {
   const n = state.data.plants.length;
@@ -336,7 +370,7 @@ function todayView() {
   html += tasks.length
     ? `<section class="card"><div class="sec">Para hoy <span class="meta">${tasks.length}</span></div>${rows}</section>`
     : `<section class="card">${empty}</section>`;
-  return html + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
+  return html + scanCard() + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
 }
 
 const TASK_ICON = { water: "droplet", feed: "flask" };
@@ -659,13 +693,15 @@ function zoneDetailsCard() {
 function zoneSheet(zone) {
   const i = zoneInfo()[zone] ?? {};
   const checks = zoneIrrigationChecks(zone);
+  const invite = terraceScanned === false && state.data.plants.some((p) => (p.zone || "") === zone && !isIndoor(p));
   openSheet(`<div class="sheet-head"><h2>${esc(zone || "Sin zona")}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
     <form id="zoneForm" class="sheet-in" style="padding:0" data-zone="${esc(zone)}">
       <div class="group-title">Sol</div>
       <div class="seg" role="radiogroup" aria-label="Sol en ${esc(zone || "Sin zona")}">${[["sun", "Sol"], ["partial", "Media sombra"], ["shade", "Sombra"]].map(([v, t]) =>
         `<button type="button" role="radio" aria-checked="${zoneSun()[zone] === v}" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${v}">${t}</button>`).join("")}</div>
       <p class="muted small">Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.</p>
-      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">Medir el sol en Terraza</button>
+      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">${invite ? "Escanear para medir el sol" : "Medir el sol en Terraza"}</button>
+      ${invite ? `<p class="muted small">¿No sabes cuánto sol recibe? Escanéala girando con el móvil y Florvia calcula las horas.</p>` : ""}
       <div class="group-title">Riego</div>
       ${(() => {
         const n = state.data.plants.filter((p) => p.autoWater && (p.zone || "") === zone).length;
@@ -2148,8 +2184,8 @@ function placeAdviceFold(p, fold) {
   const zones = a || ask ? `<div class="sec start">Qué zona ${aiMark(true)}</div>
     ${a ? `<p class="muted small">Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` para «${esc(a.zone || "sin zona")}»: ha cambiado de zona, vuelve a comparar` : ""}.</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}` : `<p class="muted small">La IA compara tus zonas con lo que pide esta planta.</p>`}${ask}` : "";
   const spot = isIndoor(p) ? "" : `<div class="sec start">Qué punto de la terraza</div>
-    <p class="muted small">Te enseña en 3D dónde recibe el sol que pide, según tu escaneo.</p>
-    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">Buscar en Terraza</button>`;
+    <p class="muted small">${terraceScanned === false ? "Escanea tu terraza una vez, girando con el móvil, y verás en 3D dónde recibe el sol que pide." : "Te enseña en 3D dónde recibe el sol que pide, según tu escaneo."}</p>
+    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">${terraceScanned === false ? "Escanear mi terraza" : "Buscar en Terraza"}</button>`;
   return fold("place", "¿Dónde está mejor?", `<span class="pf-line">${prev}${stale ? " · ha cambiado de zona" : ""}</span>`, `<div class="place-steps">${zones}${spot}</div>`);
 }
 // Bring the answer into view: it lands below the buttons.
@@ -3571,6 +3607,7 @@ const actions = {
     if (p.indoor) p.rainReaches = false;
     save(); render(); plantSheet(p.id);
   },
+  "scan-dismiss": () => { store.set("mj_scan_off", true); render(); },
   "keep-dismiss": () => { store.set("mj_keep_off", Date.now()); track("keep_dismiss"); render(); },
   "install-prompt": async () => { const e = installEvt; if (!e) return; installEvt = null; e.prompt(); await e.userChoice.catch(() => null); closeSheet(); },
   "install-later": (d) => { track("install_later"); if (d.id && plantById(d.id)) plantSheet(d.id); else closeSheet(); },
@@ -4257,6 +4294,9 @@ if (new URLSearchParams(location.search).get("premium") === "ok") {
 }
 movePlan();
 loadWeather();
+
+readTerrace();
+addEventListener("pageshow", (e) => { if (e.persisted) readTerrace(); });
 
 // Only the explicit return from the light map can populate an unsaved zone draft.
 if (location.hash === "#sincronizar-terraza") {
