@@ -6,7 +6,7 @@ body {
   line-height: 1.4;
   color: var(--text);
   background: var(--bg);
-  padding: env(safe-area-inset-top) max(16px,env(safe-area-inset-left)) calc(100px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));
+  padding: var(--safe-top,env(safe-area-inset-top)) max(16px,var(--safe-left,env(safe-area-inset-left))) calc(100px + var(--safe-bottom,env(safe-area-inset-bottom))) max(16px,var(--safe-right,env(safe-area-inset-right)));
 }
 header, main { width:100%; max-width: 990px }
 @media(max-width:820px) { header,main {max-width:560px} }
@@ -81,7 +81,7 @@ body #modal #confirmTrash {background:var(--danger);color:white}
 #board #expandMap {min-width:44px}
 #board #shadeToggle {margin:0 auto -6px}
 #board #mapGuide p {margin:0 0 10px}
-#board>#stage.expanded {background:var(--bg);padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+#board>#stage.expanded {background:var(--bg);padding-bottom:calc(16px + var(--safe-bottom,env(safe-area-inset-bottom)))}
 #board .expanded #orbit,#board .expanded #scene {height:calc(100dvh - 295px)}
 #board :is(#orbit,#scene):focus-visible {outline:3px solid var(--accent)}
 #board #treeBar #treeOpen,#board #treeBar #treeCompare[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
@@ -119,7 +119,7 @@ body main,body header {max-width:620px}
 #board #sunPanel {margin-top:10px}
 #board #sunPanel>summary {padding-bottom:5px}
 #board #sunPanel[open]>summary {padding-bottom:12px}
-#board #moreTools,#board #simulation {scroll-margin-bottom:calc(95px + env(safe-area-inset-bottom))}
+#board #moreTools,#board #simulation {scroll-margin-bottom:calc(95px + var(--safe-bottom,env(safe-area-inset-bottom)))}
 
 /* Plant placement */
 #plantChoice {display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:0 14px;color:var(--accent);background:var(--card);border-radius:14px}
@@ -164,12 +164,12 @@ header .brand {margin-bottom:-6px}
 #placeNote {margin:0 0 12px}
 #placeNote p {font-size:14px;color:var(--text-2);margin:0 0 10px}
 body main #placeNote button {color:var(--accent);background:var(--accent-soft)}
-.tabbar {position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;padding:8px max(16px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--hairline)}
+.tabbar {position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;padding:8px max(16px,var(--safe-left,env(safe-area-inset-left))) max(10px,var(--safe-bottom,env(safe-area-inset-bottom)));background:var(--bg);border-top:.5px solid var(--hairline)}
 .tabbar button {position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;min-height:0;padding:2px 0;border:0;border-radius:0;background:none;font-size:11px;font-weight:600;line-height:normal;color:var(--text-3)}
 .tabbar button[aria-current] {color:var(--accent)}
 .tabbar svg {width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button.has-dot::after {content:"";position:absolute;top:0;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:var(--danger);border:2px solid var(--bg)}
-body:has(#plan:not([hidden])) {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body:has(#plan:not([hidden])) {padding-bottom:calc(96px + var(--safe-bottom,env(safe-area-inset-bottom)))}
 /* The hour labels must fit in the margin to the left of the chart. */
 #annualView .hours {font-size:11px}
 
@@ -192,7 +192,7 @@ body #scanDock button {width:100%;max-width:none;min-height:50px;padding:12px;fo
 #board #sunPanel>summary>#timeLabel {float:none;margin-left:auto}
 #board #sunPanel>summary::after {margin-left:4px}
 /* Windows come up from the bottom, like the sheets in ../styles.css */
-body #modal:not(.flow) {width:min(560px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;padding:24px 16px max(24px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+body #modal:not(.flow) {width:min(560px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;padding:24px 16px max(24px,var(--safe-bottom,env(safe-area-inset-bottom)));border-radius:22px 22px 0 0}
 #modal:not(.flow)::before {content:"";position:absolute;top:8px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--text-3);opacity:.5}
 #modal:not(.flow)::backdrop {background:rgba(0,0,0,.35)}
 #modal:not(.flow) h2 {font-size:20px}
@@ -230,13 +230,6 @@ body main #plantNotice button {display:block;width:100%;min-height:44px;margin-t
 #noWalls[hidden] {display:none}
 #noWalls p {margin:4px 0 0;font-size:14px;color:var(--text)!important}
 #board .panel #noWalls button {width:100%;min-height:44px;margin-top:12px;background:var(--card);color:var(--accent);font-size:15px}
-
-/* Entering and leaving Terraza is a change of page: the old one stays until the new one is ready, and the bar does not move (@view-transition is in the page itself). */
-::view-transition-group(*) { animation-duration: 0.14s; }
-::view-transition-old(tabbar) { display: none; }
-::view-transition-new(tabbar) { animation: none; }
-.tabbar { view-transition-name: tabbar; }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 /* While the saved terrace opens: two empty cards, instead of the screen half built. It shows by itself if that takes too long. */
 main {position:relative}

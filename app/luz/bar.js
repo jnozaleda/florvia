@@ -1,30 +1,39 @@
 // Same bottom bar as the app. The tabs live in the other page, so each one leaves this one.
 const tabbar = document.querySelector('.tabbar');
-tabbar.querySelector('[data-tab=chat]').hidden = !readStore('mj_chat_on', false);
-tabbar.querySelector('[data-tab=more]').classList.toggle('has-dot', readStore('mj_more_dot', false) === true);
+function drawBar() {
+  tabbar.querySelector('[data-tab=chat]').hidden = !readStore('mj_chat_on', false);
+  tabbar.querySelector('[data-tab=more]').classList.toggle('has-dot', readStore('mj_more_dot', false) === true);
+}
+drawBar();
 tabbar.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (!button.dataset.tab) return scrollTo(0, 0);
-  markTab(button);
-  leaveMap('../index.html#ir-' + button.dataset.tab, button.dataset.tab);
+  if (button.dataset.tab) leaveMap('../index.html#ir-' + button.dataset.tab);
+  else scrollTo(0, 0);
 });
-function markTab(button) {
-  for (const b of tabbar.querySelectorAll('button')) b === button ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+
+if (inApp) {
+  const fitScreen = () => { for (const [side, px] of Object.entries(inApp.safe())) document.documentElement.style.setProperty('--safe-' + side, px); };
+  fitScreen();
+  addEventListener('resize', fitScreen);
 }
-// The app brings this page back as it was. If what it shows has changed meanwhile, or the phone dropped something, load it again.
-const shownWith = () => JSON.stringify([['mj_loc', 'mj_sync', 'mj_chat_on', 'mj_more_dot'].map(k => readStore(k, null)),
+// What this page takes from the app. The app calls terraceShown each time it is shown again: if any of it is different, it loads again.
+const takenFromApp = () => JSON.stringify([readStore('mj_loc', null), readStore('mj_sync', null),
   (readStore('mj_data', {})?.plants || []).map(p => [p?.id, p?.name, p?.nick, p?.zone, p?.sunNeed, p?.sunSensitive])]);
-let shown = '';
-addEventListener('pagehide', () => { shown = shownWith(); });
-addEventListener('pageshow', event => {
-  if (!event.persisted) return;
-  markTab(tabbar.querySelector('button:not([data-tab])'));
-  let usable = shown === shownWith() && !lightContext?.plant && typeof lightContext?.zone !== 'string';
+const taken = takenFromApp();
+function terraceShown() {
+  const opener = readStoreSession('mj_light');
+  const linked = c => typeof c?.zone === 'string' || c?.plant;
+  let usable = taken === takenFromApp() && !linked(opener) && !linked(lightContext);
+  // The phone can drop the database or the 3D of a page that has been hidden for long.
   try { storeDB?.transaction('plans').abort(); } catch { usable = false; }
-  if (renderer3?.getContext().isContextLost()) usable = false;
-  if (!usable) location.reload();
-});
+  if (typeof renderer3 !== 'undefined' && renderer3?.getContext().isContextLost()) usable = false;
+  if (usable) { drawBar(); scrollTo(0, 0); }
+  else { document.querySelector('main').classList.add('loading'); location.reload(); }
+  return usable;
+}
+function readStoreSession(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } }
+
 // Opened from a zone or a plant: offer the way back to it.
 if (typeof lightContext?.zone === 'string' || lightContext?.plant) {
   const plant = (readStore('mj_data', {})?.plants || []).find(p => p?.id === lightContext.plant);

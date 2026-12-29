@@ -122,6 +122,6 @@ La pestaña Terraza es una página aparte (`app/luz/`) con la misma barra inferi
 
 El escaneo da tres vueltas (de frente, arriba y abajo). `app/luz/vision/segment.js` dice qué hay en cada foto, sin guardarla, y `app/luz/dome.js` saca de ahí el cielo, los techos y la distancia y altura de los muros. La distancia sale del ángulo al pie del muro y de la altura del móvil. Con el escaneo se guarda qué se vio en cada dirección (números, no fotos), así que «Recalcular modelo 3D» puede volver a sacar los muros sin escanear. Prueba: `node tools/test-dome.mjs`.
 
-Terraza es otra página, así que entrar y salir usa el historial del navegador, que guarda las dos páginas tal como estaban (`stepOr` en `app/app.js`, `leaveMap` en `app/luz/cloud.js`). Si no están guardadas, se cargan de la forma normal. Lo que obliga a volver a cargar Terraza está en `app/luz/bar.js`.
+La app enseña Terraza en un marco a pantalla completa que se queda cargado al cambiar de pestaña (`openTerrace` en `app/app.js`). Lo que obliga a volver a cargarla está en `terraceShown` (`app/luz/bar.js`). La página también funciona sola, en `/app/luz/`.
 
 Antes del primer despliegue del Worker, aplicar worker/terrace.sql a la base D1 florvia-usage. Pruebas con Node 24 o superior mediante node tools/test-terrace.mjs y node tools/test-terrace-sync.mjs.
