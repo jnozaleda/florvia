@@ -1,6 +1,8 @@
 // Weather for the garden: Open-Meteo daily forecast (no API key) plus the 7 previous days,
 // so the rules can see what rained since the last watering as well as "it will rain tomorrow".
 
+import { tr, lang } from "./i18n.js";
+
 const DAILY = [
   "temperature_2m_max", "temperature_2m_min", "precipitation_sum",
   "precipitation_probability_max", "wind_gusts_10m_max", "weather_code", "uv_index_max",
@@ -52,7 +54,7 @@ export function parseCoords(text) {
 
 export async function searchCities(query) {
   if (!query.trim()) return [];
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=es&format=json`;
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=${lang()}&format=json`;
   const json = await getJSON(url);
   return (json.results ?? []).map((r) => ({
     name: r.name, country: r.country ?? "", admin: r.admin1 ?? "",
@@ -63,11 +65,11 @@ export async function searchCities(query) {
 // WMO weather code → { kind, label }. `kind` names the app's icon (sun, cloud-sun, cloud, fog,
 // cloud-rain, snow, cloud-storm); `label` is the short Spanish description.
 export function weatherKind(code) {
-  if (code === 0) return { kind: "sun", label: "Despejado" };
-  if (code <= 2) return { kind: "cloud-sun", label: "Poco nuboso" };
-  if (code === 3) return { kind: "cloud", label: "Nublado" };
-  if (code <= 48) return { kind: "fog", label: "Niebla" };
-  if (code <= 67 || (code >= 80 && code <= 82)) return { kind: "cloud-rain", label: "Lluvia" };
-  if (code <= 77 || code === 85 || code === 86) return { kind: "snow", label: "Nieve" };
-  return { kind: "cloud-storm", label: "Tormentas" };
+  if (code === 0) return { kind: "sun", label: tr`Despejado` };
+  if (code <= 2) return { kind: "cloud-sun", label: tr`Poco nuboso` };
+  if (code === 3) return { kind: "cloud", label: tr`Nublado` };
+  if (code <= 48) return { kind: "fog", label: tr`Niebla` };
+  if (code <= 67 || (code >= 80 && code <= 82)) return { kind: "cloud-rain", label: tr`Lluvia` };
+  if (code <= 77 || code === 85 || code === 86) return { kind: "snow", label: tr`Nieve` };
+  return { kind: "cloud-storm", label: tr`Tormentas` };
 }

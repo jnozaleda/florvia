@@ -1,6 +1,7 @@
 // «Chat»: what the conversation about your plants sends and how it is shown. The screen and what each action saves are in app.js.
-import { esc, fmtDate } from "./shared.js?v=20261230d";
-import { CARE, addDays, daysBetween, exposureOf, intervalFor, irrigated, isIndoor, lastDone, nextDue, plantLabel, seasonOf } from "./rules.js?v=20261230d";
+import { tr } from "./i18n.js";
+import { esc, fmtDate } from "./shared.js?v=20261230j";
+import { CARE, addDays, daysBetween, exposureOf, intervalFor, irrigated, isIndoor, lastDone, nextDue, plantLabel, seasonOf } from "./rules.js?v=20261230j";
 
 // The summary of the garden that goes with each message: what the answer needs to be about YOUR plants. `isAi(p, "notes")` = notes written by the
 // AI (it doesn't need to read them back).
@@ -45,21 +46,21 @@ export function replyHtml(text) {
 export function actionCard(a, { plantById, place = {}, today = "" }) {
   const plants = (a.plantIds ?? []).map(plantById).filter(Boolean);
   const names = plants.map(plantLabel).join(", ");
-  const pot = (v) => (v ? "en maceta" : "en el suelo");
+  const pot = (v) => (v ? tr`en maceta` : tr`en el suelo`);
   if (a.type === "add") {
     const at = { ...place, ...a };
-    return { icon: "sprout", title: "Añadir a tu jardín", button: "Añadir", lines: [`${a.nick ? `${a.nick} · ` : ""}${a.name}${a.species ? ` (${a.species})` : ""}`, [at.zone || "Sin zona", "indoor" in a ? (a.indoor ? "dentro de casa" : "fuera") : "", pot(at.inPot)].filter(Boolean).join(" · "), ...(a.usePhoto ? ["Con la foto que has mandado"] : [])] };
+    return { icon: "sprout", title: tr`Añadir a tu jardín`, button: tr`Añadir`, lines: [`${a.nick ? `${a.nick} · ` : ""}${a.name}${a.species ? ` (${a.species})` : ""}`, [at.zone || tr`Sin zona`, "indoor" in a ? (a.indoor ? tr`dentro de casa` : tr`fuera`) : "", pot(at.inPot)].filter(Boolean).join(" · "), ...(a.usePhoto ? [tr`Con la foto que has mandado`] : [])] };
   }
   if (a.type === "log") {
-    const when = !a.daysAgo ? "hoy" : a.daysAgo === 1 ? "ayer" : today ? `el ${fmtDate(addDays(today, -a.daysAgo), { day: "numeric", month: "long" })}` : `hace ${a.daysAgo} días`;
-    return { icon: { water: "droplet", feed: "flask", prune: "scissors", treat: "bug", note: "notes" }[a.care], title: a.care === "note" ? "Guardar una nota" : `Apuntar: ${CARE[a.care].label.toLowerCase()}`, button: "Guardar", lines: [names, when, ...(a.note ? [`«${a.note}»`] : [])] };
+    const when = !a.daysAgo ? tr`hoy` : a.daysAgo === 1 ? tr`ayer` : today ? `el ${fmtDate(addDays(today, -a.daysAgo), { day: "numeric", month: "long" })}` : tr`hace ${a.daysAgo} días`;
+    return { icon: { water: "droplet", feed: "flask", prune: "scissors", treat: "bug", note: "notes" }[a.care], title: a.care === "note" ? tr`Guardar una nota` : tr`Apuntar: ${CARE[a.care].label.toLowerCase()}`, button: tr`Guardar`, lines: [names, when, ...(a.note ? [`«${a.note}»`] : [])] };
   }
   const was = (f) => (plants.length === 1 ? f(plants[0]) : "");
   const line = (label, before, now) => `${label}: ${before && before !== now ? `${before} → ` : ""}${now}`;
-  return { icon: "sprout", title: "Cambiar datos", button: "Guardar", lines: [names,
-    ...(a.nick ? [line("Nombre propio", was((p) => p.nick), a.nick)] : []), ...(a.zone ? [line("Zona", was((p) => p.zone), a.zone)] : []),
-    ...("indoor" in a ? [line("Vive", was((p) => (isIndoor(p) ? "dentro de casa" : "fuera")), a.indoor ? "dentro de casa" : "fuera")] : []),
-    ...("inPot" in a ? [line("Plantada", was((p) => pot(p.inPot)), pot(a.inPot))] : []),
-    ...(a.waterDays ? [line("Riego en esta estación", today ? was((p) => { const n = intervalFor(p, "water", place.season); return n ? `cada ${n} días` : ""; }) : "", `cada ${a.waterDays} días`)] : []),
-    ...(a.note ? [`Nota: «${a.note}»`] : [])] };
+  return { icon: "sprout", title: tr`Cambiar datos`, button: tr`Guardar`, lines: [names,
+    ...(a.nick ? [line(tr`Nombre propio`, was((p) => p.nick), a.nick)] : []), ...(a.zone ? [line(tr`Zona`, was((p) => p.zone), a.zone)] : []),
+    ...("indoor" in a ? [line(tr`Vive`, was((p) => (isIndoor(p) ? tr`dentro de casa` : tr`fuera`)), a.indoor ? tr`dentro de casa` : tr`fuera`)] : []),
+    ...("inPot" in a ? [line(tr`Plantada`, was((p) => pot(p.inPot)), pot(a.inPot))] : []),
+    ...(a.waterDays ? [line(tr`Riego en esta estación`, today ? was((p) => { const n = intervalFor(p, "water", place.season); return n ? tr`cada ${n} días` : ""; }) : "", tr`cada ${a.waterDays} días`)] : []),
+    ...(a.note ? [tr`Nota: «${a.note}»`] : [])] };
 }

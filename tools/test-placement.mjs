@@ -3,7 +3,9 @@ import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const fit = {};
-runInNewContext(readFileSync(new URL('../app/luz/placement.js', import.meta.url),'utf8'),fit);
+const read=f=>readFileSync(new URL('../app/luz/'+f, import.meta.url),'utf8');
+Object.assign(fit,{localStorage:{getItem:()=>null},navigator:{language:'es'}});
+runInNewContext(read('i18n.js')+read('placement.js'),fit);
 const yearly=(lo,hi=lo)=>Array.from({length:12},()=>[lo,hi]);
 assert.equal(fit.plantNeed({sunNeed:'sun',sunSensitive:true}),'sensitive');
 assert.equal(fit.plantNeed({sun:'sun'}),'');

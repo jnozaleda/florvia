@@ -6,12 +6,12 @@ const account = gardenAccount();
 let localId = 2, revision = '', enabled = false, pending = false;
 let failed = false, syncing = false, cloudTimer, conflict = false, generation = 0;
 const cloudButton = $('cloudAction');
-function statusCloud(text, label = 'Actualizar') {
+function statusCloud(text, label = tr`Actualizar`) {
   $('cloudText').textContent = text;
   cloudButton.textContent = label;
   cloudButton.disabled = syncing;
   // Sync lives in «Opciones», but anything the person must look at stays in sight.
-  if (label === 'Revisar' || label === 'Reintentar') $('saved').after($('cloudBar'));
+  if (label === tr`Revisar` || label === tr`Reintentar`) $('saved').after($('cloudBar'));
   else if (!syncing) $('cloudHome').append($('cloudBar'));
 }
 
@@ -52,7 +52,7 @@ function saveLocal(tx, snapshot) {
 function scheduleSync() {
   if (!account || !enabled || conflict) return;
   clearTimeout(cloudTimer);
-  if (pending) statusCloud('Cambios pendientes','Sincronizar');
+  if (pending) statusCloud(tr`Cambios pendientes`,tr`Sincronizar`);
   cloudTimer = setTimeout(syncTerrace, 850);
 }
 function startCloud() {
@@ -69,7 +69,7 @@ function startCloud() {
   }
   cloudButton.onclick = () => syncTerrace(true);
   if (enabled || plan.example) syncTerrace();
-  else statusCloud('Solo en este dispositivo','Sincronizar');
+  else statusCloud(tr`Solo en este dispositivo`,tr`Sincronizar`);
   window.addEventListener('online', () => syncTerrace());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || pending) syncTerrace();
@@ -95,17 +95,17 @@ function storeVersion(snapshot) {
 }
 function resolveCopies() {
   return new Promise(resolve => {
-    show('Dos versiones de la terraza', '<p>Se hicieron cambios en otro dispositivo. Descarga una copia antes de sustituir una versión.</p>'+
-      '<button class="full" id="keepHere">Usar esta terraza en todos los dispositivos</button>'+
-      '<button class="full" id="useCloud">Traer la terraza del jardín</button>'+
-      '<button class="full" id="copyHere">Descargar copia local</button>');
+    show(tr`Dos versiones de la terraza`, '<p>'+tr`Se hicieron cambios en otro dispositivo. Descarga una copia antes de sustituir una versión.`+'</p>'+
+      '<button class="full" id="keepHere">'+tr`Usar esta terraza en todos los dispositivos`+'</button>'+
+      '<button class="full" id="useCloud">'+tr`Traer la terraza del jardín`+'</button>'+
+      '<button class="full" id="copyHere">'+tr`Descargar copia local`+'</button>');
     modal.addEventListener('close',()=>resolve(null),{once:true});
     $('copyHere').onclick = backup;
     $('keepHere').onclick = () => {
-      if (confirm('¿Sustituir la terraza del jardín por la de este dispositivo?')) { resolve('local'); closeModal(); }
+      if (confirm(tr`¿Sustituir la terraza del jardín por la de este dispositivo?`)) { resolve('local'); closeModal(); }
     };
     $('useCloud').onclick = () => {
-      if (confirm('¿Sustituir esta terraza por la del jardín?')) { resolve('remote'); closeModal(); }
+      if (confirm(tr`¿Sustituir esta terraza por la del jardín?`)) { resolve('remote'); closeModal(); }
     };
   });
 }
@@ -113,10 +113,10 @@ async function syncTerrace(explicit = false) {
   clearTimeout(cloudTimer);
   if (!account || !storeDB || syncing || account !== gardenAccount() || (conflict && !explicit)) return;
   if (!enabled && !plan.example && !explicit) return;
-  if (explicit && !enabled && !confirm('¿Sincronizar la terraza? Quien tenga la clave del jardín podrá ver y editar el plano, las coordenadas, los escaneos y el modelo 3D.')) return;
+  if (explicit && !enabled && !confirm(tr`¿Sincronizar la terraza? Quien tenga la clave del jardín podrá ver y editar el plano, las coordenadas, los escaneos y el modelo 3D.`)) return;
   const start = generation;
   syncing = true; failed = false;
-  statusCloud('Sincronizando…');
+  statusCloud(tr`Sincronizando…`);
   try {
     const remote = await requestPlan('GET',revision);
     if (account !== gardenAccount() || generation !== start) return;
@@ -127,14 +127,14 @@ async function syncTerrace(explicit = false) {
       let choice = 'remote';
       if (pending || (!enabled && !plan.example)) {
         conflict = true;
-        statusCloud('Hay dos versiones','Revisar');
+        statusCloud(tr`Hay dos versiones`,tr`Revisar`);
         if (!explicit || modal.open) return;
         choice = await resolveCopies();
         if (!choice) return;
       }
       if (choice === 'remote') {
         if (modal.open || placement || adjustingPin || start !== generation || account !== gardenAccount()) {
-          statusCloud('Hay cambios en el jardín','Actualizar'); return;
+          statusCloud(tr`Hay cambios en el jardín`,tr`Actualizar`); return;
         }
         document.querySelector('main').inert = true;
         revision = remote.revision;
@@ -147,10 +147,10 @@ async function syncTerrace(explicit = false) {
       // A server deletion must never silently resurrect a plan.
       revision = ''; enabled = pending = false;
       await storeVersion(plan);
-      statusCloud('Solo en este dispositivo','Sincronizar'); return;
+      statusCloud(tr`Solo en este dispositivo`,tr`Sincronizar`); return;
     }
     if (!enabled && !explicit) {
-      statusCloud('Solo en este dispositivo','Sincronizar'); return;
+      statusCloud(tr`Solo en este dispositivo`,tr`Sincronizar`); return;
     }
     if (account !== gardenAccount() || generation !== start) return;
     conflict = false;
@@ -166,16 +166,16 @@ async function syncTerrace(explicit = false) {
       pending = generation !== start;
       await storeVersion(plan);
     }
-    statusCloud(plan.example ? 'Se sincronizará tu primer escaneo' : 'Sincronizado con tu jardín');
+    statusCloud(plan.example ? tr`Se sincronizará tu primer escaneo` : tr`Sincronizado con tu jardín`);
   } catch (error) {
     failed = true;
     document.querySelector('main').inert = false;
     if (error.message === '409') {
       conflict = true;
-      statusCloud('Hay dos versiones','Revisar');
-    } else statusCloud(error.message === '413' ? 'El plano supera los 12 MB' :
-      error.message === '404' ? 'Sincroniza primero el jardín' :
-      navigator.onLine ? 'No se pudo sincronizar' : 'Sin conexión · Guardado aquí','Reintentar');
+      statusCloud(tr`Hay dos versiones`,tr`Revisar`);
+    } else statusCloud(error.message === '413' ? tr`El plano supera los 12 MB` :
+      error.message === '404' ? tr`Sincroniza primero el jardín` :
+      navigator.onLine ? tr`No se pudo sincronizar` : tr`Sin conexión · Guardado aquí`,tr`Reintentar`);
   } finally {
     syncing = false;
     cloudButton.disabled = false;

@@ -3,10 +3,10 @@ let fitGrid = null, fitRun = 0, fitPlants = [], fitKey = '';
 const fitHome = {angle:.16,pitch:1.17,zoom:1.16,x:0,y:0};
 let priorView=null;
 const needText = {
-  sun: 'Pleno sol · 6 h o más',
-  partial: 'Media sombra · de 3 a menos de 6 h',
-  shade: 'Sombra · menos de 3 h',
-  sensitive: 'Sensible al sol · hasta 1 h'
+  sun: tr`Pleno sol · 6 h o más`,
+  partial: tr`Media sombra · de 3 a menos de 6 h`,
+  shade: tr`Sombra · menos de 3 h`,
+  sensitive: tr`Sensible al sol · hasta 1 h`
 };
 function plantNeed(p) {
   return p?.sunSensitive ? 'sensitive' : Object.hasOwn(needText,p?.sunNeed) ? p.sunNeed : '';
@@ -16,7 +16,7 @@ function setupPlantChoice() {
   const garden=readStore('mj_data',{});
   fitPlants = Array.isArray(garden?.plants) ? garden.plants.filter(p=>p?.name) : [];
   select.replaceChildren();
-  select.add(new Option(fitPlants.length?'¿Dónde pongo mi planta?':'Añade una planta a tu jardín',''));
+  select.add(new Option(fitPlants.length?tr`¿Dónde pongo mi planta?`:tr`Añade una planta a tu jardín`,''));
   select.disabled = !fitPlants.length;
   $('plantChoice').hidden = !fitPlants.length;
   fitPlants.forEach((p,i)=>{
@@ -79,7 +79,7 @@ function updatePlantFit() {
     fitRun++; fitKey=''; fitGrid=null;
     if(priorView)Object.assign(view3,priorView);
     priorView=null;
-    spotNotice(!show ? 'Pulsa «Ver en 3D» para ver dónde colocarla.' : '');
+    spotNotice(!show ? tr`Pulsa «Ver en 3D» para ver dónde colocarla.` : '');
     return;
   }
   const pins = plan.points.filter(p => p.scan && !p.unplaced && (plan.example || !p.scan.demo) && p.scan.low.some(Number.isFinite));
@@ -90,13 +90,13 @@ function updatePlantFit() {
   const token=++fitRun;
   fitGrid=null;
   $('plantResult').hidden=true;
-  if (!pins.length) return spotNotice('Todavía no hay ningún escaneo con medidas, así que no se puede calcular el sol.', 'Escanear mi terraza', scanFirst);
-  spotNotice('Calculando el sol de los 12 meses…');
+  if (!pins.length) return spotNotice(tr`Todavía no hay ningún escaneo con medidas, así que no se puede calcular el sol.`, tr`Escanear mi terraza`, scanFirst);
+  spotNotice(tr`Calculando el sol de los 12 meses…`);
   calculateSpots(pins,need,token).catch(err=>{
     if(token!==fitRun)return;
     console.error(err);
     fitKey='';
-    spotNotice('No se pudo calcular la luz. Revisa las medidas del plano.');
+    spotNotice(tr`No se pudo calcular la luz. Revisa las medidas del plano.`);
   });
 }
 
@@ -198,16 +198,16 @@ async function calculateSpots(pins,need,token) {
   }
   if(!grid.best) {
     const pin=pins.includes(point())?point():pins[0], n=24-pin.scan.low.filter(v=>v==null).length;
-    return spotNotice('Al escaneo le faltan medidas: tiene '+n+' de 24 direcciones, y no alcanza para saber cuánto sol da.',
-      'Volver a escanear',()=>{clearPlantFit();plan.active=plan.points.indexOf(pin);refresh(false);beginAtPin(true);});
+    return spotNotice((tr`Al escaneo le faltan medidas: tiene`+' ')+n+(' '+tr`de 24 direcciones, y no alcanza para saber cuánto sol da.`),
+      tr`Volver a escanear`,()=>{clearPlantFit();plan.active=plan.points.indexOf(pin);refresh(false);beginAtPin(true);});
   }
   if(!priorView)priorView={...view3};
   Object.assign(view3,fitHome);
   fitGrid=grid;
-  spotNotice(bare?'Simulación sin árboles: así sería el sol si no estuvieran.':plan.example?'Ejemplo · Escanea tu terraza para ver resultados reales.':
-    grid.partial?'Resultado aproximado: al escaneo le faltan direcciones por medir.':
-    'Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.');
-  $('promptMap').textContent='Toca el suelo para comparar zonas.';
+  spotNotice(bare?tr`Simulación sin árboles: así sería el sol si no estuvieran.`:plan.example?tr`Ejemplo · Escanea tu terraza para ver resultados reales.`:
+    grid.partial?tr`Resultado aproximado: al escaneo le faltan direcciones por medir.`:
+    tr`Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.`);
+  $('promptMap').textContent=tr`Toca el suelo para comparar zonas.`;
   if(model && !model.fitLayer) rebuild3();
   describeSpot(grid.best);
 }
@@ -251,8 +251,8 @@ function inspectSpot(p) {
   const g=fitGrid;
   const cell=g.cells[Math.min(g.rows-1,Math.floor(p.y/plan.h*g.rows))*g.cols+Math.min(g.cols-1,Math.floor(p.x/plan.w*g.cols))];
   if(!cell) {
-    $('spotTitle').textContent='Sin datos suficientes';
-    $('spotInfo').textContent='Escanea desde aquí para comparar esta zona.';
+    $('spotTitle').textContent=tr`Sin datos suficientes`;
+    $('spotInfo').textContent=tr`Escanea desde aquí para comparar esta zona.`;
     $('plantResult').querySelector('details').hidden=true;
     model.fitRing.visible=false;
     draw3();
@@ -268,14 +268,14 @@ function describeSpot(cell) {
   $('plantResult').hidden=false;
   $('plantResult').querySelector('details').hidden=false;
   const best=cell===g.best;
-  $('spotTitle').textContent=(best?(cell.matches>=9?'Mejor zona':'Mejor alternativa'):'Zona seleccionada')+' · '+cell.near;
-  $('spotInfo').textContent=needText[g.need]+' de sol directo al día. Coincide en '+(g.partial?'al menos ':'')+cell.matches+' de 12 meses.'+
-    (g.best.matches<9?' Ninguna zona llega a 9 meses.':'');
-  const hours=v=>v.toFixed(1).replace('.',',');
+  $('spotTitle').textContent=(best?(cell.matches>=9?tr`Mejor zona`:tr`Mejor alternativa`):tr`Zona seleccionada`)+' · '+cell.near;
+  $('spotInfo').textContent=needText[g.need]+(' '+tr`de sol directo al día. Coincide en`+' ')+(g.partial?(tr`al menos`+' '):'')+cell.matches+(' '+tr`de 12 meses.`)+
+    (g.best.matches<9?(' '+tr`Ninguna zona llega a 9 meses.`):'');
+  const hours=v=>v.toFixed(1).replace('.',DEC);
   $('monthlyLight').replaceChildren(...cell.values.map(([lo,hi],i)=>{
     const row=document.createElement('span');
     row.textContent=names[i]+' '+hours(lo)+(hi>lo?'–'+hours(hi):'')+' h';
     return row;
   }));
-  $('spotBasis').textContent='Estimación a '+hours(cell.eye)+' m del suelo, a la altura del escaneo. Verde si cumple al menos 9 meses. Se simulan 3 días al mes cada 30 min, con cielo despejado. La luz filtrada no cuenta como sol directo. Los intervalos reflejan direcciones sin medir. '+(plan.example?'Modelo de ejemplo.':plan.provisional||!plan.metres?'Solo se estima cerca de cada punto.':'Se estima hasta 1,5 m de cada punto.')+' Criterios orientativos. No se valoran temperatura, viento ni riego.';
+  $('spotBasis').textContent=(tr`Estimación a`+' ')+hours(cell.eye)+(' '+tr`m del suelo, a la altura del escaneo. Verde si cumple al menos 9 meses. Se simulan 3 días al mes cada 30 min, con cielo despejado. La luz filtrada no cuenta como sol directo. Los intervalos reflejan direcciones sin medir.`+' ')+(plan.example?tr`Modelo de ejemplo.`:plan.provisional||!plan.metres?tr`Solo se estima cerca de cada punto.`:tr`Se estima hasta 1,5 m de cada punto.`)+(' '+tr`Criterios orientativos. No se valoran temperatura, viento ni riego.`);
 }

@@ -1,5 +1,6 @@
 // Care rules: what's due for each plant, and how the forecast changes it.
 // Pure functions over plain data, so the same file can run later in the daily push job.
+import { tr, labels, locale } from "./i18n.js";
 import { INDOOR_SPECIES, INDOOR_NAMES } from "./indoor.js";
 
 // Plants that live indoors get no weather: no frost, heat, wind or strong-sun alerts, and rain neither waters them nor delays their watering.
@@ -17,14 +18,14 @@ export const isIndoor = (plant) => (typeof plant.indoor === "boolean" ? plant.in
 const rainHits = (plant) => Boolean(plant.rainReaches) && !isIndoor(plant);
 const outdoors = (plants) => plants.filter((p) => !isIndoor(p));
 
-export const CARE = {
-  water: { label: "Regar", done: "Regado", icon: "💧" },
-  feed: { label: "Abonar", done: "Abonado", icon: "🧪" },
-  prune: { label: "Podar", done: "Podado", icon: "✂️" },
-  treat: { label: "Tratar", done: "Tratado", icon: "🐞" },
-  note: { label: "Nota", done: "Nota", icon: "📝" },
-  task: { label: "Tarea", done: "Tarea hecha", icon: "☑️" },
-};
+export const CARE = labels(() => ({
+  water: { label: tr`Regar`, done: tr`Regado`, icon: "💧" },
+  feed: { label: tr`Abonar`, done: tr`Abonado`, icon: "🧪" },
+  prune: { label: tr`Podar`, done: tr`Podado`, icon: "✂️" },
+  treat: { label: tr`Tratar`, done: tr`Tratado`, icon: "🐞" },
+  note: { label: tr`Nota`, done: tr`Nota`, icon: "📝" },
+  task: { label: tr`Tarea`, done: tr`Tarea hecha`, icon: "☑️" },
+}));
 
 // ---------- Year calendar (checklist) ----------
 // Each plant may carry `yearTasks` from the AI: [{ type, title, how, months: [1..12] }].
@@ -68,7 +69,7 @@ export function monthTasks(plants, log, today) {
 // Garden-wide jobs (clean, mulch, protect from cold) are done for every plant at once, so the
 // week card shows one row per type with all its plants; one tick logs it on each. Pruning,
 // repotting, treating and harvesting stay per plant.
-export const GROUPED_TYPES = { clean: "Limpiar hojas secas y flores marchitas", mulch: "Acolchar", protect: "Proteger del frío" };
+export const GROUPED_TYPES = labels(() => ({ clean: tr`Limpiar hojas secas y flores marchitas`, mulch: tr`Acolchar`, protect: tr`Proteger del frío` }));
 export function groupGardenTasks(items) {
   const out = [];
   const groups = {};
@@ -87,8 +88,8 @@ export function groupGardenTasks(items) {
 }
 
 // ---------- Sun ----------
-export const SUN_LABEL = { sun: "Sol", partial: "Media sombra", shade: "Sombra" };
-export const SUN_NEED_LABEL = { sun: "pleno sol", partial: "media sombra", shade: "sombra" };
+export const SUN_LABEL = labels(() => ({ sun: tr`Sol`, partial: tr`Media sombra`, shade: tr`Sombra` }));
+export const SUN_NEED_LABEL = labels(() => ({ sun: tr`pleno sol`, partial: tr`media sombra`, shade: tr`sombra` }));
 // The exposure a plant gets: its own choice, else its zone's («Sol de cada zona» in Ajustes).
 export const exposureOf = (plant, zoneSun = {}) => plant.sun || zoneSun[plant.zone || ""] || null;
 // How well an exposure suits what the plant asks for: "ok" | "warn" | "no" (null when unknown).
@@ -128,22 +129,22 @@ export function sunAdvice(plant, zoneSun = {}, weather = null) {
   const exposure = exposureOf(plant, zoneSun);
   let fit = sunFit(plant.sunNeed, plant.sunSensitive, exposure);
   if (!fit || fit === "ok") return null;
-  const asks = `${plant.sunSensitive ? "Es muy sensible al sol directo" : `Pide ${SUN_NEED_LABEL[plant.sunNeed ?? "sun"]}`}`;
-  const move = plant.sunSensitive || plant.sunNeed === "shade" ? "sombra" : plant.sunNeed === "sun" ? "una zona más soleada" : "media sombra";
-  let text = `${asks} y recibe ${SUN_LABEL[exposure].toLowerCase()}: mejor en ${move}.`;
+  const asks = `${plant.sunSensitive ? tr`Es muy sensible al sol directo` : tr`Pide ${SUN_NEED_LABEL[plant.sunNeed ?? "sun"]}`}`;
+  const move = plant.sunSensitive || plant.sunNeed === "shade" ? tr`sombra` : plant.sunNeed === "sun" ? tr`una zona más soleada` : tr`media sombra`;
+  let text = tr`${asks} y recibe ${SUN_LABEL[exposure].toLowerCase()}: mejor en ${move}.`;
   const tooMuchSun = exposure !== "shade" && (plant.sunSensitive || plant.sunNeed === "shade" || (plant.sunNeed === "partial" && exposure === "sun"));
   const sun = tooMuchSun && !isIndoor(plant) ? sunStrength(weather) : null;
   if (sun) {
-    const uv = sun.uv != null ? ` (UV ${sun.uv})` : "";
+    const uv = sun.uv != null ? ` ${tr`(UV ${sun.uv})`}` : "";
     if (sun.level === "extreme") {
       if (plant.sunSensitive || exposure === "sun") fit = "no";
-      text += ` Aquí el sol aprieta mucho ahora${uv}: se le quemarán las hojas si no la mueves.`;
+      text += ` ${tr`Aquí el sol aprieta mucho ahora${uv}: se le quemarán las hojas si no la mueves.`}`;
     } else if (sun.level === "high") {
-      text += ` El sol es fuerte ahora${uv}: no lo dejes para luego.`;
+      text += ` ${tr`El sol es fuerte ahora${uv}: no lo dejes para luego.`}`;
     } else if (sun.level === "low") {
       if (fit === "warn" && plant.sunSensitive) return null;
       fit = "warn";
-      text += ` Ahora el sol es suave${uv}, así que no corre prisa, pero en verano le quemará.`;
+      text += ` ${tr`Ahora el sol es suave${uv}, así que no corre prisa, pero en verano le quemará.`}`;
     }
   }
   return { level: fit, text };
@@ -153,12 +154,12 @@ export function sunAdvice(plant, zoneSun = {}, weather = null) {
 export function zoneReason(need, sensitive, exposure) {
   const fit = sunFit(need, sensitive, exposure);
   if (!fit) return "";
-  if (fit === "ok") return `Recibe ${SUN_LABEL[exposure].toLowerCase()}: le va bien.`;
-  if (sensitive) return exposure === "sun" ? "Demasiado sol: se le queman las hojas." : "Sol directo unas horas: mejor donde le dé sombra a mediodía.";
+  if (fit === "ok") return tr`Recibe ${SUN_LABEL[exposure].toLowerCase()}: le va bien.`;
+  if (sensitive) return exposure === "sun" ? tr`Demasiado sol: se le queman las hojas.` : tr`Sol directo unas horas: mejor donde le dé sombra a mediodía.`;
   const table = {
-    sun: { partial: "Algo justa de luz: florecerá menos.", shade: "Muy poca luz: no prosperará." },
-    partial: { sun: "Mucho sol: mejor con sombra a mediodía.", shade: "Algo escasa de luz." },
-    shade: { sun: "Demasiado sol para una planta de sombra.", partial: "Aguanta, pero prefiere más sombra." },
+    sun: { partial: tr`Algo justa de luz: florecerá menos.`, shade: tr`Muy poca luz: no prosperará.` },
+    partial: { sun: tr`Mucho sol: mejor con sombra a mediodía.`, shade: tr`Algo escasa de luz.` },
+    shade: { sun: tr`Demasiado sol para una planta de sombra.`, partial: tr`Aguanta, pero prefiere más sombra.` },
   };
   return table[need ?? "sun"]?.[exposure] ?? "";
 }
@@ -167,15 +168,15 @@ export function zoneReason(need, sensitive, exposure) {
 // Returns { verdict: "good" | "mid" | "bad", headline, chips, zones, rows, similar }.
 export function fitReport(care, plants, zoneSun, season, place) {
   const rows = [];
-  const names = (list) => list.map(plantLabel).join(", ").replace(/, ([^,]*)$/, " y $1");
-  const climate = [care.climateNote, care.minTemp != null ? `Aguanta hasta ${care.minTemp}°.` : ""].filter(Boolean).join(" ");
-  rows.push({ kind: "climate", level: care.climateFit ?? "warn", title: "Clima", text: climate || (care.frostSensitive ? "Sufre con las heladas." : "Sin problemas de clima.") });
+  const names = (list) => list.map(plantLabel).join(", ").replace(/, ([^,]*)$/, ` ${tr`y`} $1`);
+  const climate = [care.climateNote, care.minTemp != null ? tr`Aguanta hasta ${care.minTemp}°.` : ""].filter(Boolean).join(" ");
+  rows.push({ kind: "climate", level: care.climateFit ?? "warn", title: tr`Clima`, text: climate || (care.frostSensitive ? tr`Sufre con las heladas.` : tr`Sin problemas de clima.`) });
   const every = care.seasons?.[season]?.water;
   if (every) {
     const like = plants.filter((p) => { const e = intervalFor(p, "water", season); return e && Math.abs(e - every) <= 1; });
     rows.push({
-      kind: "water", level: every <= 2 ? "warn" : "ok", title: "Agua",
-      text: `${every <= 2 ? "Muy exigente: riego casi diario en maceta" : `Riego cada ${every} días`} en ${SEASON_LABEL[season].toLowerCase()}.${like.length ? ` Parecido a ${names(like.slice(0, 3))}.` : ""}`,
+      kind: "water", level: every <= 2 ? "warn" : "ok", title: tr`Agua`,
+      text: tr`${every <= 2 ? tr`Muy exigente: riego casi diario en maceta` : tr`Riego cada ${every} días`} en ${SEASON_LABEL[season].toLowerCase()}.${like.length ? ` ${tr`Parecido a ${names(like.slice(0, 3))}.`}` : ""}`,
     });
   }
   // Each of the user's zones against the light the plant asks for.
@@ -183,25 +184,25 @@ export function fitReport(care, plants, zoneSun, season, place) {
   const order = { ok: 0, warn: 1, no: 2, info: 3 };
   const zones = zoneNames.map((z) => {
     const level = sunFit(care.sunNeed, care.sunSensitive, zoneSun[z]) ?? "info";
-    return { zone: z || "Sin zona", level, text: zoneSun[z] ? zoneReason(care.sunNeed, care.sunSensitive, zoneSun[z]) : "Sin dato de sol: indícalo en Ajustes." };
+    return { zone: z || tr`Sin zona`, level, text: zoneSun[z] ? zoneReason(care.sunNeed, care.sunSensitive, zoneSun[z]) : tr`Sin dato de sol: indícalo en Ajustes.` };
   }).sort((a, b) => order[a.level] - order[b.level] || a.zone.localeCompare(b.zone, "es"));
   const known = zones.filter((z) => z.level !== "info");
   rows.push({
-    kind: "sun", level: !known.length ? "info" : known.some((z) => z.level === "ok") ? "ok" : known.some((z) => z.level === "warn") ? "warn" : "no", title: "Sol",
-    text: `Pide ${SUN_NEED_LABEL[care.sunNeed ?? "sun"]}${care.sunSensitive ? "; el sol directo le perjudica" : ""}.`,
+    kind: "sun", level: !known.length ? "info" : known.some((z) => z.level === "ok") ? "ok" : known.some((z) => z.level === "warn") ? "warn" : "no", title: tr`Sol`,
+    text: tr`Pide ${SUN_NEED_LABEL[care.sunNeed ?? "sun"]}${care.sunSensitive ? tr`; el sol directo le perjudica` : ""}.`,
   });
   const genus = String(care.species ?? "").split(" ")[0].toLowerCase();
   const kin = genus ? plants.filter((p) => String(p.species ?? "").split(" ")[0].toLowerCase() === genus) : [];
-  if (kin.length) rows.push({ kind: "similar", level: "ok", title: "Parecidas en tu jardín", text: `Ya tienes ${names(kin.slice(0, 3))}, de la misma familia.` });
+  if (kin.length) rows.push({ kind: "similar", level: "ok", title: tr`Parecidas en tu jardín`, text: tr`Ya tienes ${names(kin.slice(0, 3))}, de la misma familia.` });
   const level = (kind) => rows.find((r) => r.kind === kind)?.level;
   const bad = level("climate") === "no";
   const concern = rows.find((r) => r.level === "warn" || r.level === "no");
   const verdict = bad ? "bad" : concern ? "mid" : "good";
-  const where = place || "tu zona";
+  const where = place || tr`tu zona`;
   return {
     verdict,
-    headline: { good: `Encaja bien en ${where}`, mid: `Encaja con reservas en ${where}`, bad: `No es buena idea en ${where}` }[verdict],
-    chips: [["climate", "Clima"], ["water", "Agua"], ["sun", "Sol"]].map(([kind, label]) => ({ kind, label, level: level(kind) ?? "info" })),
+    headline: { good: tr`Encaja bien en ${where}`, mid: tr`Encaja con reservas en ${where}`, bad: tr`No es buena idea en ${where}` }[verdict],
+    chips: [["climate", tr`Clima`], ["water", tr`Agua`], ["sun", tr`Sol`]].map(([kind, label]) => ({ kind, label, level: level(kind) ?? "info" })),
     zones,
     rows,
     similar: compareWith(care, plants, season),
@@ -217,14 +218,14 @@ export function compareWith(care, plants, season) {
   const best = [...plants].sort((a, b) => score(a) - score(b))[0];
   const lines = [];
   const e2 = intervalFor(best, "water", season);
-  if (every && e2) lines.push(Math.abs(e2 - every) <= 1 ? `Riego: parecido (cada ${every} días frente a ${e2}).` : every < e2 ? `Riego: más exigente (cada ${every} días frente a ${e2}).` : `Riego: más tranquila (cada ${every} días frente a ${e2}).`);
-  if (best.sunNeed && care.sunNeed) lines.push(best.sunNeed === care.sunNeed ? `Luz: la misma (${SUN_NEED_LABEL[care.sunNeed]}).` : `Luz: pide ${SUN_NEED_LABEL[care.sunNeed]} (la tuya, ${SUN_NEED_LABEL[best.sunNeed]}).`);
-  if (Number.isFinite(best.minTemp) && Number.isFinite(care.minTemp)) lines.push(care.minTemp === best.minTemp ? `Frío: aguanta lo mismo (${care.minTemp}°).` : care.minTemp > best.minTemp ? `Frío: aguanta menos (${care.minTemp}° frente a ${best.minTemp}°).` : `Frío: aguanta más (${care.minTemp}° frente a ${best.minTemp}°).`);
+  if (every && e2) lines.push(Math.abs(e2 - every) <= 1 ? tr`Riego: parecido (cada ${every} días frente a ${e2}).` : every < e2 ? tr`Riego: más exigente (cada ${every} días frente a ${e2}).` : tr`Riego: más tranquila (cada ${every} días frente a ${e2}).`);
+  if (best.sunNeed && care.sunNeed) lines.push(best.sunNeed === care.sunNeed ? tr`Luz: la misma (${SUN_NEED_LABEL[care.sunNeed]}).` : tr`Luz: pide ${SUN_NEED_LABEL[care.sunNeed]} (la tuya, ${SUN_NEED_LABEL[best.sunNeed]}).`);
+  if (Number.isFinite(best.minTemp) && Number.isFinite(care.minTemp)) lines.push(care.minTemp === best.minTemp ? tr`Frío: aguanta lo mismo (${care.minTemp}°).` : care.minTemp > best.minTemp ? tr`Frío: aguanta menos (${care.minTemp}° frente a ${best.minTemp}°).` : tr`Frío: aguanta más (${care.minTemp}° frente a ${best.minTemp}°).`);
   return lines.length ? { plant: best, lines } : null;
 }
 
 // Weather-driven checks for the week, beyond the alerts: rain spells (fungus, snails), cold
-// nights above frost, heat for sun-sensitive plants. Each: { kind, title, text, plantIds }
+// nights above frost, heat for sun-sensitive plants. Each: { kind, code? (the irrigation ones), title, text, plantIds }
 export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   if (!weather) return [];
   const plants = outdoors(allPlants);
@@ -232,15 +233,15 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   const recent = days.slice(Math.max(0, t - 2), t + 1);
   const week = days.slice(t, t + 7);
   const out = [];
-  const names = (list) => list.map(plantLabel).join(", ").replace(/, ([^,]*)$/, " y $1");
+  const names = (list) => list.map(plantLabel).join(", ").replace(/, ([^,]*)$/, ` ${tr`y`} $1`);
   const wet = recent.reduce((sum, d) => sum + d.rain, 0) >= 15 || recent.filter((d) => d.rain >= 2).length >= 2;
   if (wet) {
     const fungus = plants.filter((p) => rainHits(p) && p.risks?.includes("fungus"));
     const snails = plants.filter((p) => rainHits(p) && p.risks?.includes("snails"));
     const hit = [...new Set([...fungus, ...snails])];
     if (hit.length) {
-      const what = fungus.length && snails.length ? "hongos y caracoles" : fungus.length ? "hongos" : "caracoles y babosas";
-      out.push({ kind: "rain", title: "Tras los días de lluvia", text: `Revisa ${what} en ${names(hit)}.`, plantIds: hit.map((p) => p.id) });
+      const what = fungus.length && snails.length ? tr`hongos y caracoles` : fungus.length ? tr`hongos` : tr`caracoles y babosas`;
+      out.push({ kind: "rain", title: tr`Tras los días de lluvia`, text: tr`Revisa ${what} en ${names(hit)}.`, plantIds: hit.map((p) => p.id) });
     }
   }
   // Cold nights: within 3° above each plant's own limit (those already in the frost alert are left out).
@@ -252,7 +253,7 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   }).filter(Boolean);
   if (cool.length) {
     const first = cool.reduce((a, h) => (h.d.date < a.date ? h.d : a), cool[0].d);
-    out.push({ kind: "cold", title: `Noches frías ${whenLabel(today, first.date)} (${Math.round(first.min)}°)`, text: `Ten a mano protección para ${names(cool.map((h) => h.p))}.`, plantIds: cool.map((h) => h.p.id) });
+    out.push({ kind: "cold", title: tr`Noches frías ${whenLabel(today, first.date)} (${Math.round(first.min)}°)`, text: tr`Ten a mano protección para ${names(cool.map((h) => h.p))}.`, plantIds: cool.map((h) => h.p.id) });
   }
   const hot = week.find((d) => d.max >= LIMITS.heatC);
   const strongSun = week.find((d) => d.uv >= LIMITS.uvStrong);
@@ -260,8 +261,8 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   if ((hot || strongSun) && sunny.length) {
     out.push({
       kind: "heat",
-      title: hot ? `Calor ${whenLabel(today, hot.date)} (${Math.round(hot.max)}°)` : `Sol muy fuerte ${whenLabel(today, strongSun.date)} (UV ${Math.round(strongSun.uv)})`,
-      text: `Da sombra en las horas centrales a ${names(sunny)}.`, plantIds: sunny.map((p) => p.id),
+      title: hot ? tr`Calor ${whenLabel(today, hot.date)} (${Math.round(hot.max)}°)` : tr`Sol muy fuerte ${whenLabel(today, strongSun.date)} (UV ${Math.round(strongSun.uv)})`,
+      text: tr`Da sombra en las horas centrales a ${names(sunny)}.`, plantIds: sunny.map((p) => p.id),
     });
   }
   // Automatic irrigation: tell when the timer could pause (rain reached them) or needs checking (heat).
@@ -270,10 +271,10 @@ export function weatherChecks(allPlants, weather, today, zoneSun = {}) {
   const pause = irrigationRain(auto, weather, today).pause;
   if (pause.length) {
     const list = pause.flatMap((z) => z.plants);
-    out.push({ kind: "rain", title: "Riego automático: puedes pausarlo", text: `Entre lo que ha llovido y lo que viene, unos ${pause[0].past + pause[0].soon} mm. ${names(list).replace(/^./, (c) => c.toUpperCase())} ${list.length === 1 ? "no necesita" : "no necesitan"} el riego estos días.`, plantIds: list.map((p) => p.id) });
+    out.push({ kind: "rain", code: "irrigation-pause", title: tr`Riego automático: puedes pausarlo`, text: tr`Entre lo que ha llovido y lo que viene, unos ${pause[0].past + pause[0].soon} mm. ${names(list).replace(/^./, (c) => c.toUpperCase())} ${list.length === 1 ? tr`no necesita` : tr`no necesitan`} el riego estos días.`, plantIds: list.map((p) => p.id) });
   }
   if (hot && auto.length) {
-    out.push({ kind: "heat", title: `Calor: revisa el goteo (${Math.round(hot.max)}° ${whenLabel(today, hot.date)})`, text: `Comprueba que el riego automático llega bien a ${names(auto)} o añade un riego más.`, plantIds: auto.map((p) => p.id) });
+    out.push({ kind: "heat", code: "irrigation-check", title: tr`Calor: revisa el goteo (${Math.round(hot.max)}° ${whenLabel(today, hot.date)})`, text: tr`Comprueba que el riego automático llega bien a ${names(auto)} o añade un riego más.`, plantIds: auto.map((p) => p.id) });
   }
   return out;
 }
@@ -296,7 +297,7 @@ export function lastDone(log, plantId, type) {
 // Meteorological seasons (whole months: spring = March–May in the north), flipped south of the
 // equator. Each plant keeps a water/feed interval per season; the one in force is today's.
 export const SEASONS = ["spring", "summer", "autumn", "winter"];
-export const SEASON_LABEL = { spring: "Primavera", summer: "Verano", autumn: "Otoño", winter: "Invierno" };
+export const SEASON_LABEL = labels(() => ({ spring: tr`Primavera`, summer: tr`Verano`, autumn: tr`Otoño`, winter: tr`Invierno` }));
 const pad = (n) => String(n).padStart(2, "0");
 
 export function seasonOf(iso, lat) {
@@ -424,7 +425,7 @@ export function rainCredits(plants, log, weather, today, deleted = {}) {
     if (!day) continue;
     const id = `rain-${plant.id}-${day.date}`;
     if (known.has(id) || id in deleted) continue;
-    out.push({ id, plantId: plant.id, type: "water", date: day.date, time: "", note: "Lluvia", auto: true, mm: Math.round(mm) });
+    out.push({ id, plantId: plant.id, type: "water", date: day.date, time: "", note: tr`Lluvia`, auto: true, mm: Math.round(mm) });
   }
   return out;
 }
@@ -457,10 +458,10 @@ export function nextWaits(prev, tasks, today) {
 }
 // Why a watering that was waiting is due after all.
 function missedText(wait, weather, today) {
-  if (wait.on >= today) return "La previsión ha cambiado y no conviene esperar más a la lluvia: riega hoy";
+  if (wait.on >= today) return tr`La previsión ha cambiado y no conviene esperar más a la lluvia: riega hoy`;
   const fell = Math.round(weather.days.slice(0, weather.today).filter((d) => d.date >= wait.from).reduce((a, d) => a + d.rain, 0));
-  if (fell < 1) return "No ha llovido lo que se esperaba: riega hoy";
-  return fell < wait.mm ? `Solo ${fell === 1 ? "ha caído" : "han caído"} ${fell} de los ${wait.mm} mm previstos: riega hoy` : `Han caído ${fell} mm, pero no bastan: riega hoy`;
+  if (fell < 1) return tr`No ha llovido lo que se esperaba: riega hoy`;
+  return fell < wait.mm ? tr`Solo ${fell === 1 ? tr`ha caído` : tr`han caído`} ${fell} de los ${wait.mm} mm previstos: riega hoy` : tr`Han caído ${fell} mm, pero no bastan: riega hoy`;
 }
 
 // Automatic irrigation against the rain, per zone. Rain that fell in the last two days plus what's forecast (today and the next two
@@ -497,11 +498,11 @@ export function dueTasks(plants, log, weather, today, lat, horizon = 2, waits = 
         const rain = rainAhead(plant, weather, lastDone(log, plant.id, "water") ?? plant.created ?? "");
         const every = intervalFor(plant, "water", seasonOf(today, lat));
         if (rain && !rain.hot && daysBetween(due, rain.date) <= waitLimit(plant, every)) {
-          advice = { kind: "wait", on: rain.date, mm: rain.mm, text: `Se esperan ${rain.mm} mm ${whenLabel(today, rain.date)}: espera a la lluvia` };
+          advice = { kind: "wait", on: rain.date, mm: rain.mm, text: tr`Se esperan ${rain.mm} mm ${whenLabel(today, rain.date)}: espera a la lluvia` };
         } else if (rain?.hot && days <= 0) {
-          advice = { kind: "urgent", text: `${Math.round(rain.hot.max)}° ${whenLabel(today, rain.hot.date)}: riega hoy, sin esperar a la lluvia` };
+          advice = { kind: "urgent", text: tr`${Math.round(rain.hot.max)}° ${whenLabel(today, rain.hot.date)}: riega hoy, sin esperar a la lluvia` };
         } else if (o.heat && days <= (rain ? 0 : 2)) {
-          advice = { kind: "urgent", text: `${Math.round(o.heat.max)}° ${whenLabel(today, o.heat.date)}: riega hoy, mejor al amanecer o al atardecer` };
+          advice = { kind: "urgent", text: tr`${Math.round(o.heat.max)}° ${whenLabel(today, o.heat.date)}: riega hoy, mejor al amanecer o al atardecer` };
           days = Math.min(days, 0);
         } else if (waits[plant.id] && days <= 0) {
           advice = { kind: "missed", text: missedText(waits[plant.id], weather, today) };
@@ -530,22 +531,22 @@ export function weatherAlerts(allPlants, weather, today) {
   if (hits.length || o.frost) {
     const worst = hits.length ? hits.reduce((a, h) => (h.d.min < a.min ? h.d : a), hits[0].d) : o.frost;
     alerts.push({
-      level: "danger", icon: "🥶", title: `${worst.min <= 0 ? "Helada" : "Frío"} ${whenLabel(today, worst.date)} (${Math.round(worst.min)}°)`,
-      text: hits.length ? `Protege o resguarda: ${names(hits.map((h) => h.p))}.` : "Revisa las plantas más delicadas.",
+      level: "danger", icon: "🥶", title: `${worst.min <= 0 ? tr`Helada` : tr`Frío`} ${whenLabel(today, worst.date)} (${Math.round(worst.min)}°)`,
+      text: hits.length ? tr`Protege o resguarda: ${names(hits.map((h) => h.p))}.` : tr`Revisa las plantas más delicadas.`,
     });
   }
   if (o.heatwave) {
     const pots = plants.filter((p) => p.inPot);
     alerts.push({
-      level: "danger", icon: "🔥", title: `Calor extremo ${whenLabel(today, o.heatwave.date)} (${Math.round(o.heatwave.max)}°)`,
-      text: `Riega temprano y da sombra en las horas centrales${pots.length ? `, sobre todo a las macetas: ${names(pots)}` : ""}.`,
+      level: "danger", icon: "🔥", title: tr`Calor extremo ${whenLabel(today, o.heatwave.date)} (${Math.round(o.heatwave.max)}°)`,
+      text: tr`Riega temprano y da sombra en las horas centrales${pots.length ? tr`, sobre todo a las macetas: ${names(pots)}` : ""}.`,
     });
   }
   if (o.wind) {
     const pots = plants.filter((p) => p.inPot);
     alerts.push({
-      level: "warn", icon: "💨", title: `Rachas de ${Math.round(o.wind.gust)} km/h ${whenLabel(today, o.wind.date)}`,
-      text: pots.length ? `Asegura o baja al suelo: ${names(pots)}.` : "Asegura tutores y macetas altas.",
+      level: "warn", icon: "💨", title: tr`Rachas de ${Math.round(o.wind.gust)} km/h ${whenLabel(today, o.wind.date)}`,
+      text: pots.length ? tr`Asegura o baja al suelo: ${names(pots)}.` : tr`Asegura tutores y macetas altas.`,
     });
   }
   return alerts;
@@ -553,9 +554,9 @@ export function weatherAlerts(allPlants, weather, today) {
 
 export function whenLabel(today, date) {
   const n = daysBetween(today, date);
-  if (n === 0) return "hoy";
-  if (n === 1) return "mañana";
-  return "el " + new Date(date + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "long" });
+  if (n === 0) return tr`hoy`;
+  if (n === 1) return tr`mañana`;
+  return `${tr`el`} ` + new Date(date + "T12:00:00Z").toLocaleDateString(locale(), { weekday: "long" });
 }
 
 // Irrigation programmed by the user for a zone («cada N días», Ajustes → zona) against what each

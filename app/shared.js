@@ -1,16 +1,17 @@
 // What the app and the private panel (panel/) show the same way: icons, labels and the AI answers as people saw them.
 // No state here: everything comes in as arguments.
-import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230d";
+import { tr, locale } from "./i18n.js";
+import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230j";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const localToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 export function fmtDate(iso, opts = { day: "numeric", month: "short" }) {
-  return new Date(iso + "T12:00:00").toLocaleDateString("es-ES", opts);
+  return new Date(iso + "T12:00:00").toLocaleDateString(locale(), opts);
 }
-export const DIAG_SYMPTOMS = [["amarillas", "Hojas amarillas"], ["marrones", "Puntas o hojas marrones"], ["mustia", "Hojas caídas o mustias"], ["manchas", "Manchas en las hojas"], ["bichos", "Bichos o plagas"], ["moho", "Moho o polvillo blanco"], ["enrolladas", "Hojas enrolladas"], ["sin_crecer", "No crece"], ["tallo_blando", "Tallo blando o con mal olor"], ["caen", "Se le caen hojas o flores"], ["sin_flor", "No florece"]];
-export const SG_PREFS = [["facil", "Fácil de cuidar"], ["flores", "Con flores"], ["poca_agua", "Poca agua"], ["comestible", "Comestible"], ["mascotas", "Segura para mascotas"], ["perenne", "Hoja perenne"]];
-export const RATE_REASONS = [["planta_equivocada", "Planta equivocada"], ["cuidados_no_encajan", "Cuidados que no encajan"], ["consejo_dudoso", "Consejo dudoso o peligroso"], ["generico", "Demasiado genérico"], ["otro", "Otro"]];
-export const CASE_KIND = { place: "¿Dónde está mejor?", care: "Ficha de cuidados", identify: "Identificar por foto", diagnose: "Diagnóstico", suggest: "Qué planto aquí", explore: "Explorar", calendar: "Calendario del año" };
+export const DIAG_SYMPTOMS = [["amarillas", tr`Hojas amarillas`], ["marrones", tr`Puntas o hojas marrones`], ["mustia", tr`Hojas caídas o mustias`], ["manchas", tr`Manchas en las hojas`], ["bichos", tr`Bichos o plagas`], ["moho", tr`Moho o polvillo blanco`], ["enrolladas", tr`Hojas enrolladas`], ["sin_crecer", tr`No crece`], ["tallo_blando", tr`Tallo blando o con mal olor`], ["caen", tr`Se le caen hojas o flores`], ["sin_flor", tr`No florece`]];
+export const SG_PREFS = [["facil", tr`Fácil de cuidar`], ["flores", tr`Con flores`], ["poca_agua", tr`Poca agua`], ["comestible", tr`Comestible`], ["mascotas", tr`Segura para mascotas`], ["perenne", tr`Hoja perenne`]];
+export const RATE_REASONS = [["planta_equivocada", tr`Planta equivocada`], ["cuidados_no_encajan", tr`Cuidados que no encajan`], ["consejo_dudoso", tr`Consejo dudoso o peligroso`], ["generico", tr`Demasiado genérico`], ["otro", tr`Otro`]];
+export const CASE_KIND = { place: tr`¿Dónde está mejor?`, care: tr`Ficha de cuidados`, identify: tr`Identificar por foto`, diagnose: tr`Diagnóstico`, suggest: tr`Qué planto aquí`, explore: tr`Explorar`, calendar: tr`Calendario del año` };
 // Line icons for controls: they take the text colour, so the selected state can tint them.
 // (Emoji stay for content: forecast, task rows, plant placeholders.)
 const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -54,6 +55,7 @@ export const ICONS = {
   pot: svg('<path d="M5 10h14l-1.6 9.1a1 1 0 0 1-1 .9H7.6a1 1 0 0 1-1-.9z"/><path d="M12 10V6"/><path d="M12 6c0-2 1.5-3 3.5-3 0 2-1.5 3-3.5 3zM12 7.5C12 6 10.8 5 9 5c0 1.5 1.2 2.5 3 2.5z"/>'),
   ground: svg('<path d="M3 19h18M7 22h10"/><path d="M12 19v-8"/><path d="M12 11c0-3 2-5 5.5-5 0 3-2 5-5.5 5zM12 14c0-2.5-1.8-4-4.5-4 0 2.5 1.8 4 4.5 4z"/>'),
   rain: svg('<path d="M7 14.5A4 4 0 0 1 7.6 6.6 5.5 5.5 0 0 1 18 8.5a3 3 0 0 1-.5 6z"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>'),
+  globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>'),
   home: svg('<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>'),
   umbrella: svg('<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 0 4 0"/><path d="M12 3v.01"/>'),
   "snow": svg('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/>'),
@@ -64,15 +66,15 @@ export const ICONS = {
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7.5l8 5.5 8-5.5"/>'),
   sparkle: svg('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/>'),
 };
-const SUN_NEED_FACT = { sun: ["sun", "Le gusta el sol directo"], partial: ["cloud", "Le gusta la luz media"], shade: ["umbrella", "Le gusta la sombra"] };
+const SUN_NEED_FACT = { sun: ["sun", tr`Le gusta el sol directo`], partial: ["cloud", tr`Le gusta la luz media`], shade: ["umbrella", tr`Le gusta la sombra`] };
 export const SEASON_ICON = { spring: "sprout", summer: "sun", autumn: "leaf", winter: "snow" };
 const FIT_LV = { bien: ["check", "ok"], reservas: ["alert", "warn"], mal: ["x", "no"] };
 export function speciesFacts({ sunNeed, sunSensitive, frostSensitive }) {
   const need = sunNeed || (sunSensitive ? "partial" : ""); // sensitivity needs a light need to work, so saving falls back to «media»
   const rows = [
-    SUN_NEED_FACT[need] ?? ["cloud", "Luz que pide: la decide la IA"],
-    sunSensitive ? ["sun", "Se le queman las hojas con el sol fuerte"] : null,
-    ["snow", frostSensitive ? "Sensible a las heladas" : "No es sensible a las heladas"],
+    SUN_NEED_FACT[need] ?? ["cloud", tr`Luz que pide: la decide la IA`],
+    sunSensitive ? ["sun", tr`Se le queman las hojas con el sol fuerte`] : null,
+    ["snow", frostSensitive ? tr`Sensible a las heladas` : tr`No es sensible a las heladas`],
   ].filter(Boolean);
   return `<ul class="sp-facts">${rows.map(([icon, text]) => `<li>${ICONS[icon]}${text}</li>`).join("")}</ul>`;
 }
@@ -81,31 +83,31 @@ export function tipsHtml(tips, lat) {
   if (!tips) return "";
   const now = seasonOf(localToday(), lat);
   const order = SEASONS.slice(SEASONS.indexOf(now)).concat(SEASONS.slice(0, SEASONS.indexOf(now)));
-  return `<div class="tips"><div class="tips-title">Consejos por estación <span class="ai-mark">✦</span></div>${order.filter((k) => tips[k]).map((k) =>
+  return `<div class="tips"><div class="tips-title">${tr`Consejos por estación`} <span class="ai-mark">✦</span></div>${order.filter((k) => tips[k]).map((k) =>
     `<div class="tip ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}<div><b>${SEASON_LABEL[k]}</b>${esc(tips[k])}</div></div>`).join("")}</div>`;
 }
 // The result of a diagnosis (urgency, summary, causes…), shared by the diagnosis sheet and Noza's case view.
 export function diagResultHtml(r) {
-  const LV = { alta: "Muy probable", media: "Probable", baja: "Posible" };
-  const URG = { alta: ["warn", "Conviene actuar ya"], media: ["", "Conviene actuar esta semana"], baja: ["ok", "No es urgente"] };
+  const LV = { alta: tr`Muy probable`, media: tr`Probable`, baja: tr`Posible` };
+  const URG = { alta: ["warn", tr`Conviene actuar ya`], media: ["", tr`Conviene actuar esta semana`], baja: ["ok", tr`No es urgente`] };
   const [uc, ut] = URG[r.urgency] ?? URG.media;
   return `<p class="ai-status ${uc}">${esc(ut)}</p>
       ${r.summary ? `<p class="dg-summary">${esc(r.summary)}</p>` : ""}
-      ${r.photo === "dudosa" ? `<p class="muted small">La foto no se ve con claridad${r.photoSeen ? ` (parece ${esc(r.photoSeen)})` : ""}: el diagnóstico se apoya sobre todo en lo que has marcado.</p>` : ""}
+      ${r.photo === "dudosa" ? `<p class="muted small">${tr`La foto no se ve con claridad${r.photoSeen ? ` ${tr`(parece ${esc(r.photoSeen)})`}` : ""}: el diagnóstico se apoya sobre todo en lo que has marcado.`}</p>` : ""}
       ${(r.causes ?? []).map((c) => `<section class="card dg-cause"><div class="dg-title"><b>${esc(c.title)} <span class="ai-mark">✦</span></b><span class="conf ${c.likelihood}">${LV[c.likelihood]}</span></div>
         <p class="dg-why">${esc(c.why)}</p>
-        ${c.check ? `<div class="dg-label">Cómo comprobarlo</div><p class="dg-text">${esc(c.check)}</p>` : ""}
-        <div class="dg-label">Qué hacer</div><p class="dg-text">${esc(c.action)}</p></section>`).join("")}
-      ${r.watch ? `<section class="card dg-cause"><div class="dg-label first">Vigila</div><p class="dg-text">${esc(r.watch)}</p></section>` : ""}
-      ${r.needMore ? `<p class="muted small">Para afinar más: ${esc(r.needMore)}</p>` : ""}
-      <p class="muted small">Es una estimación de la IA, no una garantía. Si la planta empeora o no ves mejoría, pide consejo en un vivero.</p>`;
+        ${c.check ? `<div class="dg-label">${tr`Cómo comprobarlo`}</div><p class="dg-text">${esc(c.check)}</p>` : ""}
+        <div class="dg-label">${tr`Qué hacer`}</div><p class="dg-text">${esc(c.action)}</p></section>`).join("")}
+      ${r.watch ? `<section class="card dg-cause"><div class="dg-label first">${tr`Vigila`}</div><p class="dg-text">${esc(r.watch)}</p></section>` : ""}
+      ${r.needMore ? `<p class="muted small">${tr`Para afinar más: ${esc(r.needMore)}`}</p>` : ""}
+      <p class="muted small">${tr`Es una estimación de la IA, no una garantía. Si la planta empeora o no ves mejoría, pide consejo en un vivero.`}</p>`;
 }
 // The answer as rows: where it fits, the best zone and any seasonal move. `current` marks the zone it is in.
 export function placeAdviceHtml(a, current = "") {
   if (!a?.zones?.length) return "";
   const row = (icon, title, text, level) => `<div class="fit-row"><span class="fit-ic ${level}">${ICONS[icon]}</span><div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ""}</div></div>`;
   return `${a.summary ? `<p class="muted">${esc(a.summary)}</p>` : ""}
-    ${a.zones.map((z) => { const [ic, lv] = FIT_LV[z.fit] ?? FIT_LV.reservas; return row(ic, `${z.name}${z.name === current ? " · está aquí" : ""}`, z.note, lv); }).join("")}
-    ${a.best && a.best !== current ? row("pin", `Mejor en ${a.best}`, a.bestWhy, "info") : ""}
-    ${(a.seasonal ?? []).map((x) => row("refresh", `${SEASON_LABEL[x.season] ?? x.season}: llévala a ${x.zone}`, x.why, "info")).join("")}`;
+    ${a.zones.map((z) => { const [ic, lv] = FIT_LV[z.fit] ?? FIT_LV.reservas; return row(ic, `${z.name}${z.name === current ? ` ${tr`· está aquí`}` : ""}`, z.note, lv); }).join("")}
+    ${a.best && a.best !== current ? row("pin", tr`Mejor en ${a.best}`, a.bestWhy, "info") : ""}
+    ${(a.seasonal ?? []).map((x) => row("refresh", tr`${SEASON_LABEL[x.season] ?? x.season}: llévala a ${x.zone}`, x.why, "info")).join("")}`;
 }

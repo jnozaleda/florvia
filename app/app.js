@@ -1,19 +1,23 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { setSky } from "./sky.js?v=20261230d";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230d";
+import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
+import { setSky } from "./sky.js?v=20261230j";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230j";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230d";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230d";
-import { buildICS } from "./calendar.js?v=20261230d";
-import { scrubPlant } from "./clean.js?v=20261230d";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230d";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230d";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230j";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230j";
+import { buildICS } from "./calendar.js?v=20261230j";
+import { scrubPlant } from "./clean.js?v=20261230j";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230j";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230j";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230j";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
+// The copy just brought back can hold another language; the texts were already chosen, so start again.
+if (detectLang() !== lang()) { location.reload(); await new Promise(() => {}); }
+translateDom();
 
 const DEFAULT_LOC = { name: "Madrid", lat: 40.4168, lon: -3.7038 };
 // Backend (worker/): fills a plant's care sheet with AI. Needs the access code from Ajustes.
@@ -56,7 +60,7 @@ function save() {
   }
   syncHashes = stampChanges(state.data, syncHashes);
   if (syncKey()) schedulePush();
-  if (!store.set("mj_data", state.data)) alert("No se ha podido guardar: el almacenamiento del navegador está lleno. Prueba con fotos más pequeñas o exporta una copia.");
+  if (!store.set("mj_data", state.data)) alert(tr`No se ha podido guardar: el almacenamiento del navegador está lleno. Prueba con fotos más pequeñas o exporta una copia.`);
 }
 
 const plantById = (id) => state.data.plants.find((p) => p.id === id);
@@ -64,10 +68,10 @@ const plantById = (id) => state.data.plants.find((p) => p.id === id);
 // ---------- Dates ----------
 // When a care task is due, relative to today (negative = late).
 function relDue(n) {
-  if (n === 0) return "Hoy";
-  if (n === 1) return "Mañana";
-  if (n > 1) return `En ${n} días`;
-  return n === -1 ? "Atrasado 1 día" : `Atrasado ${-n} días`;
+  if (n === 0) return tr`Hoy`;
+  if (n === 1) return tr`Mañana`;
+  if (n > 1) return tr`En ${n} días`;
+  return n === -1 ? tr`Atrasado 1 día` : tr`Atrasado ${-n} días`;
 }
 
 // ---------- Weather ----------
@@ -108,12 +112,12 @@ async function refreshWeather() {
 // The weather card: today large, the next six days with a rain bar each, and the alerts (or a
 // single calm line) underneath.
 function forecastCard(alerts = []) {
-  if (state.weatherError) return `<section class="card"><p class="muted">No se ha podido cargar la previsión.</p><div class="row" style="margin-top:10px"><button class="btn small secondary" data-action="retry-weather">Reintentar</button></div></section>`;
-  if (!state.weather) return `<section class="card"><p class="muted">Cargando el tiempo…</p></section>`;
+  if (state.weatherError) return `<section class="card"><p class="muted">${tr`No se ha podido cargar la previsión.`}</p><div class="row" style="margin-top:10px"><button class="btn small secondary" data-action="retry-weather">${tr`Reintentar`}</button></div></section>`;
+  if (!state.weather) return `<section class="card"><p class="muted">${tr`Cargando el tiempo…`}</p></section>`;
   const { days, today } = state.weather;
   const t = days[today];
   const k = weatherKind(t.code);
-  const rainLine = t.rain >= 1 ? `${Math.round(t.rain)} mm de lluvia` : "sin lluvia";
+  const rainLine = t.rain >= 1 ? tr`${Math.round(t.rain)} mm de lluvia` : tr`sin lluvia`;
   const next = days.slice(today + 1, today + 7).map((d) => {
     const w = weatherKind(d.code);
     const pct = Math.min(100, Math.round((d.rain / 20) * 100));
@@ -122,10 +126,10 @@ function forecastCard(alerts = []) {
   }).join("");
   const alertRows = alerts.length
     ? alerts.map((a) => `<div class="wx-alert ${a.level}">${ICONS[a.kind] ?? ICONS.alert}<div><strong>${esc(a.title)}</strong><span>${esc(a.text)}</span></div></div>`).join("")
-    : `<div class="wx-calm">${ICONS.circleCheck}Sin heladas, calor extremo ni viento fuerte</div>`;
+    : `<div class="wx-calm">${ICONS.circleCheck}${tr`Sin heladas, calor extremo ni viento fuerte`}</div>`;
   return `<section class="card wx">
     <div class="wx-now"><span class="wx-ico ${k.kind}">${ICONS[k.kind]}</span><span class="wx-temp">${Math.round(t.max)}°</span>
-      <div class="wx-desc">${k.label}<small>Mín. ${Math.round(t.min)}° · ${rainLine}</small></div></div>
+      <div class="wx-desc">${k.label}<small>${tr`Mín. ${Math.round(t.min)}° · ${rainLine}`}</small></div></div>
     <div class="wx-days">${next}</div>
     ${alertRows}
   </section>`;
@@ -153,17 +157,17 @@ function thumb(plant, cls = "thumb") {
 function traits(p) {
   const every = intervalFor(p, "water", seasonOf(localToday(), here().lat));
   const level = !every ? 0 : every <= 3 ? 3 : every <= 7 ? 2 : 1;
-  const drops = level ? `<span class="t-drops" aria-label="Riego ${["", "bajo", "medio", "alto"][level]}">${[1, 2, 3].map((i) => `<span class="${i <= level ? "on" : ""}">${ICONS.droplet}</span>`).join("")}</span>` : "";
-  const frost = p.frostSensitive ? `<span class="t-frost" aria-label="Sensible a heladas">${ICONS.snow}</span>` : "";
+  const drops = level ? `<span class="t-drops" aria-label="${tr`Riego ${["", tr`bajo`, tr`medio`, "alto"][level]}`}">${[1, 2, 3].map((i) => `<span class="${i <= level ? "on" : ""}">${ICONS.droplet}</span>`).join("")}</span>` : "";
+  const frost = p.frostSensitive ? `<span class="t-frost" aria-label="${tr`Sensible a heladas`}">${ICONS.snow}</span>` : "";
   // Light it asks for, with the same icons as the selector in Editar: sun, cloud (partial shade), umbrella (shade).
   // A plant that burns in direct sun needs shade whatever else it says.
   const need = !p.sunNeed ? null : p.sunSensitive ? "shade" : p.sunNeed;
-  const light = need ? `<span class="t-light" aria-label="${p.sunSensitive ? "Sensible al sol directo: sombra" : `Pide ${SUN_NEED_LABEL[need]}`}">${ICONS[LIGHT_ICON[need]]}</span>` : "";
+  const light = need ? `<span class="t-light" aria-label="${p.sunSensitive ? tr`Sensible al sol directo: sombra` : tr`Pide ${SUN_NEED_LABEL[need]}`}">${ICONS[LIGHT_ICON[need]]}</span>` : "";
   return drops || light || frost ? `<span class="p-traits">${drops}${light || frost ? `<span class="t-line">${light}${frost}</span>` : ""}</span>` : "";
 }
 
 function emptyGarden() {
-  return `<section class="card empty"><div class="big">${ICONS.sprout}</div><p class="muted">Aún no tienes plantas. Añade la primera y te diremos cuándo regarla, abonarla y cuándo el tiempo cambia el plan.</p><button class="btn" data-action="new-plant">Añadir planta</button></section>`;
+  return `<section class="card empty"><div class="big">${ICONS.sprout}</div><p class="muted">${tr`Aún no tienes plantas. Añade la primera y te diremos cuándo regarla, abonarla y cuándo el tiempo cambia el plan.`}</p><button class="btn" data-action="new-plant">${tr`Añadir planta`}</button></section>`;
 }
 
 // How Florvia is being used: from the installed app or a browser tab, and on which system (counted on each opening, #68).
@@ -180,11 +184,11 @@ function firstPlantCard() {
   const ai = aiGo();
   return `${handoffCard()}<section class="card first-plant">
     <span class="crea" style="background-image:url(/img/estilo/paso1.webp)"><img src="/img/estilo/paso1.svg" alt="" /></span>
-    <h2>Empieza por tu primera planta</h2>
-    <p class="muted">${ai ? `Hazle una foto: la reconozco y preparo su riego y abono para ${esc(here().name)}.` : "Dime cuál es y te diré cuándo regarla y abonarla."}</p>
-    ${ai ? `<label class="btn block">${ICONS.camera}Hacer una foto<input type="file" id="firstPhotoInput" accept="image/*" hidden /></label>` : ""}
-    <div class="two-btns"><button type="button" class="btn ${ai ? "secondary" : ""}" data-action="new-plant">Escribir su nombre</button><button type="button" class="btn secondary" data-action="explore-open">Ver ideas</button></div>
-    <div class="fp-links"><button type="button" class="link-btn" data-action="garden-back">Ya tengo un jardín</button></div>
+    <h2>${tr`Empieza por tu primera planta`}</h2>
+    <p class="muted">${ai ? tr`Hazle una foto: la reconozco y preparo su riego y abono para ${esc(here().name)}.` : tr`Dime cuál es y te diré cuándo regarla y abonarla.`}</p>
+    ${ai ? `<label class="btn block">${ICONS.camera}${tr`Hacer una foto`}<input type="file" id="firstPhotoInput" accept="image/*" hidden /></label>` : ""}
+    <div class="two-btns"><button type="button" class="btn ${ai ? "secondary" : ""}" data-action="new-plant">${tr`Escribir su nombre`}</button><button type="button" class="btn secondary" data-action="explore-open">${tr`Ver ideas`}</button></div>
+    <div class="fp-links"><button type="button" class="link-btn" data-action="garden-back">${tr`Ya tengo un jardín`}</button></div>
   </section>`;
 }
 
@@ -202,8 +206,8 @@ function draftCard() {
   const name = d.wiz.care?.commonName || d.wiz.name;
   const img = d.photo || d.wiz.refPhoto?.url;
   return `<section class="card draft-card">${img ? `<img class="thumb" src="${esc(img)}" alt="" />` : `<span class="thumb placeholder">${ICONS.sprout}</span>`}
-    <div class="body"><b>${esc(name)}: a medio añadir</b><span class="muted small">${d.wiz.ai === "done" ? "Su ficha ya está hecha: añadirla no gasta otra consulta." : "Sigue donde la dejaste."}</span>
-    <div class="row"><button type="button" class="btn small" data-action="draft-resume">Añadir</button><button type="button" class="btn small secondary" data-action="draft-discard">Descartar</button></div></div></section>`;
+    <div class="body"><b>${tr`${esc(name)}: a medio añadir`}</b><span class="muted small">${d.wiz.ai === "done" ? tr`Su ficha ya está hecha: añadirla no gasta otra consulta.` : tr`Sigue donde la dejaste.`}</span>
+    <div class="row"><button type="button" class="btn small" data-action="draft-resume">${tr`Añadir`}</button><button type="button" class="btn small secondary" data-action="draft-discard">${tr`Descartar`}</button></div></div></section>`;
 }
 
 // «Guarda tu jardín»: for whoever has plants in a browser tab, not installed and not synced. Safari can wipe the data of a
@@ -213,11 +217,11 @@ function keepCard() {
   if (Date.now() - store.get("mj_keep_off", 0) < 7 * 86400000) return "";
   if (!keepCard.seen) { keepCard.seen = true; track("keep_view"); }
   const n = state.data.plants.length;
-  const yours = n === 1 ? "tu planta" : `tus ${n} plantas`;
-  return `<section class="card keep-card"><button type="button" class="kc-x" data-action="keep-dismiss" aria-label="Ocultar una semana">${ICONS.x ?? "×"}</button>
-    <span class="kc-ico">${ICONS.refresh}</span><div class="body"><b>Guarda tu jardín</b>
-    <span class="muted small">${isIOS() ? `Lo estás usando desde Safari. Si pasas una semana sin entrar, Safari puede borrar ${yours}.` : `Lo estás usando desde el navegador: si borras sus datos o cambias de móvil, perderías ${yours}.`}</span>
-    <div class="row"><button type="button" class="btn small" data-action="welcome-install">Instalar la app</button><button type="button" class="btn small secondary" data-action="${emailMode === "off" ? "open-sync" : "email-open"}">${emailMode === "off" ? "Sincronizar" : "Poner mi email"}</button></div></div></section>`;
+  const yours = n === 1 ? tr`tu planta` : tr`tus ${n} plantas`;
+  return `<section class="card keep-card"><button type="button" class="kc-x" data-action="keep-dismiss" aria-label="${tr`Ocultar una semana`}">${ICONS.x ?? "×"}</button>
+    <span class="kc-ico">${ICONS.refresh}</span><div class="body"><b>${tr`Guarda tu jardín`}</b>
+    <span class="muted small">${isIOS() ? tr`Lo estás usando desde Safari. Si pasas una semana sin entrar, Safari puede borrar ${yours}.` : tr`Lo estás usando desde el navegador: si borras sus datos o cambias de móvil, perderías ${yours}.`}</span>
+    <div class="row"><button type="button" class="btn small" data-action="welcome-install">${tr`Instalar la app`}</button><button type="button" class="btn small secondary" data-action="${emailMode === "off" ? "open-sync" : "email-open"}">${emailMode === "off" ? tr`Sincronizar` : tr`Poner mi email`}</button></div></div></section>`;
 }
 
 // Terraza is a page of its own (app/luz/), shown in a frame that stays loaded: entering and leaving never loads it again.
@@ -226,7 +230,7 @@ function loadTerrace() {
   if (terrace) return;
   terrace = document.createElement("iframe");
   terrace.className = "terrace";
-  terrace.title = "Terraza";
+  terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
   terrace.src = "./luz/index.html?v=barra1";
   document.body.append(terrace);
@@ -308,19 +312,19 @@ function setTerrace(v) {
 function scanCard() {
   if (terraceScanned !== false || store.get("mj_scan_off", false) || emailCard() || keepCard() || trialNudge()) return "";
   if (!state.data.plants.some((p) => !isIndoor(p))) return "";
-  return `<section class="card keep-card scan-card"><button type="button" class="kc-x" data-action="scan-dismiss" aria-label="No volver a mostrar">${ICONS.x ?? "×"}</button>
-    <span class="kc-ico">${ICONS.sun}</span><div class="body"><b>¿Cuánto sol da en tu terraza?</b>
-    <span class="muted small">Escanéala girando con el móvil y verás dónde está mejor cada planta.</span>
-    <div class="row"><button type="button" class="btn small" data-action="open-light">Escanear mi terraza</button></div></div></section>`;
+  return `<section class="card keep-card scan-card"><button type="button" class="kc-x" data-action="scan-dismiss" aria-label="${tr`No volver a mostrar`}">${ICONS.x ?? "×"}</button>
+    <span class="kc-ico">${ICONS.sun}</span><div class="body"><b>${tr`¿Cuánto sol da en tu terraza?`}</b>
+    <span class="muted small">${tr`Escanéala girando con el móvil y verás dónde está mejor cada planta.`}</span>
+    <div class="row"><button type="button" class="btn small" data-action="open-light">${tr`Escanear mi terraza`}</button></div></div></section>`;
 }
 
 // For whoever already had plants when the email started to be asked: nothing is blocked, and closing it hides it for a week.
 function emailCard() {
   const n = state.data.plants.length;
   if (!n || !needsEmail() || Date.now() - store.get("mj_email_off", 0) < 7 * 86400000) return "";
-  return `<section class="card keep-card email-card"><span class="kc-ico">${ICONS.mail}</span><div class="body"><b>Pon tu email</b>
-    <span class="muted small">${n === 1 ? "Tu planta sigue" : `Tus ${n} plantas siguen`} aquí. Con tu email no ${n === 1 ? "la" : "las"} pierdes si cambias de móvil.${emailMode === "required" ? " Lo necesitarás para añadir más." : ""}</span>
-    <div class="row"><button type="button" class="btn small" data-action="email-open">Poner mi email</button><button type="button" class="btn small secondary" data-action="email-card-off">Más tarde</button></div></div></section>`;
+  return `<section class="card keep-card email-card"><span class="kc-ico">${ICONS.mail}</span><div class="body"><b>${tr`Pon tu email`}</b>
+    <span class="muted small">${tr`${n === 1 ? tr`Tu planta sigue` : tr`Tus ${n} plantas siguen`} aquí. Con tu email no ${n === 1 ? tr`la` : tr`las`} pierdes si cambias de móvil.${emailMode === "required" ? ` ${tr`Lo necesitarás para añadir más.`}` : ""}`}</span>
+    <div class="row"><button type="button" class="btn small" data-action="email-open">${tr`Poner mi email`}</button><button type="button" class="btn small secondary" data-action="email-card-off">${tr`Más tarde`}</button></div></div></section>`;
 }
 
 // «Instalar Florvia». After the first plant it says why (tomorrow's reminder). On iPhone the installed app starts empty, so the
@@ -333,21 +337,21 @@ function installSheet(plantName = "", plantId = "") {
   if (!standalone) track("install_view");
   const name = plantName ? plantName.toLowerCase() : "";
   const steps = ios
-    ? `<ol class="i-steps"><li><span class="i-ico">${ICONS.share}</span><span>Pulsa <b>Compartir</b>${/CriOS|FxiOS/.test(navigator.userAgent) ? " (en Safari: si no lo ves, abre florvia.app/app en Safari)" : ", abajo en Safari"}</span></li>
-        <li><span class="i-ico">${ICONS.plus}</span><span>Elige <b>Añadir a pantalla de inicio</b></span></li>
-        <li><span class="i-ico app"><img src="icon-180.png" alt="" /></span><span>Ábrela desde el <b>icono nuevo</b></span></li></ol>`
-    : installEvt ? "" : `<ol class="i-steps"><li><span class="i-ico">⋮</span><span>Abre el menú del navegador</span></li><li><span class="i-ico">${ICONS.plus}</span><span>Elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b></span></li><li><span class="i-ico app"><img src="icon-180.png" alt="" /></span><span>Ábrela desde el <b>icono nuevo</b></span></li></ol>`;
+    ? `<ol class="i-steps"><li><span class="i-ico">${ICONS.share}</span><span>${tr`Pulsa <b>Compartir</b>${/CriOS|FxiOS/.test(navigator.userAgent) ? ` ${tr`(en Safari: si no lo ves, abre florvia.app/app en Safari)`}` : tr`, abajo en Safari`}`}</span></li>
+        <li><span class="i-ico">${ICONS.plus}</span><span>${tr`Elige <b>Añadir a pantalla de inicio</b>`}</span></li>
+        <li><span class="i-ico app"><img src="icon-180.png" alt="" /></span><span>${tr`Ábrela desde el <b>icono nuevo</b>`}</span></li></ol>`
+    : installEvt ? "" : `<ol class="i-steps"><li><span class="i-ico">⋮</span><span>${tr`Abre el menú del navegador`}</span></li><li><span class="i-ico">${ICONS.plus}</span><span>${tr`Elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>`}</span></li><li><span class="i-ico app"><img src="icon-180.png" alt="" /></span><span>${tr`Ábrela desde el <b>icono nuevo</b>`}</span></li></ol>`;
   const carry = ios && state.data.plants.length
-    ? handoff?.state === "ready" ? `<p class="i-carry">${ICONS.circleCheck}<span>Tu jardín viene contigo. Al abrir la app instalada, escribe este código: <b class="i-code">${esc(handoff.code)}</b></span></p>`
-      : handoff?.state === "error" ? `<p class="ai-status warn">No he podido guardar tu jardín para la app. Antes de instalarla, actívalo en Ajustes → Sincronizar.</p>`
-      : `<p class="i-carry"><span class="spinner" aria-hidden="true"></span><span>Guardando tu jardín para que venga contigo…</span></p>` : "";
-  openSheet(`<div class="sheet-head"><h2>Instalar Florvia</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    ${standalone ? `<p class="ai-status ok">Ya estás usando Florvia instalada.</p>` : `
+    ? handoff?.state === "ready" ? `<p class="i-carry">${ICONS.circleCheck}<span>${tr`Tu jardín viene contigo. Al abrir la app instalada, escribe este código:`} <b class="i-code">${esc(handoff.code)}</b></span></p>`
+      : handoff?.state === "error" ? `<p class="ai-status warn">${tr`No he podido guardar tu jardín para la app. Antes de instalarla, actívalo en Ajustes → Sincronizar.`}</p>`
+      : `<p class="i-carry"><span class="spinner" aria-hidden="true"></span><span>${tr`Guardando tu jardín para que venga contigo…`}</span></p>` : "";
+  openSheet(`<div class="sheet-head"><h2>${tr`Instalar Florvia`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    ${standalone ? `<p class="ai-status ok">${tr`Ya estás usando Florvia instalada.`}</p>` : `
     <span class="crea i-art" style="background-image:url(/explorar/img/luz-entre-hojas.webp)"><img src="/img/estilo/paso3.svg" alt="" /></span>
-    <h3 class="q">${name ? `¿Te aviso mañana de regar tu ${esc(name)}?` : "Tenla en tu pantalla de inicio"}</h3>
-    <p class="muted">${ios ? "En iPhone, los avisos solo llegan si pones Florvia en tu pantalla de inicio. Son 3 toques:" : "Se abre como una app, sin la barra del navegador, y te puede avisar cada mañana."}</p>
+    <h3 class="q">${name ? tr`¿Te aviso mañana de regar tu ${esc(name)}?` : tr`Tenla en tu pantalla de inicio`}</h3>
+    <p class="muted">${ios ? tr`En iPhone, los avisos solo llegan si pones Florvia en tu pantalla de inicio. Son 3 toques:` : tr`Se abre como una app, sin la barra del navegador, y te puede avisar cada mañana.`}</p>
     ${steps}${carry}
-    <div class="sheet-actions">${!ios && installEvt ? `<button class="btn block" data-action="install-prompt">${ICONS.plus}Instalar Florvia</button>` : ""}<button class="btn block secondary" data-action="install-later" data-id="${esc(plantId)}">${plantId ? `Ahora no · ver mi ${esc(name)}` : "Ahora no"}</button></div>`}`, "install");
+    <div class="sheet-actions">${!ios && installEvt ? `<button class="btn block" data-action="install-prompt">${ICONS.plus}${tr`Instalar Florvia`}</button>` : ""}<button class="btn block secondary" data-action="install-later" data-id="${esc(plantId)}">${plantId ? tr`Ahora no · ver mi ${esc(name)}` : tr`Ahora no`}</button></div>`}`, "install");
   if (ios && !standalone && state.data.plants.length && !handoff) prepareHandoff(plantName, plantId);
 }
 async function prepareHandoff(plantName, plantId) {
@@ -373,24 +377,24 @@ function handoffCard() {
     handoffUi.checked = true;
     fetch(`${API}/handoff`).then((r) => r.json()).then((b) => { if (b.pending) { handoffUi.pending = true; render(); } }).catch(() => {});
   }
-  if (!handoffUi.pending && !handoffUi.open) return isIOS() ? `<div class="fp-links"><button type="button" class="link-btn" data-action="handoff-open">¿Ya añadiste plantas en Safari?</button></div>` : "";
-  return `<section class="card handoff-card"><b>¿Vienes de Safari?</b><p class="muted small">Escribe el código de 4 cifras que te di antes de instalar y recupero tu jardín.</p>
-    <div class="row"><input id="handoffCode" class="big-input" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000" /><button type="button" class="btn" data-action="handoff-claim">Recuperar</button></div>
+  if (!handoffUi.pending && !handoffUi.open) return isIOS() ? `<div class="fp-links"><button type="button" class="link-btn" data-action="handoff-open">${tr`¿Ya añadiste plantas en Safari?`}</button></div>` : "";
+  return `<section class="card handoff-card"><b>${tr`¿Vienes de Safari?`}</b><p class="muted small">${tr`Escribe el código de 4 cifras que te di antes de instalar y recupero tu jardín.`}</p>
+    <div class="row"><input id="handoffCode" class="big-input" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000" /><button type="button" class="btn" data-action="handoff-claim">${tr`Recuperar`}</button></div>
     ${handoffUi.error ? `<p class="ai-status warn">${esc(handoffUi.error)}</p>` : ""}</section>`;
 }
 async function handoffClaim() {
   const code = ($("handoffCode")?.value ?? "").replace(/\D/g, "");
-  if (code.length !== 4) { handoffUi.error = "Son 4 cifras."; return render(); }
+  if (code.length !== 4) { handoffUi.error = tr`Son 4 cifras.`; return render(); }
   try {
     const res = await fetch(`${API}/handoff/claim`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
-    if (res.status === 429) throw new Error("Demasiados intentos. Prueba dentro de un rato, o usa «Ya tengo un jardín».");
-    if (!res.ok) throw new Error("Ese código no vale o ha caducado (dura una hora). Puedes usar «Ya tengo un jardín» con tu email o con la clave.");
+    if (res.status === 429) throw new Error(tr`Demasiados intentos. Prueba dentro de un rato, o usa «Ya tengo un jardín».`);
+    if (!res.ok) throw new Error(tr`Ese código no vale o ha caducado (dura una hora). Puedes usar «Ya tengo un jardín» con tu email o con la clave.`);
     const { key } = await res.json();
     handoffUi = { checked: true, pending: false, open: false, error: "" };
     track("install_claimed");
     joinVia = "key";
     joinSheet(key);
-  } catch (err) { handoffUi.error = err.message.length > 20 ? err.message : "No se ha podido conectar. Prueba otra vez."; render(); }
+  } catch (err) { handoffUi.error = err.message.length > 20 ? err.message : tr`No se ha podido conectar. Prueba otra vez.`; render(); }
 }
 
 // Last days of the free month of Premium: tell people before the limits start (nothing is shown the rest of the month).
@@ -398,9 +402,9 @@ function trialNudge() {
   if (!me || me.plan !== "trial" || !me.enforced || trialDaysLeft() > 5) return "";
   const n = trialDaysLeft();
   const F = me.freeLimits ?? {};
-  return `<section class="card trial-nudge"><b>${n === 0 ? "Hoy termina tu mes de Premium gratis" : `Tu mes de Premium gratis termina ${n === 1 ? "mañana" : `en ${n} días`}`}</b>
-    <p class="muted small">Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan.</p>
-    <button type="button" class="btn small" data-action="open-premium">Ver opciones</button></section>`;
+  return `<section class="card trial-nudge"><b>${n === 0 ? tr`Hoy termina tu mes de Premium gratis` : tr`Tu mes de Premium gratis termina ${n === 1 ? tr`mañana` : tr`en ${n} días`}`}</b>
+    <p class="muted small">${tr`Después pasas al plan gratuito: ${F.plants ?? 8} plantas y ${F.suggest ?? 5} consultas al mes de cada función de IA. Si quieres seguir con todo, elige un plan.`}</p>
+    <button type="button" class="btn small" data-action="open-premium">${tr`Ver opciones`}</button></section>`;
 }
 function todayView() {
   const today = localToday();
@@ -417,34 +421,34 @@ function todayView() {
       <div class="body">
         <div class="t-title">${CARE[t.type].label} ${esc(plantLabel(t.plant))}</div>
         ${t.type === "feed" && t.plant.feedTypes?.[seasonOf(today, here().lat)] ? `<div class="feed-type">${esc(t.plant.feedTypes[seasonOf(today, here().lat)])}</div>` : ""}
-        <div class="t-when ${t.days < 0 ? "late" : ""}">${[t.days < 0 ? relDue(t.days) : "", t.plant.zone].filter(Boolean).map(esc).join(" · ") || "Hoy"}</div>
+        <div class="t-when ${t.days < 0 ? "late" : ""}">${[t.days < 0 ? relDue(t.days) : "", t.plant.zone].filter(Boolean).map(esc).join(" · ") || tr`Hoy`}</div>
         ${t.advice ? `<div class="t-advice ${t.advice.kind}">${esc(t.advice.text)}</div>` : ""}
       </div>
-      <button type="button" class="t-check" data-action="log" data-type="${t.type}" data-id="${t.plant.id}" aria-label="Marcar como hecho: ${CARE[t.type].label} ${esc(plantLabel(t.plant))}">${ICONS.check}</button>
+      <button type="button" class="t-check" data-action="log" data-type="${t.type}" data-id="${t.plant.id}" aria-label="${tr`Marcar como hecho: ${CARE[t.type].label} ${esc(plantLabel(t.plant))}`}">${ICONS.check}</button>
     </div>`).join("");
   const upcoming = upcomingTasks(plants, log, today, here().lat, 7, waitOn);
   const firstNext = upcoming.find((d) => d.items.length);
-  const empty = `<div class="t-empty"><span class="badge">${ICONS.check}</span><div><b>Nada pendiente hoy</b><span>${firstNext
-    ? `Próxima tarea ${dayPhrase(firstNext.date, today)}: ${CARE[firstNext.items[0].type].label.toLowerCase()} ${esc(plantLabel(firstNext.items[0].plant))}`
-    : "Sin tareas en los próximos 7 días"}</span></div></div>`;
+  const empty = `<div class="t-empty"><span class="badge">${ICONS.check}</span><div><b>${tr`Nada pendiente hoy`}</b><span>${firstNext
+    ? tr`Próxima tarea ${dayPhrase(firstNext.date, today)}: ${CARE[firstNext.items[0].type].label.toLowerCase()} ${esc(plantLabel(firstNext.items[0].plant))}`
+    : tr`Sin tareas en los próximos 7 días`}</span></div></div>`;
   html += tasks.length
-    ? `<section class="card"><div class="sec">Para hoy <span class="meta">${tasks.length}</span></div>${rows}</section>`
+    ? `<section class="card"><div class="sec">${tr`Para hoy`} <span class="meta">${tasks.length}</span></div>${rows}</section>`
     : `<section class="card">${empty}</section>`;
   return html + scanCard() + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
 }
 
 const TASK_ICON = { water: "droplet", feed: "flask" };
 const YEAR_TYPE = {
-  prune: ["scissors", "Poda"], repot: ["sprout", "Trasplante"], treat: ["bug", "Tratamiento"], mulch: ["shovel", "Acolchado"],
-  protect: ["snow", "Frío"], clean: ["leaf", "Limpieza"], harvest: ["leaf", "Cosecha"], other: ["check", "Otros"],
+  prune: ["scissors", tr`Poda`], repot: ["sprout", tr`Trasplante`], treat: ["bug", tr`Tratamiento`], mulch: ["shovel", tr`Acolchado`],
+  protect: ["snow", tr`Frío`], clean: ["leaf", tr`Limpieza`], harvest: ["leaf", tr`Cosecha`], other: ["check", tr`Otros`],
 };
-const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MONTH_SHORT = [tr`ene`, tr`feb`, tr`mar`, tr`abr`, tr`may`, tr`jun`, tr`jul`, tr`ago`, tr`sep`, tr`oct`, tr`nov`, tr`dic`];
 const WX_ICON = { rain: "cloud-rain", cold: "snow", heat: "flame" };
 
 // When a year task is due: the last month of its window says «Hasta el 31 oct»; otherwise the range.
 function windowLabel(w) {
   return w.lastMonth
-    ? `<span class="yt-when soon">${ICONS.clock}Hasta el ${fmtDate(w.end, { day: "numeric", month: "short" })}</span>`
+    ? `<span class="yt-when soon">${ICONS.clock}${tr`Hasta el ${fmtDate(w.end, { day: "numeric", month: "short" })}`}</span>`
     : `<span class="yt-when">${ICONS.calendar}${MONTH_SHORT[Number(w.start.slice(5, 7)) - 1]} – ${MONTH_SHORT[Number(w.end.slice(5, 7)) - 1]}</span>`;
 }
 
@@ -475,10 +479,10 @@ function toggleTasks(refs) {
 // «No aplica»: hides an AI year task for this plant (e.g. thinning grapes on a young vine). The task
 // is marked off, not deleted, so log refs (plant:index) stay valid; its title is remembered so a
 // fresh calendar from the AI doesn't bring it back. «Recuperar» in the year calendar undoes it.
-const skipBtn = (x, reopen = false) => `<button type="button" class="yt-skip" data-action="task-skip" data-id="${x.plant.id}" data-i="${x.i}" ${reopen ? 'data-reopen="1"' : ""}>No aplica</button>`;
+const skipBtn = (x, reopen = false) => `<button type="button" class="yt-skip" data-action="task-skip" data-id="${x.plant.id}" data-i="${x.i}" ${reopen ? 'data-reopen="1"' : ""}>${tr`No aplica`}</button>`;
 const removedLink = (p) => {
   const n = (p.yearTasks ?? []).filter((t) => t.off).length;
-  return n ? `<button type="button" class="link-btn" data-action="task-restore" data-id="${p.id}">Recuperar ${n === 1 ? "1 tarea quitada" : `${n} tareas quitadas`}</button>` : "";
+  return n ? `<button type="button" class="link-btn" data-action="task-restore" data-id="${p.id}">${tr`Recuperar ${n === 1 ? tr`1 tarea quitada` : tr`${n} tareas quitadas`}`}</button>` : "";
 };
 const sameTask = (a, b) => normTitle(a) === normTitle(b);
 const normTitle = (t) => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -489,21 +493,21 @@ function applyCalendar(plant, cal) {
 
 function gardenWeekCard(today) {
   const { plants, log } = state.data;
-  const checks = weatherChecks(plants, state.weather, today, zoneSun()).filter((c) => !c.title.startsWith("Riego automático"));
+  const checks = weatherChecks(plants, state.weather, today, zoneSun()).filter((c) => c.code !== "irrigation-pause");
   const items = groupGardenTasks(monthTasks(plants, log, today));
   if (!checks.length && !items.length) return "";
   const done = items.filter((x) => x.done).length;
   const shown = weekAll ? items : items.slice(0, 5);
   return `<section class="card">
-    <div class="sec">Esta semana en el jardín ${items.length ? `<span class="meta">${done} de ${items.length}</span>` : ""}</div>
+    <div class="sec">${tr`Esta semana en el jardín ${items.length ? `<span class="meta">${tr`${done} de ${items.length}`}</span>` : ""}`}</div>
     ${items.length ? `<div class="progress"><span style="width:${Math.round((done / items.length) * 100)}%"></span></div>` : ""}
     ${checks.map((c) => `<div class="wx-flag">${ICONS[WX_ICON[c.kind]]}<div><b>${esc(c.title)}</b><span>${esc(c.text)}</span></div></div>`).join("")}
     ${shown.map((x) => `<div class="yt-row ${x.done ? "done" : ""}">
-      <button type="button" class="yt-box" data-action="task-toggle" data-refs="${x.members.map((m) => m.ref).join(",")}" aria-pressed="${x.done}" aria-label="${x.done ? "Desmarcar" : "Marcar como hecha"}: ${esc(x.title)}">${ICONS.check}</button>
+      <button type="button" class="yt-box" data-action="task-toggle" data-refs="${x.members.map((m) => m.ref).join(",")}" aria-pressed="${x.done}" aria-label="${x.done ? tr`Desmarcar` : tr`Marcar como hecha`}: ${esc(x.title)}">${ICONS.check}</button>
       <div class="body"><b>${esc(x.title)}</b><div class="yt-how">${esc(x.how)}</div>
-        <div class="yt-meta">${x.members.map((m) => `<button type="button" class="yt-plant" data-action="open-plant" data-id="${m.plant.id}">${ICONS.sprout}${esc(plantLabel(m.plant))}</button>`).join("")}${x.members.length > 1 ? `<span class="yt-when">${x.members.length} plantas</span>` : ""}${x.done ? "" : windowLabel(x.window)}${x.done || x.members.length > 1 ? "" : skipBtn(x.members[0])}</div></div>
+        <div class="yt-meta">${x.members.map((m) => `<button type="button" class="yt-plant" data-action="open-plant" data-id="${m.plant.id}">${ICONS.sprout}${esc(plantLabel(m.plant))}</button>`).join("")}${x.members.length > 1 ? `<span class="yt-when">${tr`${x.members.length} plantas`}</span>` : ""}${x.done ? "" : windowLabel(x.window)}${x.done || x.members.length > 1 ? "" : skipBtn(x.members[0])}</div></div>
     </div>`).join("")}
-    ${items.length > 5 ? `<button type="button" class="link-btn" data-action="toggle-week-tasks">${weekAll ? "Ver menos" : `Ver las ${items.length}`}</button>` : ""}
+    ${items.length > 5 ? `<button type="button" class="link-btn" data-action="toggle-week-tasks">${weekAll ? tr`Ver menos` : tr`Ver las ${items.length}`}</button>` : ""}
   </section>`;
 }
 
@@ -512,11 +516,11 @@ function plantMonthCard(p, today) {
   const items = monthTasks([p], state.data.log, today);
   const checks = weatherChecks(state.data.plants, state.weather, today, zoneSun()).filter((c) => c.plantIds.includes(p.id));
   if (calendarPending.has(p.id)) {
-    return `<section class="card"><div class="sec">Este mes</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Preparando el calendario del año…</div></section>`;
+    return `<section class="card"><div class="sec">${tr`Este mes`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario del año…`}</div></section>`;
   }
   if (!items.length && !checks.length) return "";
   const month = fmtDate(today, { month: "long" });
-  return `<section class="card"><div class="sec">Este mes · ${month}${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}</div>${monthRows(p, items, checks).join("")}</section>`;
+  return `<section class="card"><div class="sec">${tr`Este mes · ${month}${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}`}</div>${monthRows(p, items, checks).join("")}</section>`;
 }
 // The rows of «Este mes» for one plant: its year tasks and the weather checks that touch it.
 function monthRows(p, items, checks) {
@@ -524,9 +528,9 @@ function monthRows(p, items, checks) {
     ...items.map((x) => `<div class="yt-row right ${x.done ? "done" : ""}">
       <span class="yt-kind ${x.task.type}">${ICONS[YEAR_TYPE[x.task.type]?.[0] ?? "check"]}</span>
       <div class="body"><b>${esc(x.task.title)}</b><div class="yt-how">${esc(x.task.how)}</div>${x.done ? "" : `<div class="yt-meta">${windowLabel(x.window)}${skipBtn(x, true)}</div>`}</div>
-      <button type="button" class="yt-box" data-action="task-toggle" data-id="${p.id}" data-i="${x.i}" data-reopen="1" aria-pressed="${x.done}" aria-label="${x.done ? "Desmarcar" : "Marcar como hecha"}: ${esc(x.task.title)}">${ICONS.check}</button>
+      <button type="button" class="yt-box" data-action="task-toggle" data-id="${p.id}" data-i="${x.i}" data-reopen="1" aria-pressed="${x.done}" aria-label="${x.done ? tr`Desmarcar` : tr`Marcar como hecha`}: ${esc(x.task.title)}">${ICONS.check}</button>
     </div>`),
-    ...checks.map((c) => `<div class="yt-row right"><span class="yt-kind weather">${ICONS[WX_ICON[c.kind]]}</span><div class="body"><b>${esc(c.title)}</b><div class="yt-how">${c.plantIds.length > 3 ? `Pasa en ${c.plantIds.length} plantas de tu jardín.` : esc(c.text)}</div><div class="yt-meta"><span class="yt-when wx">${ICONS.cloud}Por el tiempo</span></div></div></div>`),
+    ...checks.map((c) => `<div class="yt-row right"><span class="yt-kind weather">${ICONS[WX_ICON[c.kind]]}</span><div class="body"><b>${esc(c.title)}</b><div class="yt-how">${c.plantIds.length > 3 ? tr`Pasa en ${c.plantIds.length} plantas de tu jardín.` : esc(c.text)}</div><div class="yt-meta"><span class="yt-when wx">${ICONS.cloud}${tr`Por el tiempo`}</span></div></div></div>`),
   ];
 }
 // For the plant sheet: { name, count, rows } or "" when there is nothing this month.
@@ -536,21 +540,21 @@ function plantMonthParts(p, today) {
   if (calendarPending.has(p.id) || (!items.length && !checks.length)) return null;
   const rows = monthRows(p, items, checks);
   const pending = items.filter((x) => !x.done).length + checks.length;
-  return { name: fmtDate(today, { month: "long" }), rows, count: pending ? `${pending} ${pending === 1 ? "pendiente" : "pendientes"}` : "Todo hecho" };
+  return { name: fmtDate(today, { month: "long" }), rows, count: pending ? (pending === 1 ? tr`1 pendiente` : tr`${pending} pendientes`) : tr`Todo hecho` };
 }
 
 function yearCalendarCard(p, today) {
   const rows = [];
   // Feeding comes from the season table; the rest from the AI's year tasks, one row per type.
   const feedMonths = p.seasons ? [...Array(12).keys()].map((i) => i + 1).filter((m) => intervalFor(p, "feed", seasonOf(`2026-${String(m).padStart(2, "0")}-15`, here().lat))) : [];
-  if (feedMonths.length) rows.push(["flask", "Abonado", "feed", feedMonths]);
+  if (feedMonths.length) rows.push(["flask", tr`Abonado`, "feed", feedMonths]);
   const byType = {};
   for (const t of (p.yearTasks ?? []).filter((t) => !t.off)) (byType[t.type] ??= new Set()), t.months.forEach((m) => byType[t.type].add(m));
-  for (const [type, months] of Object.entries(byType)) rows.push([YEAR_TYPE[type]?.[0] ?? "check", YEAR_TYPE[type]?.[1] ?? "Otros", type, [...months]]);
-  if (rows.length < 2) return removedLink(p) ? `<section class="card"><div class="sec">Calendario del año</div>${removedLink(p)}</section>` : "";
+  for (const [type, months] of Object.entries(byType)) rows.push([YEAR_TYPE[type]?.[0] ?? "check", YEAR_TYPE[type]?.[1] ?? tr`Otros`, type, [...months]]);
+  if (rows.length < 2) return removedLink(p) ? `<section class="card"><div class="sec">${tr`Calendario del año`}</div>${removedLink(p)}</section>` : "";
   const now = Number(today.slice(5, 7));
-  return `<section class="card"><div class="sec">Calendario del año${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}</div>
-    <div class="year"><span></span>${"EFMAMJJASOND".split("").map((m, i) => `<span class="ym ${i + 1 === now ? "now" : ""}">${m}</span>`).join("")}
+  return `<section class="card"><div class="sec">${tr`Calendario del año${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}`}</div>
+    <div class="year"><span></span>${tr`EFMAMJJASOND`.split("").map((m, i) => `<span class="ym ${i + 1 === now ? "now" : ""}">${m}</span>`).join("")}
     ${rows.map(([icon, label, cls, months]) => `<span class="yr">${ICONS[icon]}${label}</span>` +
       [...Array(12).keys()].map((i) => `<span class="yc ${months.includes(i + 1) ? `on ${cls}` : ""} ${i + 1 === now ? "now" : ""}"></span>`).join("")).join("")}
     </div>${removedLink(p)}</section>`;
@@ -564,20 +568,20 @@ function yearCalendarParts(p, today) {
   feedMonths.forEach((m) => months.add(m));
   for (const t of (p.yearTasks ?? []).filter((t) => !t.off)) t.months.forEach((m) => months.add(m));
   const titles = monthTasks([p], state.data.log, today).filter((x) => !x.done).map((x) => x.task.title);
-  const line = titles.length ? `Este mes: ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? "…" : ""}` : "";
+  const line = titles.length ? tr`Este mes: ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? "…" : ""}` : "";
   return { html, months, now: Number(today.slice(5, 7)), line };
 }
 const ALERT_ICON = { "🥶": "snow", "🔥": "flame", "💨": "wind" };
 // "mañana", "el martes"
-const dayPhrase = (iso, today) => daysBetween(today, iso) === 1 ? "mañana" : `el ${fmtDate(iso, { weekday: "long" })}`;
+const dayPhrase = (iso, today) => daysBetween(today, iso) === 1 ? tr`mañana` : tr`el ${fmtDate(iso, { weekday: "long" })}`;
 
 // «Hoy no hace falta regar»: waterings due that wait for the rain, and why. The tick is for who waters anyway.
 function rainWaitCard(waiting) {
   if (!waiting.length) return "";
   const rows = waiting.map((t) => `<div class="t-row"><span class="t-ico water">${ICONS["cloud-rain"]}</span><div class="body"><div class="t-title">${esc(plantLabel(t.plant))}</div><div class="t-when">${esc(t.advice.text)}</div></div>
-      <button type="button" class="t-check" data-action="log" data-type="water" data-id="${t.plant.id}" aria-label="La he regado igualmente: ${esc(plantLabel(t.plant))}">${ICONS.check}</button></div>`).join("");
-  return `<section class="card"><div class="sec">Hoy no hace falta regar <span class="meta">${waiting.length}</span></div>${rows}
-    <p class="muted small" style="margin:8px 0 0">Si no llueve lo suficiente, te pediremos que riegues.</p></section>`;
+      <button type="button" class="t-check" data-action="log" data-type="water" data-id="${t.plant.id}" aria-label="${tr`La he regado igualmente: ${esc(plantLabel(t.plant))}`}">${ICONS.check}</button></div>`).join("");
+  return `<section class="card"><div class="sec">${tr`Hoy no hace falta regar`} <span class="meta">${waiting.length}</span></div>${rows}
+    <p class="muted small" style="margin:8px 0 0">${tr`Si no llueve lo suficiente, te pediremos que riegues.`}</p></section>`;
 }
 // «Saltado por la lluvia»: waterings the rain already did in the last two days. Folded to one line (names and the rain);
 // open it to see each one's next watering and undo it (the task comes back as due).
@@ -589,38 +593,38 @@ function rainSkipCard(today) {
   if (!items.length) return "";
   const newest = items.reduce((a, x) => (x.e.date > a.date ? x.e : a), items[0].e);
   const names = items.map((x) => plantLabel(x.p));
-  const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} y ${names.length - 3} más` : names.join(", ").replace(/, ([^,]*)$/, " y $1");
-  const when = daysBetween(newest.date, today) === 1 ? "ayer" : "anteayer";
+  const list = names.length > 3 ? tr`${names.slice(0, 3).join(", ")} y ${names.length - 3} más` : names.join(", ").replace(/, ([^,]*)$/, ` ${tr`y`} $1`);
+  const when = daysBetween(newest.date, today) === 1 ? tr`ayer` : tr`anteayer`;
   const rows = items.map(({ e, p }) => {
     const due = nextDue(p, state.data.log, "water", today, here().lat);
-    return `<div class="done-row"><span class="tick">${ICONS["cloud-rain"]}</span><span style="flex:1;min-width:0">${esc(plantLabel(p))}${due ? ` <small class="muted">· riego ${due <= today ? "hoy" : dayPhrase(due, today)}</small>` : ""}</span><button type="button" class="undo" data-action="undo-log" data-log="${e.id}">Deshacer</button></div>`;
+    return `<div class="done-row"><span class="tick">${ICONS["cloud-rain"]}</span><span style="flex:1;min-width:0">${esc(plantLabel(p))}${due ? ` <small class="muted">${tr`· riego ${due <= today ? tr`hoy` : dayPhrase(due, today)}`}</small>` : ""}</span><button type="button" class="undo" data-action="undo-log" data-log="${e.id}">${tr`Deshacer`}</button></div>`;
   }).join("");
   return `<section class="card done-card ${rainSkipOpen ? "open" : ""}">
-    <button type="button" class="fold" data-action="toggle-rain-skip" aria-expanded="${rainSkipOpen}"><span>Saltado por la lluvia</span><span class="meta" style="white-space:nowrap">${items.length} <span class="chev">›</span></span></button>
-    ${rainSkipOpen ? `<div class="done-list">${rows}</div>` : `<p class="muted small" style="margin:0 0 2px">${esc(list)} · ${when} cayeron ${newest.mm} mm</p>`}</section>`;
+    <button type="button" class="fold" data-action="toggle-rain-skip" aria-expanded="${rainSkipOpen}"><span>${tr`Saltado por la lluvia`}</span><span class="meta" style="white-space:nowrap">${items.length} <span class="chev">›</span></span></button>
+    ${rainSkipOpen ? `<div class="done-list">${rows}</div>` : `<p class="muted small" style="margin:0 0 2px">${tr`${esc(list)} · ${when} cayeron ${newest.mm} mm`}</p>`}</section>`;
 }
 // Automatic irrigation and the rain, per zone: pause it when the rain covers it, and remember to switch it back on once the rain has passed.
 function irrigationRainCard(today) {
   const r = irrigationRain(state.data.plants, state.weather, today, pausedZones());
-  const name = (z) => z || "Sin zona";
+  const name = (z) => z || tr`Sin zona`;
   const rows = [
     ...r.pause.map((x) => {
-      const bits = [x.past >= 1 ? `han caído ${x.past} mm` : "", x.soon >= 1 ? `se esperan ${x.soon} mm` : ""].filter(Boolean).join(" y ");
-      return `<div class="t-row"><span class="t-ico water">${ICONS.drip}</span><div class="body"><div class="t-title">Pausa el riego en ${esc(name(x.zone))}</div><div class="t-when">${esc(bits.replace(/^./, (c) => c.toUpperCase()))}: la lluvia lo cubre</div></div><button type="button" class="btn small secondary" data-action="zone-auto" data-zone="${esc(x.zone)}">Pausar</button></div>`;
+      const bits = [x.past >= 1 ? tr`han caído ${x.past} mm` : "", x.soon >= 1 ? tr`se esperan ${x.soon} mm` : ""].filter(Boolean).join(" y ");
+      return `<div class="t-row"><span class="t-ico water">${ICONS.drip}</span><div class="body"><div class="t-title">${tr`Pausa el riego en ${esc(name(x.zone))}`}</div><div class="t-when">${tr`${esc(bits.replace(/^./, (c) => c.toUpperCase()))}: la lluvia lo cubre`}</div></div><button type="button" class="btn small secondary" data-action="zone-auto" data-zone="${esc(x.zone)}">${tr`Pausar`}</button></div>`;
     }),
-    ...r.resume.map((x) => `<div class="t-row"><span class="t-ico water">${ICONS.drip}</span><div class="body"><div class="t-title">Riego pausado en ${esc(name(x.zone))}</div><div class="t-when">Ya no se espera lluvia: reanúdalo</div></div><button type="button" class="btn small" data-action="zone-auto" data-zone="${esc(x.zone)}">Reanudar</button></div>`),
+    ...r.resume.map((x) => `<div class="t-row"><span class="t-ico water">${ICONS.drip}</span><div class="body"><div class="t-title">${tr`Riego pausado en ${esc(name(x.zone))}`}</div><div class="t-when">${tr`Ya no se espera lluvia: reanúdalo`}</div></div><button type="button" class="btn small" data-action="zone-auto" data-zone="${esc(x.zone)}">${tr`Reanudar`}</button></div>`),
   ];
-  return rows.length ? `<section class="card"><div class="sec">Riego automático</div>${rows.join("")}</section>` : "";
+  return rows.length ? `<section class="card"><div class="sec">${tr`Riego automático`}</div>${rows.join("")}</section>` : "";
 }
 // Without a chosen location the weather (and the rain adjustments) is Madrid's, not the garden's.
 function locationNudge() {
   if (state.loc) return "";
-  return locationCard(`Ahora ves el tiempo de Madrid${store.get("mj_push", false) ? ", y el aviso de las 8:00 también lo usa" : ""}. Con tu ubicación los riegos se ajustan a la lluvia que cae de verdad donde tú estás.`);
+  return locationCard(tr`Ahora ves el tiempo de Madrid${store.get("mj_push", false) ? tr`, y el aviso de las 8:00 también lo usa` : ""}. Con tu ubicación los riegos se ajustan a la lluvia que cae de verdad donde tú estás.`);
 }
 // `from`: the sheet to go back to once the place is chosen ("push" = «Aviso diario»); empty = just close.
-const locationCard = (text, from = "") => `<section class="card"><div class="sec">¿Dónde está tu jardín?</div>
+const locationCard = (text, from = "") => `<section class="card"><div class="sec">${tr`¿Dónde está tu jardín?`}</div>
     <p class="muted small">${text}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn small" data-action="locate" data-from="${from}">Usar mi ubicación</button><button type="button" class="btn small secondary" data-action="open-place" data-from="${from}">Buscar ciudad</button><button type="button" class="btn small secondary" data-action="keep-madrid" data-from="${from}">Es Madrid</button></div></section>`;
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn small" data-action="locate" data-from="${from}">${tr`Usar mi ubicación`}</button><button type="button" class="btn small secondary" data-action="open-place" data-from="${from}">${tr`Buscar ciudad`}</button><button type="button" class="btn small secondary" data-action="keep-madrid" data-from="${from}">${tr`Es Madrid`}</button></div></section>`;
 
 // «Hecho hoy»: what was logged today, folded into one line; each entry can be undone.
 let doneOpen = false;
@@ -629,13 +633,13 @@ function doneTodayCard(today) {
   if (!done.length) return "";
   const rows = done.map((e) => {
     const p = plantById(e.plantId);
-    const what = e.type === "water" && e.note === "Lluvia" ? `${esc(p ? plantLabel(p) : "")} · saltado por lluvia`
+    const what = e.type === "water" && e.note === "Lluvia" ? tr`${esc(p ? plantLabel(p) : "")} · saltado por lluvia`
       : e.type === "task" ? `${esc(e.note)} · ${esc(p ? plantLabel(p) : "")}`
         : `${CARE[e.type]?.label ?? e.type} ${esc(p ? plantLabel(p) : "")}`;
-    return `<div class="done-row"><span class="tick">${ICONS.check}</span><s>${what}</s>${e.time ? `<span class="time">${e.time}</span>` : ""}<button type="button" class="undo" data-action="undo-log" data-log="${e.id}">Deshacer</button></div>`;
+    return `<div class="done-row"><span class="tick">${ICONS.check}</span><s>${what}</s>${e.time ? `<span class="time">${e.time}</span>` : ""}<button type="button" class="undo" data-action="undo-log" data-log="${e.id}">${tr`Deshacer`}</button></div>`;
   }).join("");
   return `<section class="card done-card ${doneOpen ? "open" : ""}">
-    <button type="button" class="fold" data-action="toggle-done" aria-expanded="${doneOpen}"><span>Hecho hoy</span><span class="meta">${done.length} <span class="chev">›</span></span></button>
+    <button type="button" class="fold" data-action="toggle-done" aria-expanded="${doneOpen}"><span>${tr`Hecho hoy`}</span><span class="meta">${done.length} <span class="chev">›</span></span></button>
     ${doneOpen ? `<div class="done-list">${rows}</div>` : ""}</section>`;
 }
 
@@ -644,7 +648,7 @@ let weekOpen = false;
 function upcomingCard(today, days) {
   const forecast = Object.fromEntries((state.weather?.days ?? []).map((d) => [d.date, d]));
   const busy = days.filter((d) => d.items.length);
-  const label = (iso) => daysBetween(today, iso) === 1 ? "Mañana" : fmtDate(iso, { weekday: "long" }).replace(/^./, (c) => c.toUpperCase());
+  const label = (iso) => daysBetween(today, iso) === 1 ? tr`Mañana` : fmtDate(iso, { weekday: "long" }).replace(/^./, (c) => c.toUpperCase());
   const shown = weekOpen ? busy : busy.slice(0, 3);
   const rows = shown.map(({ date, items }) => {
     const f = forecast[date];
@@ -652,16 +656,16 @@ function upcomingCard(today, days) {
     const watering = items.filter((x) => x.type === "water");
     const rainy = watering.filter((x) => x.plant.rainReaches).map((x) => plantLabel(x.plant));
     const note = f && rainy.length && f.rain >= 5 && f.rainProb >= 60
-      ? `<span class="day-wx">${ICONS["cloud-rain"]}${Math.round(f.rain)} mm previstos: ${rainy.length === watering.length ? "probablemente no haga falta regar" : `${esc(rainy.join(", "))} quizá no necesite${rainy.length > 1 ? "n" : ""} riego`}</span>`
-      : f && watering.length && f.max >= 32 ? `<span class="day-wx hot">${ICONS.flame}${Math.round(f.max)}°: riega temprano</span>` : "";
+      ? `<span class="day-wx">${ICONS["cloud-rain"]}${tr`${Math.round(f.rain)} mm previstos: ${rainy.length === watering.length ? tr`probablemente no haga falta regar` : tr`${esc(rainy.join(", "))} quizá no necesite${rainy.length > 1 ? "n" : ""} riego`}`}</span>`
+      : f && watering.length && f.max >= 32 ? `<span class="day-wx hot">${ICONS.flame}${tr`${Math.round(f.max)}°: riega temprano`}</span>` : "";
     return `<div class="day-row"><div class="day-name">${label(date)}<small>${fmtDate(date)}</small></div><div class="day-items">
       ${items.map((x) => `<button type="button" class="day-chip ${x.type}" data-action="open-plant" data-id="${x.plant.id}">${ICONS[TASK_ICON[x.type]]}${esc(plantLabel(x.plant))}</button>`).join("")}
       ${note}</div></div>`;
   }).join("");
-  const gap = busy.length && busy[0].date !== days[0].date ? `<div class="day-gap">Sin tareas hasta ${dayPhrase(busy[0].date, today).replace(/^el /, "el ")}</div>` : "";
-  const body = busy.length ? gap + rows : `<div class="day-gap">Sin tareas en los próximos 7 días</div>`;
-  return `<section class="card"><div class="sec">Próximos días <span class="meta">7 días</span></div>${body}
-    ${busy.length > 3 ? `<button type="button" class="link-btn" data-action="toggle-week">${weekOpen ? "Ver menos" : "Ver la semana"}</button>` : ""}</section>`;
+  const gap = busy.length && busy[0].date !== days[0].date ? `<div class="day-gap">${tr`Sin tareas hasta ${dayPhrase(busy[0].date, today).replace(/^on /, "")}`}</div>` : "";
+  const body = busy.length ? gap + rows : `<div class="day-gap">${tr`Sin tareas en los próximos 7 días`}</div>`;
+  return `<section class="card"><div class="sec">${tr`Próximos días`} <span class="meta">${tr`7 días`}</span></div>${body}
+    ${busy.length > 3 ? `<button type="button" class="link-btn" data-action="toggle-week">${weekOpen ? tr`Ver menos` : tr`Ver la semana`}</button>` : ""}</section>`;
 }
 
 // Grid view (optional, remembered): photo and name only; a dot shows watering late (red) or today
@@ -669,12 +673,12 @@ function upcomingCard(today, days) {
 function photoTile(p, log, today, waitOn) {
   const due = irrigated(p) ? null : nextDue(p, log, "water", today, here().lat);
   const n = due ? daysBetween(today, due) : null;
-  const dot = waitOn[p.id] ? "" : n === null || n > 0 ? "" : `<span class="tile-dot ${n < 0 ? "late" : "today"}" aria-label="${n < 0 ? "Riego atrasado" : "Regar hoy"}"></span>`;
+  const dot = waitOn[p.id] ? "" : n === null || n > 0 ? "" : `<span class="tile-dot ${n < 0 ? "late" : "today"}" aria-label="${n < 0 ? tr`Riego atrasado` : tr`Regar hoy`}"></span>`;
   return `<div class="tile-wrap">
     <button type="button" class="tile ${p.photo || p.refPhoto?.url || window.FlorviaArte ? "" : "empty"}" data-action="open-plant" data-id="${p.id}">
-      ${p.photo || p.refPhoto?.url ? `<img src="${esc(p.photo || p.refPhoto.url)}" alt="" />` : `<span class="tile-ico gen">${genArt(p)}</span>`}${dot}${p.autoWater ? `<span class="tile-drip ${irrigated(p) ? "" : "off"}" aria-label="${irrigated(p) ? "Riego automático" : "Riego pausado"}">${ICONS.drip}</span>` : ""}<span class="tile-name">${esc(plantLabel(p))}</span>
+      ${p.photo || p.refPhoto?.url ? `<img src="${esc(p.photo || p.refPhoto.url)}" alt="" />` : `<span class="tile-ico gen">${genArt(p)}</span>`}${dot}${p.autoWater ? `<span class="tile-drip ${irrigated(p) ? "" : "off"}" aria-label="${irrigated(p) ? tr`Riego automático` : tr`Riego pausado`}">${ICONS.drip}</span>` : ""}<span class="tile-name">${esc(plantLabel(p))}</span>
     </button>
-    ${p.photo ? "" : `<label class="tile-add">${ICONS.camera}Foto<input type="file" class="tile-photo" data-id="${p.id}" accept="image/*" hidden /></label>`}
+    ${p.photo ? "" : `<label class="tile-add">${ICONS.camera}${tr`Foto`}<input type="file" class="tile-photo" data-id="${p.id}" accept="image/*" hidden /></label>`}
   </div>`;
 }
 
@@ -682,32 +686,32 @@ function plantsView() {
   const { plants, log } = state.data;
   if (!plants.length) return emptyGarden();
   const today = localToday();
-  const zones = [...new Set(plants.map((p) => p.zone || "Sin zona"))].sort((a, b) => a.localeCompare(b, "es"));
+  const zones = [...new Set(plants.map((p) => p.zone || tr`Sin zona`))].sort((a, b) => a.localeCompare(b, "es"));
   plants.forEach(ensureRefPhoto);
   const { waitOn } = todayTasks();
   const grid = store.get("mj_plants_view", "list") === "grid";
-  let html = `<div class="view-toggle" role="radiogroup" aria-label="Vista">
-    <button type="button" role="radio" aria-checked="${!grid}" aria-label="Lista" data-action="plants-view" data-view="list">${ICONS.listView}</button>
-    <button type="button" role="radio" aria-checked="${grid}" aria-label="Cuadrícula" data-action="plants-view" data-view="grid">${ICONS.gridView}</button>
+  let html = `<div class="view-toggle" role="radiogroup" aria-label="${tr`Vista`}">
+    <button type="button" role="radio" aria-checked="${!grid}" aria-label="${tr`Lista`}" data-action="plants-view" data-view="list">${ICONS.listView}</button>
+    <button type="button" role="radio" aria-checked="${grid}" aria-label="${tr`Cuadrícula`}" data-action="plants-view" data-view="grid">${ICONS.gridView}</button>
   </div>`;
   for (const zone of zones) {
-    const list = plants.filter((p) => (p.zone || "Sin zona") === zone).sort((a, b) => plantLabel(a).localeCompare(plantLabel(b), "es"));
+    const list = plants.filter((p) => (p.zone || tr`Sin zona`) === zone).sort((a, b) => plantLabel(a).localeCompare(plantLabel(b), "es"));
     if (grid) {
       html += `<div class="zone-title">${esc(zone)} · ${list.length}</div><div class="p-grid">${list.map((p) => photoTile(p, log, today, waitOn)).join("")}</div>`;
       continue;
     }
     const withIrrigation = list.some((p) => p.autoWater);
-    const paused = pausedZones().includes(zone === "Sin zona" ? "" : zone);
-    html += `<div class="zone-title">${esc(zone)} · ${list.length}${withIrrigation ? `<span class="zone-auto ${paused ? "off" : ""}">${ICONS.drip}${paused ? "Riego pausado" : "Riego encendido"}</span>` : ""}</div><section class="card list-card">` + list.map((p) => {
+    const paused = pausedZones().includes(zone === tr`Sin zona` ? "" : zone);
+    html += `<div class="zone-title">${esc(zone)} · ${list.length}${withIrrigation ? `<span class="zone-auto ${paused ? "off" : ""}">${ICONS.drip}${paused ? tr`Riego pausado` : tr`Riego encendido`}</span>` : ""}</div><section class="card list-card">` + list.map((p) => {
       // Next watering, coloured: late (red), today (blue), later (grey).
       const due = nextDue(p, log, "water", today, here().lat);
       const n = due ? daysBetween(today, due) : null;
-      const status = irrigated(p) ? `<span class="p-status auto">${ICONS.drip}Riego automático</span>` : waitOn[p.id] ? `<span class="p-status">${ICONS["cloud-rain"]}Lluvia ${whenLabel(today, waitOn[p.id])}</span>` : n === null ? "" : n < 0
-        ? `<span class="p-status late">${ICONS.droplet}Regar · atrasado ${-n === 1 ? "1 día" : `${-n} días`}</span>`
-        : n === 0 ? `<span class="p-status today">${ICONS.droplet}Regar hoy</span>`
-          : `<span class="p-status">${ICONS.droplet}Regar ${n === 1 ? "mañana" : `en ${n} días`}</span>`;
+      const status = irrigated(p) ? `<span class="p-status auto">${ICONS.drip}${tr`Riego automático`}</span>` : waitOn[p.id] ? `<span class="p-status">${ICONS["cloud-rain"]}${tr`Lluvia ${whenLabel(today, waitOn[p.id])}`}</span>` : n === null ? "" : n < 0
+        ? `<span class="p-status late">${ICONS.droplet}${tr`Regar · atrasado ${-n === 1 ? tr`1 día` : tr`${-n} días`}`}</span>`
+        : n === 0 ? `<span class="p-status today">${ICONS.droplet}${tr`Regar hoy`}</span>`
+          : `<span class="p-status">${ICONS.droplet}${tr`Regar ${n === 1 ? tr`mañana` : tr`en ${n} días`}`}</span>`;
       // Connected to irrigation but its zone has it paused: say so, so it doesn't look like a plain plant.
-      const pausedTag = p.autoWater && !irrigated(p) ? `<span class="p-status auto off">${ICONS.drip}Con riego · pausado</span>` : "";
+      const pausedTag = p.autoWater && !irrigated(p) ? `<span class="p-status auto off">${ICONS.drip}${tr`Con riego · pausado`}</span>` : "";
       return `<button class="p-row" data-action="open-plant" data-id="${p.id}">${thumb(p, "thumb p-thumb")}<div class="body"><div class="p-name">${esc(plantLabel(p))}</div>${p.nick ? `<div class="p-sp"><span class="p-type">${esc(p.name)}</span>${p.species ? ` · ${esc(p.species)}` : ""}</div>` : p.species ? `<div class="p-sp">${esc(p.species)}</div>` : ""}${status}${pausedTag}</div>${traits(p)}<span class="chev">${ICONS.chevron}</span></button>`;
     }).join("") + `</section>`;
   }
@@ -726,14 +730,14 @@ const zoneSun = () => state.data.zoneSun ?? {};
 const zoneInfo = () => state.data.zoneInfo ?? {};
 const zoneIrrigationChecks = (zone) => irrigationChecks(state.data.plants, zoneInfo(), seasonOf(localToday(), here().lat)).filter((c) => zone === undefined || c.zone === zone);
 const irrigationLine = (c) => {
-  const names = c.items.slice(0, 3).map((x) => `${plantLabel(x.plant)} pide cada ${x.need}`).join(", ") + (c.items.length > 3 ? "…" : "");
-  return { title: c.kind === "more" ? `Riegas de más en ${c.zone || "Sin zona"}` : `Riegas de menos en ${c.zone || "Sin zona"}`,
-    text: `La zona se riega cada ${c.every} ${c.every === 1 ? "día" : "días"}; ${names}. Prueba con cada ${c.suggest} ${c.suggest === 1 ? "día" : "días"}.` };
+  const names = c.items.slice(0, 3).map((x) => tr`${plantLabel(x.plant)} pide cada ${x.need}`).join(", ") + (c.items.length > 3 ? "…" : "");
+  return { title: c.kind === "more" ? tr`Riegas de más en ${c.zone || tr`Sin zona`}` : tr`Riegas de menos en ${c.zone || tr`Sin zona`}`,
+    text: tr`La zona se riega cada ${c.every} ${c.every === 1 ? tr`día` : tr`días`}; ${names}. Prueba con cada ${c.suggest} ${c.suggest === 1 ? tr`día` : tr`días`}.` };
 };
 function irrigationCard() {
   const checks = zoneIrrigationChecks();
   if (!checks.length) return "";
-  return `<section class="card"><div class="sec">Riego programado</div>${checks.map((c) => {
+  return `<section class="card"><div class="sec">${tr`Riego programado`}</div>${checks.map((c) => {
     const l = irrigationLine(c);
     return `<button type="button" class="fit-row link-row" data-action="zone-open" data-zone="${esc(c.zone)}"><span class="fit-ic ${c.kind === "more" ? "warn" : "info"}">${ICONS.drip}</span><div><b>${esc(l.title)}</b><span>${esc(l.text)}</span></div></button>`;
   }).join("")}</section>`;
@@ -741,44 +745,44 @@ function irrigationCard() {
 function zoneDetailsCard() {
   const zones = [...new Set(state.data.plants.map((p) => p.zone || ""))].sort((a, b) => a.localeCompare(b, "es"));
   if (!zones.length) return "";
-  return `<div class="group-title">Zonas</div>
+  return `<div class="group-title">${tr`Zonas`}</div>
     <section class="card list-card settings">${zones.map((z) => {
       const i = zoneInfo()[z] ?? {};
       const hasAuto = state.data.plants.some((p) => p.autoWater && (p.zone || "") === z);
-      const bits = [SUN_LABEL[zoneSun()[z]] ?? "", hasAuto && pausedZones().includes(z) ? "riego pausado" : "", i.every ? `riego cada ${i.every} ${i.every === 1 ? "día" : "días"}` : "", i.desc ? "descrita" : ""].filter(Boolean).join(" · ");
-      return `<button type="button" class="l-row" data-action="zone-open" data-zone="${esc(z)}"><span class="l-ico" style="background:#1f8f86">${ICONS.pin}</span><span class="l-label">${esc(z || "Sin zona")}${bits ? `<span class="muted small" style="display:block;font-weight:400">${esc(bits)}</span>` : ""}</span><span class="l-value"><span class="chev">${ICONS.chevron}</span></span></button>`;
+      const bits = [SUN_LABEL[zoneSun()[z]] ?? "", hasAuto && pausedZones().includes(z) ? tr`riego pausado` : "", i.every ? tr`riego cada ${i.every} ${i.every === 1 ? tr`día` : tr`días`}` : "", i.desc ? "descrita" : ""].filter(Boolean).join(" · ");
+      return `<button type="button" class="l-row" data-action="zone-open" data-zone="${esc(z)}"><span class="l-ico" style="background:#1f8f86">${ICONS.pin}</span><span class="l-label">${esc(z || tr`Sin zona`)}${bits ? `<span class="muted small" style="display:block;font-weight:400">${esc(bits)}</span>` : ""}</span><span class="l-value"><span class="chev">${ICONS.chevron}</span></span></button>`;
     }).join("")}</section>
-    <p class="group-foot">Para cada zona: cuánto sol recibe, cada cuánto riega el programador y cómo es el sitio, con tus palabras. Con eso avisamos si una planta no está donde le conviene o recibe más o menos riego del que pide, y valoramos plantas nuevas para ese sitio.</p>`;
+    <p class="group-foot">${tr`Para cada zona: cuánto sol recibe, cada cuánto riega el programador y cómo es el sitio, con tus palabras. Con eso avisamos si una planta no está donde le conviene o recibe más o menos riego del que pide, y valoramos plantas nuevas para ese sitio.`}</p>`;
 }
 function zoneSheet(zone) {
   const i = zoneInfo()[zone] ?? {};
   const checks = zoneIrrigationChecks(zone);
   const invite = terraceScanned === false && state.data.plants.some((p) => (p.zone || "") === zone && !isIndoor(p));
-  openSheet(`<div class="sheet-head"><h2>${esc(zone || "Sin zona")}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
+  openSheet(`<div class="sheet-head"><h2>${esc(zone || tr`Sin zona`)}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
     <form id="zoneForm" class="sheet-in" style="padding:0" data-zone="${esc(zone)}">
-      <div class="group-title">Sol</div>
-      <div class="seg" role="radiogroup" aria-label="Sol en ${esc(zone || "Sin zona")}">${[["sun", "Sol"], ["partial", "Media sombra"], ["shade", "Sombra"]].map(([v, t]) =>
+      <div class="group-title">${tr`Sol`}</div>
+      <div class="seg" role="radiogroup" aria-label="${tr`Sol en ${esc(zone || tr`Sin zona`)}`}">${[["sun", tr`Sol`], ["partial", tr`Media sombra`], ["shade", tr`Sombra`]].map(([v, t]) =>
         `<button type="button" role="radio" aria-checked="${zoneSun()[zone] === v}" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${v}">${t}</button>`).join("")}</div>
-      <p class="muted small">Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.</p>
-      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">${invite ? "Escanear para medir el sol" : "Medir el sol en Terraza"}</button>
-      ${invite ? `<p class="muted small">¿No sabes cuánto sol recibe? Escanéala girando con el móvil y Florvia calcula las horas.</p>` : ""}
-      <div class="group-title">Riego</div>
+      <p class="muted small">${tr`Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.`}</p>
+      <button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">${invite ? tr`Escanear para medir el sol` : tr`Medir el sol en Terraza`}</button>
+      ${invite ? `<p class="muted small">${tr`¿No sabes cuánto sol recibe? Escanéala girando con el móvil y Florvia calcula las horas.`}</p>` : ""}
+      <div class="group-title">${tr`Riego`}</div>
       ${(() => {
         const n = state.data.plants.filter((p) => p.autoWater && (p.zone || "") === zone).length;
         if (!n) return "";
         const on = !pausedZones().includes(zone);
-        return `<button type="button" class="l-row switch-row" role="switch" aria-checked="${on}" data-action="zone-auto" data-zone="${esc(zone)}"><span class="l-label">Riego automático <span class="muted">· ${n === 1 ? "1 planta con riego" : `${n} plantas con riego`}</span></span><span class="switch" aria-hidden="true"></span></button>
-        <p class="muted small">Qué plantas tienen riego se marca en cada una (Editar). Pausado, esas plantas vuelven a pedirte riego; encendido, solo te avisamos si la lluvia o el calor piden tocar el programador.</p>`;
+        return `<button type="button" class="l-row switch-row" role="switch" aria-checked="${on}" data-action="zone-auto" data-zone="${esc(zone)}"><span class="l-label">${tr`Riego automático`} <span class="muted">· ${n === 1 ? tr`1 planta con riego` : tr`${n} plantas con riego`}</span></span><span class="switch" aria-hidden="true"></span></button>
+        <p class="muted small">${tr`Qué plantas tienen riego se marca en cada una (Editar). Pausado, esas plantas vuelven a pedirte riego; encendido, solo te avisamos si la lluvia o el calor piden tocar el programador.`}</p>`;
       })()}
-      <p class="muted small">Si la zona tiene programador, cada cuántos días riega. Déjalo vacío si no.</p>
-      <div class="row zone-fields"><label class="grow">Cada <input type="number" name="every" min="1" max="60" inputmode="numeric" class="big-input" value="${i.every || ""}" placeholder="días" /></label>
-      <label class="grow">Minutos <input type="number" name="mins" min="1" max="600" inputmode="numeric" class="big-input" value="${i.mins || ""}" placeholder="opcional" /></label></div>
+      <p class="muted small">${tr`Si la zona tiene programador, cada cuántos días riega. Déjalo vacío si no.`}</p>
+      <div class="row zone-fields"><label class="grow">${tr`Cada`} <input type="number" name="every" min="1" max="60" inputmode="numeric" class="big-input" value="${i.every || ""}" placeholder="${tr`días`}" /></label>
+      <label class="grow">${tr`Minutos`} <input type="number" name="mins" min="1" max="600" inputmode="numeric" class="big-input" value="${i.mins || ""}" placeholder="${tr`opcional`}" /></label></div>
       ${checks.map((c) => { const l = irrigationLine(c); return `<p class="ai-status warn"><b>${esc(l.title)}.</b> ${esc(l.text)}</p>`; }).join("")}
-      <div class="group-title">Cómo es esta zona</div>
-      <p class="muted small">Con tus palabras: a qué horas da el sol, sombras, viento… No escribas datos personales.</p>
-      <textarea name="desc" maxlength="300" rows="4" class="big-input" placeholder="Sol de mañana hasta las 12:00 en invierno y hasta las 15:00 en verano; la pared da sombra por la tarde.">${esc(i.desc ?? "")}</textarea>
-      <button class="btn block" type="submit">Guardar</button>
-      <button type="button" class="btn block secondary" data-action="suggest-open" data-zone="${esc(zone)}">✦ ¿Qué planto aquí?</button>
+      <div class="group-title">${tr`Cómo es esta zona`}</div>
+      <p class="muted small">${tr`Con tus palabras: a qué horas da el sol, sombras, viento… No escribas datos personales.`}</p>
+      <textarea name="desc" maxlength="300" rows="4" class="big-input" placeholder="${tr`Sol de mañana hasta las 12:00 en invierno y hasta las 15:00 en verano; la pared da sombra por la tarde.`}">${esc(i.desc ?? "")}</textarea>
+      <button class="btn block" type="submit">${tr`Guardar`}</button>
+      <button type="button" class="btn block secondary" data-action="suggest-open" data-zone="${esc(zone)}">${tr`✦ ¿Qué planto aquí?`}</button>
     </form>`);
 }
 function saveZoneInfo(form) {
@@ -798,7 +802,7 @@ function saveZoneInfo(form) {
 function autoHint(p, season) {
   const next = SEASONS[(SEASONS.indexOf(season) + 1) % 4];
   const every = intervalFor(p, "water", next);
-  return every ? ` · en ${SEASON_LABEL[next].toLowerCase()}, cada ${every}` : "";
+  return every ? ` ${tr`· en ${SEASON_LABEL[next].toLowerCase()}, cada ${every}`}` : "";
 }
 
 // ---------- Sync («clave del jardín», see sync.js) ----------
@@ -850,39 +854,39 @@ function applyRemote(remote) {
 }
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? "ahora mismo" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`;
+  return m < 1 ? tr`ahora mismo` : m < 60 ? tr`hace ${m} min` : m < 1440 ? tr`hace ${Math.round(m / 60)} h` : tr`hace ${Math.round(m / 1440)} días`;
 };
 function syncSheet(message = null, enterKey = false) {
   const key = syncKey();
   if (!key) {
     openSheet(`<div id="syncSheet"></div>
-      <div class="sheet-head"><h2>Sincronizar</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-      <p>Guarda tu jardín en el servidor de Florvia para tenerlo igual en varios móviles o compartirlo con otra persona.</p>
-      <p class="muted small">Tu jardín tendrá una clave secreta: quien la tenga puede verlo y editarlo. No hace falta crear cuenta.</p>
+      <div class="sheet-head"><h2>${tr`Sincronizar`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+      <p>${tr`Guarda tu jardín en el servidor de Florvia para tenerlo igual en varios móviles o compartirlo con otra persona.`}</p>
+      <p class="muted small">${tr`Tu jardín tendrá una clave secreta: quien la tenga puede verlo y editarlo. No hace falta crear cuenta.`}</p>
       ${message ? `<p class="ai-status warn">${esc(message)}</p>` : ""}
-      ${needsEmail() && !enterKey ? `<button class="btn block" data-action="email-open">${ICONS.mail}Usar mi email</button><p class="muted small">Con tu email recuperas tu jardín en cualquier móvil, sin apuntar la clave.</p>` : ""}
+      ${needsEmail() && !enterKey ? `<button class="btn block" data-action="email-open">${ICONS.mail}${tr`Usar mi email`}</button><p class="muted small">${tr`Con tu email recuperas tu jardín en cualquier móvil, sin apuntar la clave.`}</p>` : ""}
       ${enterKey ? `<input id="syncKeyInput" class="big-input key-input" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-        <button class="btn block" data-action="sync-enter-key">Continuar</button>`
-        : `<button class="btn block" data-action="sync-on">Activar sincronización</button>
-        <button class="btn block secondary" data-action="sync-have-key">Ya tengo una clave</button>`}`);
+        <button class="btn block" data-action="sync-enter-key">${tr`Continuar`}</button>`
+        : `<button class="btn block" data-action="sync-on">${tr`Activar sincronización`}</button>
+        <button class="btn block secondary" data-action="sync-have-key">${tr`Ya tengo una clave`}</button>`}`);
     if (enterKey) setTimeout(() => $("syncKeyInput")?.focus(), 50);
     return;
   }
   const n = state.data.plants.length;
   openSheet(`<div id="syncSheet"></div>
-    <div class="sheet-head"><h2>Sincronizar</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <section class="card"><div class="sync-status ${syncStatus.error ? "warn" : ""}"><span class="dot"></span>${syncStatus.error ? "No se ha podido sincronizar: se reintentará" : syncStatus.at ? `Sincronizado ${ago(syncStatus.at)}` : "Sincronizando…"}</div>
-      <p class="muted small">${n === 1 ? "1 planta" : `${n} plantas`}${syncStatus.devices ? ` · ${syncStatus.devices === 1 ? "1 dispositivo" : `${syncStatus.devices} dispositivos`}` : ""}</p></section>
+    <div class="sheet-head"><h2>${tr`Sincronizar`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <section class="card"><div class="sync-status ${syncStatus.error ? "warn" : ""}"><span class="dot"></span>${syncStatus.error ? tr`No se ha podido sincronizar: se reintentará` : syncStatus.at ? tr`Sincronizado ${ago(syncStatus.at)}` : tr`Sincronizando…`}</div>
+      <p class="muted small">${n === 1 ? tr`1 planta` : tr`${n} plantas`}${syncStatus.devices ? ` · ${syncStatus.devices === 1 ? tr`1 dispositivo` : tr`${syncStatus.devices} dispositivos`}` : ""}</p></section>
     ${message ? `<p class="ai-status ok">${esc(message)}</p>` : ""}
-    <button class="btn secondary block" data-action="open-light">Abrir Terraza</button>
-    <p class="muted small">En Terraza puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.</p>
-    <div class="group-title">Clave del jardín</div>
+    <button class="btn secondary block" data-action="open-light">${tr`Abrir Terraza`}</button>
+    <p class="muted small">${tr`En Terraza puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.`}</p>
+    <div class="group-title">${tr`Clave del jardín`}</div>
     <div class="sync-key">${formatKey(key)}</div>
     <div class="sync-qr" id="syncQr"></div>
-    <div class="two-btns"><button class="btn secondary" data-action="sync-copy">Copiar clave</button><button class="btn" data-action="sync-share">Compartir enlace</button></div>
-    <p class="muted small">Para tenerlo en otro móvil o compartirlo: abre el enlace allí, escanea el QR con la cámara o escribe la clave en «Ya tengo una clave».</p>
-    ${needsEmail() ? `<div class="group-title">Tu email</div><button class="btn block secondary" data-action="email-open">${ICONS.mail}Poner mi email</button><p class="muted small">Así recuperas este jardín en otro móvil sin la clave.</p>` : ""}
-    <button class="btn block danger-text" data-action="sync-off">Dejar de sincronizar en este móvil</button>`);
+    <div class="two-btns"><button class="btn secondary" data-action="sync-copy">${tr`Copiar clave`}</button><button class="btn" data-action="sync-share">${tr`Compartir enlace`}</button></div>
+    <p class="muted small">${tr`Para tenerlo en otro móvil o compartirlo: abre el enlace allí, escanea el QR con la cámara o escribe la clave en «Ya tengo una clave».`}</p>
+    ${needsEmail() ? `<div class="group-title">${tr`Tu email`}</div><button class="btn block secondary" data-action="email-open">${ICONS.mail}${tr`Poner mi email`}</button><p class="muted small">${tr`Así recuperas este jardín en otro móvil sin la clave.`}</p>` : ""}
+    <button class="btn block danger-text" data-action="sync-off">${tr`Dejar de sincronizar en este móvil`}</button>`);
   drawQr(gardenLink(key));
 }
 function activateSync(key) {
@@ -913,41 +917,41 @@ function openEmail(why) {
 }
 function mailSheet() {
   const m = mail;
-  const head = (title) => `<div class="sheet-head"><h2>${title}</h2><button type="button" class="btn small secondary" data-action="close">${m.why === "save" ? "Cancelar" : "Cerrar"}</button></div>`;
+  const head = (title) => `<div class="sheet-head"><h2>${title}</h2><button type="button" class="btn small secondary" data-action="close">${m.why === "save" ? tr`Cancelar` : tr`Cerrar`}</button></div>`;
   const error = m.error ? `<p class="ai-status warn" role="alert">${esc(m.error)}</p>` : "";
   if (m.step === "code") {
-    openSheet(`${head("Escribe el código")}
-      <form id="codeForm" class="mail-form" novalidate><p>Te lo hemos enviado a <b class="mail-to">${esc(m.email)}</b></p>
-      <input name="code" class="big-input code-digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Código de 6 cifras" />
-      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? "Comprobando…" : m.why === "back" ? "Abrir mi jardín" : "Guardar mi jardín"}</button>
-      <div class="fp-links"><button type="button" class="link-btn" data-action="email-again" ${m.busy ? "disabled" : ""}>Enviar otro código</button><button type="button" class="link-btn" data-action="email-change" ${m.busy ? "disabled" : ""}>Cambiar el email</button></div>
-      <p class="muted small">Dura 10 minutos. ¿No llega? Mira en correo no deseado.</p></form>`, "email");
+    openSheet(`${head(tr`Escribe el código`)}
+      <form id="codeForm" class="mail-form" novalidate><p>${tr`Te lo hemos enviado a`} <b class="mail-to">${esc(m.email)}</b></p>
+      <input name="code" class="big-input code-digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="${tr`Código de 6 cifras`}" />
+      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? tr`Comprobando…` : m.why === "back" ? tr`Abrir mi jardín` : tr`Guardar mi jardín`}</button>
+      <div class="fp-links"><button type="button" class="link-btn" data-action="email-again" ${m.busy ? "disabled" : ""}>${tr`Enviar otro código`}</button><button type="button" class="link-btn" data-action="email-change" ${m.busy ? "disabled" : ""}>${tr`Cambiar el email`}</button></div>
+      <p class="muted small">${tr`Dura 10 minutos. ¿No llega? Mira en correo no deseado.`}</p></form>`, "email");
   } else {
-    const title = m.why === "back" ? "Volver a mi jardín" : m.why === "add" ? "Tu email" : m.name ? `Guarda tu ${esc(m.name.toLowerCase())}` : "Guarda tu planta";
-    const text = m.why === "back" ? "Pon el email con el que lo guardaste. Te enviamos un código y tus plantas vuelven a este móvil."
-      : "Pon tu email y tu jardín quedará guardado. Si cambias de móvil, lo recuperas con él. Sin contraseña.";
+    const title = m.why === "back" ? tr`Volver a mi jardín` : m.why === "add" ? tr`Tu email` : m.name ? tr`Guarda tu ${esc(m.name.toLowerCase())}` : tr`Guarda tu planta`;
+    const text = m.why === "back" ? tr`Pon el email con el que lo guardaste. Te enviamos un código y tus plantas vuelven a este móvil.`
+      : tr`Pon tu email y tu jardín quedará guardado. Si cambias de móvil, lo recuperas con él. Sin contraseña.`;
     openSheet(`${head(title)}
       <form id="mailForm" class="mail-form" novalidate><p>${text}</p>
-      <input name="email" type="email" class="big-input" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" placeholder="tu@email.com" aria-label="Tu email" value="${esc(m.email)}" />
-      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? "Enviando…" : "Enviarme el código"}</button>
-      ${m.why === "save" ? `<button type="button" class="btn block secondary" data-action="${emailMode === "optional" ? "email-skip" : "close"}">${emailMode === "optional" ? "Guardar sin email" : "Seguir mirando sin guardar"}</button>` : ""}
-      ${m.why === "back" ? `<div class="fp-links"><button type="button" class="link-btn" data-action="sync-have-key">Tengo la clave del jardín</button></div>` : ""}
-      <p class="muted small">Usamos tu email para guardar y devolverte tu jardín, y para saber quién usa Florvia. No enviamos publicidad. <a href="https://florvia.app/privacidad/" target="_blank" rel="noopener">Privacidad</a></p></form>`, "email");
+      <input name="email" type="email" class="big-input" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" placeholder="${tr`tu@email.com`}" aria-label="${tr`Tu email`}" value="${esc(m.email)}" />
+      ${error}<button class="btn block" type="submit" ${m.busy ? "disabled" : ""}>${m.busy ? tr`Enviando…` : tr`Enviarme el código`}</button>
+      ${m.why === "save" ? `<button type="button" class="btn block secondary" data-action="${emailMode === "optional" ? "email-skip" : "close"}">${emailMode === "optional" ? tr`Guardar sin email` : tr`Seguir mirando sin guardar`}</button>` : ""}
+      ${m.why === "back" ? `<div class="fp-links"><button type="button" class="link-btn" data-action="sync-have-key">${tr`Tengo la clave del jardín`}</button></div>` : ""}
+      <p class="muted small">${tr`Usamos tu email para guardar y devolverte tu jardín, y para saber quién usa Florvia. No enviamos publicidad. <a href="https://florvia.app/privacidad/" target="_blank" rel="noopener">Privacidad</a>`}</p></form>`, "email");
   }
   if (!m.busy) setTimeout(() => (mail === m ? sheet.querySelector(".mail-form input")?.focus() : null), 50);
 }
 async function mailPost(path, body) {
-  const res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang(), ...body }), signal: AbortSignal.timeout(20000) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`api:${out.error ?? (res.status >= 500 ? "later" : "x")}`);
   return out;
 }
-const NO_NET = "No hay conexión. Comprueba internet y prueba otra vez.";
+const NO_NET = tr`No hay conexión. Comprueba internet y prueba otra vez.`;
 async function sendCode(email) {
   const m = mail;
   if (!m || m.busy) return;
   Object.assign(m, { email: email.trim(), error: "" });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m.email)) { m.error = "Revisa el email: parece que falta algo."; return mailSheet(); }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m.email)) { m.error = tr`Revisa el email: parece que falta algo.`; return mailSheet(); }
   m.busy = true;
   mailSheet();
   try {
@@ -962,9 +966,9 @@ async function sendCode(email) {
       track("email_later");
       mail = null;
       m.resume();
-      return toast("Guardada en este móvil. Otro día te pediremos el email.");
+      return toast(tr`Guardada en este móvil. Otro día te pediremos el email.`);
     }
-    m.error = code === "email" ? "Revisa el email: parece que falta algo." : code === "wait" ? "Ya te hemos enviado varios códigos. Mira en correo no deseado o espera una hora." : code ? "Ahora no podemos enviar el código. Prueba más tarde." : NO_NET;
+    m.error = code === "email" ? tr`Revisa el email: parece que falta algo.` : code === "wait" ? tr`Ya te hemos enviado varios códigos. Mira en correo no deseado o espera una hora.` : code ? tr`Ahora no podemos enviar el código. Prueba más tarde.` : NO_NET;
   }
   m.busy = false;
   if (mail === m) mailSheet();
@@ -974,14 +978,14 @@ async function checkCode(typed) {
   if (!m || m.busy) return;
   const code = String(typed).replace(/\D/g, "");
   m.error = "";
-  if (code.length !== 6) { m.error = "Son 6 cifras."; return mailSheet(); }
+  if (code.length !== 6) { m.error = tr`Son 6 cifras.`; return mailSheet(); }
   m.busy = true;
   mailSheet();
   let out;
   try { out = await mailPost("/email/verify", { email: m.email, code, key: syncKey() ?? newKey(), old: m.why === "add" ? myEmail() : "" }); }
   catch (err) {
     const why = err.message.startsWith("api:") ? err.message.slice(4) : "";
-    m.error = why === "code" ? "Ese código no es. Revísalo y prueba otra vez." : why === "expired" ? "Ese código ya no vale. Pide otro." : why ? "No se ha podido comprobar. Prueba otra vez." : NO_NET;
+    m.error = why === "code" ? tr`Ese código no es. Revísalo y prueba otra vez.` : why === "expired" ? tr`Ese código ya no vale. Pide otro.` : why ? tr`No se ha podido comprobar. Prueba otra vez.` : NO_NET;
     m.busy = false;
     return mail === m ? mailSheet() : undefined;
   }
@@ -1000,7 +1004,7 @@ async function emailProven(out, m) {
   store.set("mj_email", out.email);
   render();
   pushNow();
-  emailDone(done, m.why === "back" && !state.data.plants.length ? "Con ese email no había ningún jardín. Ya puedes empezar el tuyo" : "Email guardado");
+  emailDone(done, m.why === "back" && !state.data.plants.length ? tr`Con ese email no había ningún jardín. Ya puedes empezar el tuyo` : tr`Email guardado`);
 }
 function emailDone(done, text) {
   store.set("mj_email_later", "");
@@ -1018,15 +1022,15 @@ async function movePlan() {
   loadMe();
 }
 function emailInfoSheet() {
-  openSheet(`<div class="sheet-head"><h2>Tu email</h2><button type="button" class="btn small secondary" data-action="close">Cerrar</button></div>
-    <section class="card"><b class="mail-to">${esc(myEmail())}</b><p class="muted small">Tu jardín está unido a este email. En otro móvil, pulsa «Ya tengo un jardín», escríbelo y tus plantas aparecen.</p></section>
-    <button type="button" class="btn block secondary" data-action="email-new">Cambiarlo por otro</button>
-    <p class="muted small">Para quitarlo del todo: Ajustes → «Borrar mis datos del servidor».</p>`, "email");
+  openSheet(`<div class="sheet-head"><h2>${tr`Tu email`}</h2><button type="button" class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <section class="card"><b class="mail-to">${esc(myEmail())}</b><p class="muted small">${tr`Tu jardín está unido a este email. En otro móvil, pulsa «Ya tengo un jardín», escríbelo y tus plantas aparecen.`}</p></section>
+    <button type="button" class="btn block secondary" data-action="email-new">${tr`Cambiarlo por otro`}</button>
+    <p class="muted small">${tr`Para quitarlo del todo: Ajustes → «Borrar mis datos del servidor».`}</p>`, "email");
 }
 // The link in the email. It asks for a tap because mail filters open links by themselves, and the link works only once.
 function linkSheet(token) {
-  openSheet(`<div class="sheet-head"><h2>Tu jardín</h2><button type="button" class="btn small secondary" data-action="close">Cerrar</button></div>
-    <p>Vas a abrir tu jardín en este navegador.</p><div class="sheet-actions"><button type="button" class="btn block" data-action="email-link" data-token="${esc(token)}">Abrir mi jardín</button></div>`, "email");
+  openSheet(`<div class="sheet-head"><h2>${tr`Tu jardín`}</h2><button type="button" class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <p>${tr`Vas a abrir tu jardín en este navegador.`}</p><div class="sheet-actions"><button type="button" class="btn block" data-action="email-link" data-token="${esc(token)}">${tr`Abrir mi jardín`}</button></div>`, "email");
 }
 
 // QR code drawn by qrcode-generator (our own copy in vendor/, loaded on first use).
@@ -1034,7 +1038,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230d";
+      sc.src = "vendor/qrcode.min.js?v=20261230j";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -1050,26 +1054,26 @@ async function drawQr(text) {
 let joinRemote = null;
 async function joinSheet(key) {
   if (joinVia !== "email") joinEmail = null;
-  const title = joinVia === "email" ? "Tu jardín" : "Unirte a un jardín";
-  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cancelar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Buscando el jardín…</div>`);
+  const title = joinVia === "email" ? tr`Tu jardín` : tr`Unirte a un jardín`;
+  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">${tr`Cancelar`}</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Buscando el jardín…`}</div>`);
   try { joinRemote = await fetchGarden(API, key); } catch { joinRemote = undefined; }
   if (joinVia === "email") {
-    if (joinRemote === undefined) return openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-      <p class="ai-status warn">Tu email está bien, pero no se ha podido traer el jardín. Comprueba la conexión.</p><div class="sheet-actions"><button class="btn block" data-action="email-join" data-key="${key}">Probar otra vez</button></div>`, "email");
+    if (joinRemote === undefined) return openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+      <p class="ai-status warn">${tr`Tu email está bien, pero no se ha podido traer el jardín. Comprueba la conexión.`}</p><div class="sheet-actions"><button class="btn block" data-action="email-join" data-key="${key}">${tr`Probar otra vez`}</button></div>`, "email");
     joinRemote ??= { plants: [], log: [] }; // the email was tied to a garden that never got to be uploaded
     if (!state.data.plants.length || !joinRemote.plants.length) return actions["sync-join"]({ key }); // nothing to choose
   }
-  if (joinRemote === undefined) return syncSheet("No se ha podido conectar. Prueba otra vez.", true);
-  if (joinRemote === null) return syncSheet("No hay ningún jardín con esa clave.", true);
+  if (joinRemote === undefined) return syncSheet(tr`No se ha podido conectar. Prueba otra vez.`, true);
+  if (joinRemote === null) return syncSheet(tr`No hay ningún jardín con esa clave.`, true);
   const names = joinRemote.plants.map(plantLabel);
   const local = state.data.plants.length;
-  const shared = joinVia === "email" ? "de tu email" : "compartido";
-  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">Cancelar</button></div>
-    <section class="card"><b>Jardín con ${names.length === 1 ? "1 planta" : `${names.length} plantas`}</b><p class="muted small">${esc(names.slice(0, 6).join(", "))}${names.length > 6 ? "…" : ""}${joinRemote.updatedAt ? ` · actualizado ${ago(joinRemote.updatedAt)}` : ""}</p></section>
-    ${local ? `<p>Este móvil ya tiene ${local === 1 ? "1 planta" : `${local} plantas`}. ¿Qué hacemos con ${local === 1 ? "ella" : "ellas"}?</p>
-      <label class="join-opt"><input type="radio" name="joinMode" checked /><span><b>${local === 1 ? "Juntarla" : "Juntarlas"} con el jardín</b><small>${local === 1 ? "Se añade" : "Se añaden"} al jardín ${shared}.</small></span></label>
-      <label class="join-opt"><input type="radio" name="joinMode" id="joinReplace" /><span><b>Usar solo el jardín ${shared}</b><small>${local === 1 ? "Se quita la" : "Se quitan las"} de este móvil (antes se guarda una copia).</small></span></label>` : ""}
-    <div class="sheet-actions"><button class="btn block" data-action="sync-join" data-key="${key}">${joinVia === "email" ? "Continuar" : "Unirme"}</button></div>`, joinVia === "email" ? "email" : "");
+  const shared = joinVia === "email" ? tr`de tu email` : tr`compartido`;
+  openSheet(`<div class="sheet-head"><h2>${title}</h2><button class="btn small secondary" data-action="close">${tr`Cancelar`}</button></div>
+    <section class="card"><b>${tr`Jardín con ${names.length === 1 ? tr`1 planta` : tr`${names.length} plantas`}`}</b><p class="muted small">${esc(names.slice(0, 6).join(", "))}${names.length > 6 ? "…" : ""}${joinRemote.updatedAt ? ` ${tr`· actualizado ${ago(joinRemote.updatedAt)}`}` : ""}</p></section>
+    ${local ? `<p>${tr`Este móvil ya tiene ${local === 1 ? tr`1 planta` : tr`${local} plantas`}. ¿Qué hacemos con ${local === 1 ? tr`ella` : tr`ellas`}?`}</p>
+      <label class="join-opt"><input type="radio" name="joinMode" checked /><span><b>${tr`${local === 1 ? tr`Juntarla` : tr`Juntarlas`} con el jardín`}</b><small>${tr`${local === 1 ? tr`Se añade` : tr`Se añaden`} al jardín ${shared}.`}</small></span></label>
+      <label class="join-opt"><input type="radio" name="joinMode" id="joinReplace" /><span><b>${tr`Usar solo el jardín ${shared}`}</b><small>${tr`${local === 1 ? tr`Se quita la` : tr`Se quitan las`} de este móvil (antes se guarda una copia).`}</small></span></label>` : ""}
+    <div class="sheet-actions"><button class="btn block" data-action="sync-join" data-key="${key}">${joinVia === "email" ? tr`Continuar` : tr`Unirme`}</button></div>`, joinVia === "email" ? "email" : "");
 }
 
 // ---------- Daily push («Aviso diario», sent by the Worker at 08:00 from the synced garden) ----------
@@ -1081,7 +1085,7 @@ async function subscribePush() {
   const loc = here();
   const res = await fetch(`${API}/push/subscribe`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sub: sub.toJSON(), key: syncKey(), lat: loc.lat, lon: loc.lon }),
+    body: JSON.stringify({ lang: lang(), sub: sub.toJSON(), key: syncKey(), lat: loc.lat, lon: loc.lon }),
   });
   if (!res.ok) throw new Error(`servidor ${res.status}`);
 }
@@ -1089,47 +1093,47 @@ async function subscribeApns() {
   const loc = here();
   const res = await fetch(`${API}/push/apns`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: nativeToken(), key: syncKey(), env: apnsEnv, lat: loc.lat, lon: loc.lon }),
+    body: JSON.stringify({ lang: lang(), token: nativeToken(), key: syncKey(), env: apnsEnv, lat: loc.lat, lon: loc.lon }),
   });
   if (!res.ok) throw new Error(`servidor ${res.status}`);
 }
 function pushSheet(message = null) {
   const on = store.get("mj_push", false);
   // Without a place the server would use Madrid's weather: it is asked first, and to those who turned the push on before this was asked.
-  const where = state.loc ? "" : locationCard(on ? "Ahora el aviso usa el tiempo de Madrid. Elige tu ubicación para que acierte con la lluvia, el calor y las heladas." : "El aviso depende de la lluvia, el calor y las heladas de tu zona. Elige tu ubicación para activarlo.", "push");
+  const where = state.loc ? "" : locationCard(on ? tr`Ahora el aviso usa el tiempo de Madrid. Elige tu ubicación para que acierte con la lluvia, el calor y las heladas.` : tr`El aviso depende de la lluvia, el calor y las heladas de tu zona. Elige tu ubicación para activarlo.`, "push");
   if (isNative) {
     const token = nativeToken();
-    openSheet(`<div class="sheet-head"><h2>Aviso diario</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-      <p>Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.</p>
+    openSheet(`<div class="sheet-head"><h2>${tr`Aviso diario`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+      <p>${tr`Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.`}</p>
       ${message ? `<p class="ai-status ${/No |Sin |Error|error/.test(message) ? "warn" : "ok"}">${esc(message)}</p>` : ""}
       ${where}
-      ${on && token ? `<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">${state.loc ? `Para ${esc(state.loc.name)}. ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
-        <button class="btn block secondary" data-action="push-test">Enviar un aviso de prueba</button>
-        <button class="btn block danger-text" data-action="push-off">Desactivar el aviso</button>`
-      : where ? "" : `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
-        <button class="btn block" data-action="push-on">Activar aviso diario</button>`}
-      ${apnsEnv === "sandbox" ? `<p class="muted small">Entorno de pruebas: con la app de TestFlight el aviso puede no llegar.</p>` : ""}`);
+      ${on && token ? `<section class="card"><div class="sync-status"><span class="dot"></span>${tr`Activado · cada día a las 8:00`}</div><p class="muted small">${tr`${state.loc ? `${tr`Para ${esc(state.loc.name)}.`} ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.`}</p></section>
+        <button class="btn block secondary" data-action="push-test">${tr`Enviar un aviso de prueba`}</button>
+        <button class="btn block danger-text" data-action="push-off">${tr`Desactivar el aviso`}</button>`
+      : where ? "" : `${syncKey() ? "" : `<p class="muted small">${tr`Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).`}</p>`}
+        <button class="btn block" data-action="push-on">${tr`Activar aviso diario`}</button>`}
+      ${apnsEnv === "sandbox" ? `<p class="muted small">${tr`Entorno de pruebas: con la app de TestFlight el aviso puede no llegar.`}</p>` : ""}`);
     return;
   }
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  openSheet(`<div class="sheet-head"><h2>Aviso diario</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <p>Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.</p>
+  openSheet(`<div class="sheet-head"><h2>${tr`Aviso diario`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <p>${tr`Cada mañana a las 8:00, un aviso con lo que toca hoy (regar, abonar) y los avisos del tiempo (helada, calor, viento). Si no hay nada, no llega nada.`}</p>
     ${message ? `<p class="ai-status ${/No |Sin /.test(message) ? "warn" : "ok"}">${esc(message)}</p>` : ""}
-    ${!supported || (ios && !standalone) ? `<p class="ai-status warn">${ios ? "En iPhone, los avisos solo funcionan con la app instalada: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono." : "Este navegador no admite avisos."}</p>`
-      : on ? `${where}<section class="card"><div class="sync-status"><span class="dot"></span>Activado · cada día a las 8:00</div><p class="muted small">${state.loc ? `Para ${esc(state.loc.name)}. ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.</p></section>
-        <button class="btn block secondary" data-action="push-test">Enviar un aviso de prueba</button>
-        <button class="btn block danger-text" data-action="push-off">Desactivar el aviso</button>`
-      : where || `${syncKey() ? "" : `<p class="muted small">Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).</p>`}
-        <button class="btn block" data-action="push-on">Activar aviso diario</button>`}`);
+    ${!supported || (ios && !standalone) ? `<p class="ai-status warn">${ios ? tr`En iPhone, los avisos solo funcionan con la app instalada: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono.` : tr`Este navegador no admite avisos.`}</p>`
+      : on ? `${where}<section class="card"><div class="sync-status"><span class="dot"></span>${tr`Activado · cada día a las 8:00`}</div><p class="muted small">${tr`${state.loc ? `${tr`Para ${esc(state.loc.name)}.`} ` : ""}Usa el jardín sincronizado, así que incluye lo que hagan los demás móviles.`}</p></section>
+        <button class="btn block secondary" data-action="push-test">${tr`Enviar un aviso de prueba`}</button>
+        <button class="btn block danger-text" data-action="push-off">${tr`Desactivar el aviso`}</button>`
+      : where || `${syncKey() ? "" : `<p class="muted small">${tr`Para avisarte con la app cerrada, el servidor tiene que conocer tus plantas: se activará también la sincronización (Ajustes → Sincronizar).`}</p>`}
+        <button class="btn block" data-action="push-on">${tr`Activar aviso diario`}</button>`}`);
 }
 
 // ---------- Sharing (read-only copies; see the Worker's /share) ----------
 // A fixed copy of a garden or of an explored plant, with a link that expires in 90 days. Nothing can be
 // edited from it and nothing asks the AI. Notes, history and exact location never leave the phone.
 const SHARE_PLANT_KEYS = ["name", "nick", "species", "zone", "photo", "refPhoto", "seasons", "tips", "feedTypes", "frostSensitive", "minTemp", "sunNeed", "sunSensitive", "sun", "rainReaches", "inPot", "indoor", "autoWater", "size", "info"];
-const shareLink = (kind, id) => `${appUrl()}#${kind === "garden" ? "ver" : "planta"}=${id}`;
+const shareLink = (kind, id) => `${appUrl()}#${kind === "garden" ? "ver" : tr`planta`}=${id}`;
 async function createShare(body) {
   let res;
   try { res = await fetch(`${API}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) }); }
@@ -1139,11 +1143,11 @@ async function createShare(body) {
   store.set("mj_shares", [...store.get("mj_shares", []), { id: out.id, expires: out.expires }]); // so «Borrar mis datos» can remove them
   return out;
 }
-const shareErrorText = (err) => ({ too_big: "Pesa demasiado: quita alguna foto y prueba otra vez.", limit: "Has creado muchos enlaces hoy. Prueba mañana.", network: "Sin conexión. Prueba otra vez." }[err.message] ?? "No se ha podido crear el enlace.");
+const shareErrorText = (err) => ({ too_big: tr`Pesa demasiado: quita alguna foto y prueba otra vez.`, limit: tr`Has creado muchos enlaces hoy. Prueba mañana.`, network: tr`Sin conexión. Prueba otra vez.` }[err.message] ?? tr`No se ha podido crear el enlace.`);
 async function shareOut(url, text) {
   if (isNative || navigator.share) { await shareAny({ title: "Florvia", text, url }); return; }
   await navigator.clipboard?.writeText(url).catch(() => {});
-  toast("Enlace copiado");
+  toast(tr`Enlace copiado`);
 }
 function toast(text) {
   let t = $("toast");
@@ -1157,57 +1161,57 @@ function toast(text) {
 let gardenShare = null; // { link, expires } once created
 function shareGardenSheet(message = null, busy = false) {
   const n = state.data.plants.length;
-  openSheet(`<div class="sheet-head"><h2>Compartir mi jardín</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <p>Crea un enlace para que otra persona vea tus plantas: fotos, zonas y cuidados. <b>Solo ver</b>: no puede cambiar nada y no gasta IA.</p>
-    <ul class="id-tips"><li>Es una <b>copia de hoy</b>: si luego cambias algo, no se actualiza (crea otro enlace).</li><li>No incluye tus notas, el historial ni tu ubicación.</li><li>Caduca a los 90 días.</li></ul>
+  openSheet(`<div class="sheet-head"><h2>${tr`Compartir mi jardín`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <p>${tr`Crea un enlace para que otra persona vea tus plantas: fotos, zonas y cuidados. <b>Solo ver</b>: no puede cambiar nada y no gasta IA.`}</p>
+    <ul class="id-tips"><li>${tr`Es una <b>copia de hoy</b>: si luego cambias algo, no se actualiza (crea otro enlace).`}</li><li>${tr`No incluye tus notas, el historial ni tu ubicación.`}</li><li>${tr`Caduca a los 90 días.`}</li></ul>
     ${message ? `<p class="ai-status warn">${esc(message)}</p>` : ""}
     ${gardenShare ? `<input class="big-input key-input select-on-focus" readonly value="${esc(gardenShare.link)}" />
-      <p class="muted small">Copia del ${esc(fmtDate(localToday()))} · caduca el ${esc(fmtDate(new Date(gardenShare.expires).toISOString().slice(0, 10)))}</p>
-      <div class="two-btns"><button class="btn secondary" data-action="share-garden-copy">Copiar enlace</button><button class="btn" data-action="share-garden-send">Compartir</button></div>`
-      : n ? `<button class="btn block" data-action="share-garden-create" ${busy ? "disabled aria-busy=\"true\"" : ""}>${busy ? "Creando…" : `Crear enlace con mis ${n === 1 ? "planta" : `${n} plantas`}`}</button>` : `<p class="muted">Aún no tienes plantas que compartir.</p>`}`);
+      <p class="muted small">${tr`Copia del ${esc(fmtDate(localToday()))} · caduca el ${esc(fmtDate(new Date(gardenShare.expires).toISOString().slice(0, 10)))}`}</p>
+      <div class="two-btns"><button class="btn secondary" data-action="share-garden-copy">${tr`Copiar enlace`}</button><button class="btn" data-action="share-garden-send">${tr`Compartir`}</button></div>`
+      : n ? `<button class="btn block" data-action="share-garden-create" ${busy ? "disabled aria-busy=\"true\"" : ""}>${busy ? tr`Creando…` : tr`Crear enlace con mis ${n === 1 ? tr`planta` : tr`${n} plantas`}`}</button>` : `<p class="muted">${tr`Aún no tienes plantas que compartir.`}</p>`}`);
 }
 // What someone sees when they open a shared garden: the list, and each plant read-only.
 let viewing = null; // { plants, zoneSun, at, expires }
 const plantPills = (p) => [
-  p.frostSensitive ? ["snow", "Sensible a heladas"] : null,
-  p.sunNeed ? [LIGHT_ICON[p.sunSensitive ? "shade" : p.sunNeed], p.sunSensitive ? "Sensible al sol directo" : `Pide ${SUN_NEED_LABEL[p.sunNeed]}`] : null,
-  isIndoor(p) ? ["home", "Dentro de casa"] : null,
-  [p.inPot ? "pot" : "ground", p.inPot ? "Maceta" : "Suelo"],
-  isIndoor(p) ? null : [p.rainReaches ? "rain" : "umbrella", p.rainReaches ? "Le llega la lluvia" : "A cubierto"],
-  p.autoWater ? ["drip", "Riego automático"] : null,
-  p.size ? ["sprout", `Tamaño ${(SIZE_LABEL[p.size] ?? "").toLowerCase()}`] : null,
+  p.frostSensitive ? ["snow", tr`Sensible a heladas`] : null,
+  p.sunNeed ? [LIGHT_ICON[p.sunSensitive ? "shade" : p.sunNeed], p.sunSensitive ? tr`Sensible al sol directo` : tr`Pide ${SUN_NEED_LABEL[p.sunNeed]}`] : null,
+  isIndoor(p) ? ["home", tr`Dentro de casa`] : null,
+  [p.inPot ? "pot" : "ground", p.inPot ? tr`Maceta` : tr`Suelo`],
+  isIndoor(p) ? null : [p.rainReaches ? "rain" : "umbrella", p.rainReaches ? tr`Le llega la lluvia` : tr`A cubierto`],
+  p.autoWater ? ["drip", tr`Riego automático`] : null,
+  p.size ? ["sprout", tr`Tamaño ${(SIZE_LABEL[p.size] ?? "").toLowerCase()}`] : null,
 ].filter(Boolean);
 function viewGardenSheet() {
   const v = viewing;
-  const zones = [...new Set(v.plants.map((p) => p.zone || "Sin zona"))].sort((a, b) => a.localeCompare(b, "es"));
-  openSheet(`<div class="sheet-head"><h2>Jardín compartido</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <p class="muted small">Copia del ${esc(fmtDate(new Date(v.at).toISOString().slice(0, 10)))}. Solo para ver: no se actualiza.</p>
+  const zones = [...new Set(v.plants.map((p) => p.zone || tr`Sin zona`))].sort((a, b) => a.localeCompare(b, "es"));
+  openSheet(`<div class="sheet-head"><h2>${tr`Jardín compartido`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <p class="muted small">${tr`Copia del ${esc(fmtDate(new Date(v.at).toISOString().slice(0, 10)))}. Solo para ver: no se actualiza.`}</p>
     ${zones.map((zone) => {
-      const sun = v.zoneSun[zone === "Sin zona" ? "" : zone];
-      return `<div class="zone-title">${esc(zone)} · ${v.plants.filter((p) => (p.zone || "Sin zona") === zone).length}${sun ? `<span class="zone-auto">${ICONS[LIGHT_ICON[sun]]}${SUN_LABEL[sun]}</span>` : ""}</div><section class="card list-card">${v.plants.map((p, i) => ({ p, i })).filter(({ p }) => (p.zone || "Sin zona") === zone).map(({ p, i }) =>
+      const sun = v.zoneSun[zone === tr`Sin zona` ? "" : zone];
+      return `<div class="zone-title">${esc(zone)} · ${v.plants.filter((p) => (p.zone || tr`Sin zona`) === zone).length}${sun ? `<span class="zone-auto">${ICONS[LIGHT_ICON[sun]]}${SUN_LABEL[sun]}</span>` : ""}</div><section class="card list-card">${v.plants.map((p, i) => ({ p, i })).filter(({ p }) => (p.zone || tr`Sin zona`) === zone).map(({ p, i }) =>
         `<button class="p-row" data-action="view-plant" data-i="${i}">${thumb(p, "thumb p-thumb")}<div class="body"><div class="p-name">${esc(plantLabel(p))}</div>${p.species ? `<div class="p-sp">${esc(p.species)}</div>` : ""}</div>${traits(p)}<span class="chev">${ICONS.chevron}</span></button>`).join("")}</section>`;
     }).join("")}
-    <p class="muted small">¿Te gusta? Cierra esto y pulsa + para empezar el tuyo.</p>`, "shared");
+    <p class="muted small">${tr`¿Te gusta? Cierra esto y pulsa + para empezar el tuyo.`}</p>`, "shared");
 }
 function viewPlantSheet(i) {
   const p = viewing.plants[i];
   if (!p) return viewGardenSheet();
   const season = seasonOf(localToday(), here().lat);
   const hero = p.photo || p.refPhoto?.url;
-  openSheet(`<div class="sheet-head"><h2>${esc(plantLabel(p))}</h2><div class="row"><button class="btn small secondary" data-action="view-back">Atrás</button><button class="btn small secondary" data-action="close">Cerrar</button></div></div>
-    ${hero ? `<img class="hero-photo" src="${esc(hero)}" alt="" />${!p.photo && p.refPhoto ? `<small class="hero-credit">Foto de referencia: ${esc(p.refPhoto.credit)}</small>` : ""}` : ""}
+  openSheet(`<div class="sheet-head"><h2>${esc(plantLabel(p))}</h2><div class="row"><button class="btn small secondary" data-action="view-back">${tr`Atrás`}</button><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div></div>
+    ${hero ? `<img class="hero-photo" src="${esc(hero)}" alt="" />${!p.photo && p.refPhoto ? `<small class="hero-credit">${tr`Foto de referencia: ${esc(p.refPhoto.credit)}`}</small>` : ""}` : ""}
     ${p.species || p.zone ? `<p class="muted">${p.nick ? `${esc(p.name)} · ` : ""}${p.species ? `<em>${esc(p.species)}</em>` : ""}${p.species && p.zone ? " · " : ""}${esc(p.zone ?? "")}</p>` : ""}
     <div class="traits">${plantPills(p).map(([icon, label]) => `<span class="trait">${ICONS[icon]}${esc(label)}</span>`).join("")}</div>
-    ${p.seasons ? `<section class="card"><div class="sec">Riego y abono por estación</div><div class="season-read"><span></span><span class="st-h">Regar cada</span><span class="st-h">Abonar cada</span>${seasonReadCells(p.seasons, season)}</div>
+    ${p.seasons ? `<section class="card"><div class="sec">${tr`Riego y abono por estación`}</div><div class="season-read"><span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>${seasonReadCells(p.seasons, season)}</div>
       ${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])}</span></div>` : ""}</section>` : ""}
     ${aboutCard(p)}`, "shared");
 }
 // Opens a link that came with #ver= (a garden) or #planta= (an explored plant).
 async function openShared(id) {
-  openSheet(`<div class="sheet-head"><h2>Compartido contigo</h2><button class="btn small secondary" data-action="close">Cerrar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Abriendo…</div>`);
+  openSheet(`<div class="sheet-head"><h2>${tr`Compartido contigo`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Abriendo…`}</div>`);
   let doc = null;
   try { const res = await fetch(`${API}/share/${id}`, { signal: AbortSignal.timeout(20000) }); if (res.ok) doc = await res.json(); } catch {}
-  if (!doc) return openSheet(`<div class="sheet-head"><h2>Compartido contigo</h2><button class="btn small secondary" data-action="close">Cerrar</button></div><p class="ai-status warn">Este enlace ha caducado o no existe. Pídele a quien te lo envió que cree otro.</p>`);
+  if (!doc) return openSheet(`<div class="sheet-head"><h2>${tr`Compartido contigo`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div><p class="ai-status warn">${tr`Este enlace ha caducado o no existe. Pídele a quien te lo envió que cree otro.`}</p>`);
   if (doc.kind === "garden") {
     viewing = { plants: doc.data.plants.map(scrubPlant), zoneSun: doc.data.zoneSun ?? {}, at: doc.at, expires: doc.expires };
     return viewGardenSheet();
@@ -1224,10 +1228,10 @@ async function openShared(id) {
 // Example plant sheets from the landing («Plantas populares» → «Verla en la app»): app/demo/<planta>.json (made by tools/make-demos.mjs from the
 // real AI answer for Madrid). Opens the same view as a shared plant, so visitors see what a sheet is like without spending any AI.
 async function openDemo(slug) {
-  openSheet(`<div class="sheet-head"><h2>Ejemplo de ficha</h2><button class="btn small secondary" data-action="close">Cerrar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Abriendo la ficha…</div>`);
+  openSheet(`<div class="sheet-head"><h2>${tr`Ejemplo de ficha`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Abriendo la ficha…`}</div>`);
   let doc = null;
   try { const res = await fetch(`demo/${slug}.json`, { signal: AbortSignal.timeout(15000) }); if (res.ok) doc = await res.json(); } catch {}
-  if (!doc?.care) return openSheet(`<div class="sheet-head"><h2>Ejemplo de ficha</h2><button class="btn small secondary" data-action="close">Cerrar</button></div><p class="ai-status warn">No se ha podido abrir este ejemplo. Prueba a buscar la planta en «Explorar».</p>`);
+  if (!doc?.care) return openSheet(`<div class="sheet-head"><h2>${tr`Ejemplo de ficha`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div><p class="ai-status warn">${tr`No se ha podido abrir este ejemplo. Prueba a buscar la planta en «Explorar».`}</p>`);
   const { care, calendar, refPhoto: ph, place } = doc;
   explore = {
     state: "done", name: care.commonName || care.species, query: null, photo: null, care, calendar: calendar ?? null, refPhoto: ph ?? null,
@@ -1245,58 +1249,69 @@ function moreView() {
   const row = (action, icon, color, label, value = "", chevron = true, disabled = false) =>
     `<button type="button" class="l-row" data-action="${action}" ${disabled ? "disabled" : ""}><span class="l-ico" style="background:${color}">${ICONS[icon]}</span><span class="l-label">${label}</span><span class="l-value">${value}${chevron ? `<span class="chev">${ICONS.chevron}</span>` : ""}</span></button>`;
   return `
-    <div class="group-title">General</div>
+    <div class="group-title">${tr`General`}</div>
     <section class="card list-card settings">
-      ${row("open-place", "pin", "#3b82f6", "Ubicación", esc(loc.name))}
-      ${emailMode !== "off" || myEmail() ? row("email-open", "mail", "#2f8f4e", "Tu email", myEmail() ? `<span class="l-email">${esc(myEmail())}</span>` : me?.email ? `<span class="ok">${ICONS.circleCheck}Guardado</span>` : "Sin poner") : ""}
-      ${row("open-sync", "sync", "#0a84ff", "Sincronizar", syncKey() ? `<span class="ok">${ICONS.circleCheck}Activada</span>` : "Desactivada")}
-      ${row("open-share", "share", "#0a84ff", "Compartir mi jardín", "Solo ver")}
-      ${row("delete-server", "x", "#c93b30", "Borrar mis datos del servidor", "", true)}
-      ${row("open-ai", "sparkle", "#7a56d6", "Asistente IA", aiOff() ? "Apagada" : aiOn ? `<span class="ok">${ICONS.circleCheck}Activado</span>` : "Sin activar")}
-      ${pending || upgrade ? row("open-upgrades", "refresh", "#c7771a", "Fichas por actualizar", pending ? `<span class="dot"></span>${pending}` : "Al día") : ""}
+      ${row("open-place", "pin", "#3b82f6", tr`Ubicación`, esc(loc.name))}
+      ${row("open-lang", "globe", "#6e6e73", lang() === "en" ? "Language · Idioma" : "Idioma · Language", LANGS[lang()])}
+      ${emailMode !== "off" || myEmail() ? row("email-open", "mail", "#2f8f4e", tr`Tu email`, myEmail() ? `<span class="l-email">${esc(myEmail())}</span>` : me?.email ? `<span class="ok">${ICONS.circleCheck}${tr`Guardado`}</span>` : tr`Sin poner`) : ""}
+      ${row("open-sync", "sync", "#0a84ff", tr`Sincronizar`, syncKey() ? `<span class="ok">${ICONS.circleCheck}${tr`Activada`}</span>` : tr`Desactivada`)}
+      ${row("open-share", "share", "#0a84ff", tr`Compartir mi jardín`, tr`Solo ver`)}
+      ${row("delete-server", "x", "#c93b30", tr`Borrar mis datos del servidor`, "", true)}
+      ${row("open-ai", "sparkle", "#7a56d6", tr`Asistente IA`, aiOff() ? tr`Apagada` : aiOn ? `<span class="ok">${ICONS.circleCheck}${tr`Activado`}</span>` : tr`Sin activar`)}
+      ${pending || upgrade ? row("open-upgrades", "refresh", "#c7771a", tr`Fichas por actualizar`, pending ? `<span class="dot"></span>${pending}` : tr`Al día`) : ""}
     </section>
     <div class="group-title">Florvia Premium</div>
-    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", "Plan", esc(planLabel()))}</section>
+    <section class="card list-card settings">${row("open-premium", "sparkle", "#7a56d6", tr`Plan`, esc(planLabel()))}</section>
     ${zoneDetailsCard()}
-    <div class="group-title">Avisos y calendario</div>
+    <div class="group-title">${tr`Avisos y calendario`}</div>
     <section class="card list-card settings">
-      ${row("open-push", "bell", "#c93b30", "Aviso diario", store.get("mj_push", false) && (!isNative || nativeToken()) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : "Desactivado")}
-      ${row("export-ics", "calendar", "#2f8f4e", "Exportar al calendario", "", true, !state.data.plants.length)}
+      ${row("open-push", "bell", "#c93b30", tr`Aviso diario`, store.get("mj_push", false) && (!isNative || nativeToken()) ? `<span class="ok">${ICONS.circleCheck}8:00</span>` : tr`Desactivado`)}
+      ${row("export-ics", "calendar", "#2f8f4e", tr`Exportar al calendario`, "", true, !state.data.plants.length)}
     </section>
-    <p class="group-foot">${standalone ? "" : "Para recibir avisos en el iPhone, instala la app: Compartir → «Añadir a pantalla de inicio». "}Los riegos y abonados se añaden a tu calendario como eventos que se repiten por estación; si cambias algo, vuelve a exportarlo.</p>
-    <div class="group-title">Ayuda</div>
-    <section class="card list-card settings">${row("open-feedback", "notes", "#3b82f6", "Enviar un comentario")}</section>
-    <div class="group-title">Datos</div>
+    <p class="group-foot">${tr`${standalone ? "" : `${tr`Para recibir avisos en el iPhone, instala la app: Compartir → «Añadir a pantalla de inicio».`} `}Los riegos y abonados se añaden a tu calendario como eventos que se repiten por estación; si cambias algo, vuelve a exportarlo.`}</p>
+    <div class="group-title">${tr`Ayuda`}</div>
+    <section class="card list-card settings">${row("open-feedback", "notes", "#3b82f6", tr`Enviar un comentario`)}</section>
+    <div class="group-title">${tr`Datos`}</div>
     <section class="card list-card settings">
-      ${row("export-json", "download", "#6e6e73", "Exportar copia")}
-      ${row("import-json", "upload", "#6e6e73", "Importar copia")}
+      ${row("export-json", "download", "#6e6e73", tr`Exportar copia`)}
+      ${row("import-json", "upload", "#6e6e73", tr`Importar copia`)}
     </section>
-    <p class="group-foot">${syncKey() ? "Tus plantas se guardan en este móvil y en el servidor de Florvia." : "Tus plantas se guardan solo en este móvil."} Exporta una copia de vez en cuando.${usageCode ? ` Código de uso: <b>${usageCode}</b>.` : ""}</p>
+    <p class="group-foot">${tr`${syncKey() ? tr`Tus plantas se guardan en este móvil y en el servidor de Florvia.` : tr`Tus plantas se guardan solo en este móvil.`} Exporta una copia de vez en cuando.${usageCode ? ` ${tr`Código de uso: <b>${usageCode}</b>.`}` : ""}`}</p>
     ${versionRow(row)}
     <input type="file" id="importFile" accept="application/json" hidden />`;
+}
+
+// The language: the phone's until one is chosen here (i18n.js). Every text is chosen while loading, so a change starts the app again.
+const LANGS = { es: "Español", en: "English" };
+function langSheet() {
+  openSheet(`
+    <div class="sheet-head"><h2>${tr`Idioma`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <section class="card list-card settings">${Object.entries(LANGS).map(([l, name]) =>
+      `<button type="button" class="l-row" data-action="lang-set" data-lang="${l}" lang="${l}" aria-pressed="${l === lang()}"><span class="l-label">${name}</span>${l === lang() ? `<span class="ok">${ICONS.check}</span>` : ""}</button>`).join("")}</section>
+    <p class="muted small">${tr`Las fichas y las notas que ya tienes guardadas se quedan en el idioma en que se crearon.`}</p>`);
 }
 
 // Sheets opened from Ajustes. They redraw on render() while open (saving the code, upgrade progress).
 function aiSheet() {
   openSheet(`
-    <div class="sheet-head"><h2>Asistente IA</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <p class="muted">Al añadir una planta, la IA propone sola sus cuidados por estación para tu zona; también puedes pedírselo desde Editar.${aiOpen ? " No hace falta código." : " Necesita tu código de acceso."}</p>
-    <button type="button" class="l-row switch-row" role="switch" aria-checked="${!aiOff()}" data-action="ai-toggle"><span class="l-label">Usar la IA en este móvil</span><span class="switch" aria-hidden="true"></span></button>
+    <div class="sheet-head"><h2>${tr`Asistente IA`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <p class="muted">${tr`Al añadir una planta, la IA propone sola sus cuidados por estación para tu zona; también puedes pedírselo desde Editar.${aiOpen ? ` ${tr`No hace falta código.`}` : ` ${tr`Necesita tu código de acceso.`}`}`}</p>
+    <button type="button" class="l-row switch-row" role="switch" aria-checked="${!aiOff()}" data-action="ai-toggle"><span class="l-label">${tr`Usar la IA en este móvil`}</span><span class="switch" aria-hidden="true"></span></button>
     ${isNative || aiOpen ? "" : `<form id="aiCodeForm" class="row">
-      <input type="text" name="code" class="code-input" placeholder="Código de acceso" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(store.get("mj_ai_code", ""))}" />
-      <button class="btn small" type="submit">Guardar</button>
+      <input type="text" name="code" class="code-input" placeholder="${tr`Código de acceso`}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(store.get("mj_ai_code", ""))}" />
+      <button class="btn small" type="submit">${tr`Guardar`}</button>
     </form>`}
     ${codeStatus ? `<p class="ai-status ${codeStatus.kind}">${esc(codeStatus.text)}</p>` : ""}`, "ai");
 }
 function upgradesSheet() {
   openSheet(`
-    <div class="sheet-head"><h2>Fichas por actualizar</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    ${upgradesCard() || `<p class="muted">Todas tus fichas están al día.</p>`}`, "upgrades");
+    <div class="sheet-head"><h2>${tr`Fichas por actualizar`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    ${upgradesCard() || `<p class="muted">${tr`Todas tus fichas están al día.`}</p>`}`, "upgrades");
 }
 // ---------- Premium: plan, limits and the «Quiero Premium» screen ----------
 // The plan lives on the server (/me, from the garden key). Plants are limited here because they live on the phone; the
 // AI limits are applied by the Worker (402 "paywall"). Until the start date nothing is limited and nobody pays.
-const PRICES = { monthly: "1 € al mes", yearly: "9,99 € al año", lifetime: "20 € de por vida" };
+const PRICES = { monthly: tr`1 € al mes`, yearly: tr`9,99 € al año`, lifetime: tr`20 € de por vida` };
 let me = null; // { plan, premium, enforced, start, limits, used, lifetimeLeft } from /me
 let premiumUi = { reason: "", sent: "", email: "", error: "" };
 async function loadMe() {
@@ -1312,74 +1327,74 @@ async function loadMe() {
 const plantLimitHit = () => Boolean(me && me.enforced && !me.premium && me.limits?.plants && state.data.plants.length >= me.limits.plants);
 const accessDaysLeft = () => (me?.accessUntil ? Math.max(0, Math.ceil((me.accessUntil - Date.now()) / 86400000)) : 0);
 const trialDaysLeft = () => (me?.plan === "trial" && me.trialEnds ? Math.max(0, daysBetween(localToday(), me.trialEnds)) : 0);
-const planLabel = () => (!me ? "" : me.plan === "lifetime" ? "Premium · de por vida" : me.plan === "trial" ? `Prueba gratuita · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}` : me.premium ? "Premium" : me.enforced ? "Gratis" : "Próximamente");
+const planLabel = () => (!me ? "" : me.plan === "lifetime" ? tr`Premium · de por vida` : me.plan === "trial" ? tr`Prueba gratuita · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? tr`día` : tr`días`}` : me.premium ? "Premium" : me.enforced ? tr`Gratis` : tr`Próximamente`);
 function premiumSheet(reason = "", keep = false) {
-  const head = `<div class="sheet-head"><h2>Florvia Premium</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>Florvia Premium</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!keep) { premiumUi = { reason, sent: "", email: premiumUi.email, error: "", thanks: false }; track("paywall_view"); }
-  if (!me) { loadMe(); return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "premium"); }
+  if (!me) { loadMe(); return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Cargando…`}</div>`, "premium"); }
   if (isNative) loadStore();
   const L = me.limits;
   const used = me.used ?? {};
   const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
   const REASON = {
-    plants: `Con el plan gratuito puedes tener ${me.limits?.plants ?? 8} plantas.`,
-    suggest: `Has usado tus ${me.limits?.suggest ?? 5} búsquedas de «Qué planto aquí» de este mes.`,
-    identify: `Has usado tus ${me.limits?.identify ?? 5} identificaciones por foto de este mes.`,
-    diagnose: `Has usado tus ${me.limits?.diagnose ?? 5} diagnósticos de este mes.`,
+    plants: tr`Con el plan gratuito puedes tener ${me.limits?.plants ?? 8} plantas.`,
+    suggest: tr`Has usado tus ${me.limits?.suggest ?? 5} búsquedas de «Qué planto aquí» de este mes.`,
+    identify: tr`Has usado tus ${me.limits?.identify ?? 5} identificaciones por foto de este mes.`,
+    diagnose: tr`Has usado tus ${me.limits?.diagnose ?? 5} diagnósticos de este mes.`,
   };
   if (me.premium && me.plan !== "trial") {
     return openSheet(`${head}
-      <section class="card"><b>Tienes Premium${me.plan === "lifetime" ? " · de por vida" : ""}</b>
-        <p class="muted">Gracias por apoyar Florvia.${me.source === "gift" && me.accessUntil ? ` Lo tienes hasta el ${fmtDate(new Date(me.accessUntil).toISOString().slice(0, 10))}.` : ""}</p></section>
-      <section class="card"><div class="sec">Este mes</div>${row("Qué planto aquí", `${used.suggest ?? 0} de ${L.suggest}`)}${row("Identificar por foto", `${used.identify ?? 0} de ${L.identify}`)}${row("¿Qué le pasa?", `${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row("Plantas", "ilimitadas")}</section>
-      <p class="muted small">Las consultas guardadas en memoria no cuentan. El contador se reinicia el día 1.</p>
-      ${me.paid ? `<section class="card"><div class="sec">Tu suscripción</div><p class="muted small">${me.paid.plan === "lifetime" ? "Pago único «de por vida»." : me.paid.until ? `Cancelada: sigue activa hasta el ${fmtDate(new Date(me.paid.until).toISOString().slice(0, 10))}.` : "Activa."}</p>
+      <section class="card"><b>${tr`Tienes Premium${me.plan === "lifetime" ? ` ${tr`· de por vida`}` : ""}`}</b>
+        <p class="muted">${tr`Gracias por apoyar Florvia.${me.source === "gift" && me.accessUntil ? ` ${tr`Lo tienes hasta el ${fmtDate(new Date(me.accessUntil).toISOString().slice(0, 10))}.`}` : ""}`}</p></section>
+      <section class="card"><div class="sec">${tr`Este mes`}</div>${row(tr`Qué planto aquí`, tr`${used.suggest ?? 0} de ${L.suggest}`)}${row(tr`Identificar por foto`, tr`${used.identify ?? 0} de ${L.identify}`)}${row(tr`¿Qué le pasa?`, tr`${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row(tr`Plantas`, tr`ilimitadas`)}</section>
+      <p class="muted small">${tr`Las consultas guardadas en memoria no cuentan. El contador se reinicia el día 1.`}</p>
+      ${me.paid ? `<section class="card"><div class="sec">${tr`Tu suscripción`}</div><p class="muted small">${me.paid.plan === "lifetime" ? tr`Pago único «de por vida».` : me.paid.until ? tr`Cancelada: sigue activa hasta el ${fmtDate(new Date(me.paid.until).toISOString().slice(0, 10))}.` : tr`Activa.`}</p>
         ${manageHtml()}${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}
-      ${isNative && String(me.source).startsWith("internal") && me.paid?.source !== "apple" ? `<section class="card"><div class="sec">Probar la compra de Apple</div>${applePlans()}</section>` : ""}
-      ${!isNative && me.payments && String(me.source).startsWith("internal") ? `<section class="card"><div class="sec">Probar el pago${me.sandbox ? " (modo de prueba)" : ""}</div>
-        <p class="muted small">Solo lo ves en tus dispositivos. Tarjeta de prueba de Polar: 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.</p>
-        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="monthly">Mensual · ${PRICES.monthly}</button>
-        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="yearly">Anual · ${PRICES.yearly}</button>
-        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="lifetime">De por vida · ${PRICES.lifetime}</button>
+      ${isNative && String(me.source).startsWith("internal") && me.paid?.source !== "apple" ? `<section class="card"><div class="sec">${tr`Probar la compra de Apple`}</div>${applePlans()}</section>` : ""}
+      ${!isNative && me.payments && String(me.source).startsWith("internal") ? `<section class="card"><div class="sec">${tr`Probar el pago${me.sandbox ? ` ${tr`(modo de prueba)`}` : ""}`}</div>
+        <p class="muted small">${tr`Solo lo ves en tus dispositivos. Tarjeta de prueba de Polar: 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.`}</p>
+        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="monthly">${tr`Mensual · ${PRICES.monthly}`}</button>
+        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="yearly">${tr`Anual · ${PRICES.yearly}`}</button>
+        <button type="button" class="btn block secondary" data-action="premium-buy" data-c="lifetime">${tr`De por vida · ${PRICES.lifetime}`}</button>
         ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}`, "premium");
   }
   const sent = premiumUi.sent;
   const plan = (key, name, price, extra = "", best = false) => `<div class="pm-plan ${best ? "best" : ""}"><div><b>${name}</b><span>${price}</span>${extra ? `<small>${extra}</small>` : ""}</div>
-    <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="${me.payments ? "premium-buy" : "premium-intent"}" data-c="${key}" ${sent ? "disabled" : ""}>${me.payments ? "Elegir" : "Quiero esto"}</button></div>`;
+    <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="${me.payments ? "premium-buy" : "premium-intent"}" data-c="${key}" ${sent ? "disabled" : ""}>${me.payments ? tr`Elegir` : tr`Quiero esto`}</button></div>`;
   const F = me.freeLimits ?? L;
-  const versus = (t, a, b, monthly = false) => `<tr><th scope="row">${t}${monthly ? "<small>al mes</small>" : ""}</th><td>${a}</td><td>${b}</td></tr>`;
+  const versus = (t, a, b, monthly = false) => `<tr><th scope="row">${t}${monthly ? "<small>"+tr`al mes`+"</small>" : ""}</th><td>${a}</td><td>${b}</td></tr>`;
   const trial = me.plan === "trial";
   const trialOver = !me.premium && me.trialEnds && me.trialEnds < localToday();
   openSheet(`${head}
-    ${trial ? `<section class="card"><b>Tienes Premium gratis · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? "día" : "días"}</b>
-      <p class="muted small">Todo Florvia sin límites hasta el ${fmtDate(me.trialEnds)}. Después pasas al plan gratuito, salvo que elijas un plan.</p>
-      ${row("Qué planto aquí este mes", `${me.used?.suggest ?? 0}`)}${row("Identificaciones este mes", `${me.used?.identify ?? 0}`)}${row("Diagnósticos este mes", `${me.used?.diagnose ?? 0}`)}</section>` : ""}
-    ${trialOver ? `<section class="card"><b>Tu mes de Premium gratis terminó</b><p class="muted small">Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan.</p></section>` : ""}
+    ${trial ? `<section class="card"><b>${tr`Tienes Premium gratis · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? tr`día` : tr`días`}`}</b>
+      <p class="muted small">${tr`Todo Florvia sin límites hasta el ${fmtDate(me.trialEnds)}. Después pasas al plan gratuito, salvo que elijas un plan.`}</p>
+      ${row(tr`Qué planto aquí este mes`, `${me.used?.suggest ?? 0}`)}${row(tr`Identificaciones este mes`, `${me.used?.identify ?? 0}`)}${row(tr`Diagnósticos este mes`, `${me.used?.diagnose ?? 0}`)}</section>` : ""}
+    ${trialOver ? `<section class="card"><b>${tr`Tu mes de Premium gratis terminó`}</b><p class="muted small">${tr`Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan.`}</p></section>` : ""}
     ${premiumUi.reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[premiumUi.reason] ?? "")}</p>` : ""}
-    ${premiumUi.thanks ? `<p class="ai-status ok">¡Gracias! Estamos activando tu plan: puede tardar unos segundos.</p>` : ""}
-    <section class="card"><div class="sec">${trial ? "Después de la prueba" : me.enforced ? "Gratis y Premium" : "Cómo será"}</div>
-      ${me.enforced || trial ? "" : `<p class="muted small">A partir del ${fmtDate(me.start)} habrá un plan gratuito y un plan Premium. Todas las personas tienen un mes de Premium gratis al empezar.</p>`}
-      <table class="pm-table"><thead><tr><td></td><th scope="col">Gratis</th><th scope="col">Premium</th></tr></thead><tbody>
-        ${versus("Plantas", F.plants, "Sin límite")}${versus("Qué planto aquí", F.suggest, PLAN_PREMIUM.suggest, true)}${versus("Identificar por foto", F.identify, PLAN_PREMIUM.identify, true)}${versus("¿Qué le pasa?", F.diagnose, PLAN_PREMIUM.diagnose, true)}
+    ${premiumUi.thanks ? `<p class="ai-status ok">${tr`¡Gracias! Estamos activando tu plan: puede tardar unos segundos.`}</p>` : ""}
+    <section class="card"><div class="sec">${trial ? tr`Después de la prueba` : me.enforced ? tr`Gratis y Premium` : tr`Cómo será`}</div>
+      ${me.enforced || trial ? "" : `<p class="muted small">${tr`A partir del ${fmtDate(me.start)} habrá un plan gratuito y un plan Premium. Todas las personas tienen un mes de Premium gratis al empezar.`}</p>`}
+      <table class="pm-table"><thead><tr><td></td><th scope="col">${tr`Gratis`}</th><th scope="col">Premium</th></tr></thead><tbody>
+        ${versus(tr`Plantas`, F.plants, tr`Sin límite`)}${versus(tr`Qué planto aquí`, F.suggest, PLAN_PREMIUM.suggest, true)}${versus(tr`Identificar por foto`, F.identify, PLAN_PREMIUM.identify, true)}${versus(tr`¿Qué le pasa?`, F.diagnose, PLAN_PREMIUM.diagnose, true)}
       </tbody></table>
-      <p class="muted small">Siempre gratis: ficha de cada planta, Explorar, «¿Dónde está mejor?», compartir, sincronizar y el aviso diario.</p></section>
+      <p class="muted small">${tr`Siempre gratis: ficha de cada planta, Explorar, «¿Dónde está mejor?», compartir, sincronizar y el aviso diario.`}</p></section>
     <section class="card"><div class="sec">Premium</div>
-      ${isNative ? applePlans() : `${plan("yearly", "Anual", PRICES.yearly, "La mejor opción", true)}${plan("monthly", "Mensual", PRICES.monthly)}${plan("lifetime", "De por vida", PRICES.lifetime, me.lifetimeLeft ? `Solo para las primeras personas · quedan ${me.lifetimeLeft}` : "Agotado")}
-      <label class="seg-label" for="pmEmail">${me.payments ? "Tu correo (opcional)" : "Tu correo, para avisarte cuando abramos los pagos (opcional)"}</label>
-      <input id="pmEmail" type="email" class="big-input" inputmode="email" autocomplete="off" maxlength="80" placeholder="nombre@correo.com" value="${esc(premiumUi.email)}" />
-      ${sent ? `<p class="ai-status ok">¡Apuntado! Todavía no se puede pagar: te avisamos en cuanto esté abierto.</p>` : ""}
+      ${isNative ? applePlans() : `${plan("yearly", tr`Anual`, PRICES.yearly, tr`La mejor opción`, true)}${plan("monthly", tr`Mensual`, PRICES.monthly)}${plan("lifetime", tr`De por vida`, PRICES.lifetime, me.lifetimeLeft ? tr`Solo para las primeras personas · quedan ${me.lifetimeLeft}` : tr`Agotado`)}
+      <label class="seg-label" for="pmEmail">${me.payments ? tr`Tu correo (opcional)` : tr`Tu correo, para avisarte cuando abramos los pagos (opcional)`}</label>
+      <input id="pmEmail" type="email" class="big-input" inputmode="email" autocomplete="off" maxlength="80" placeholder="${tr`nombre@correo.com`}" value="${esc(premiumUi.email)}" />
+      ${sent ? `<p class="ai-status ok">${tr`¡Apuntado! Todavía no se puede pagar: te avisamos en cuanto esté abierto.`}</p>` : ""}
       ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}
-      ${me.payments ? "" : `<p class="muted small">Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés.</p>`}`}</section>`, "premium");
+      ${me.payments ? "" : `<p class="muted small">${tr`Los pagos aún no están abiertos. Al pulsar solo apuntamos tu interés.`}</p>`}`}</section>`, "premium");
 }
 
 // Where a plan is managed: each shop looks after its own (Polar on the web, Apple on the iPhone).
 function manageHtml() {
   if (me.paid.source === "apple") return me.paid.plan === "lifetime" ? "" : isNative
-    ? `<button type="button" class="btn block secondary" data-action="apple-manage">Gestionar o cancelar</button>`
-    : `<p class="muted small">La contrataste en la app de iPhone. Para cancelarla: Ajustes del iPhone → tu nombre → Suscripciones.</p>`;
+    ? `<button type="button" class="btn block secondary" data-action="apple-manage">${tr`Gestionar o cancelar`}</button>`
+    : `<p class="muted small">${tr`La contrataste en la app de iPhone. Para cancelarla: Ajustes del iPhone → tu nombre → Suscripciones.`}</p>`;
   if (me.paid.source !== "polar") return "";
-  if (isNative) return `<p class="muted small">La contrataste en la web y se gestiona allí.</p>`;
-  return `<button type="button" class="btn block secondary" data-action="premium-portal">Ver recibos${me.paid.plan === "lifetime" ? "" : " o cancelar"}</button>`;
+  if (isNative) return `<p class="muted small">${tr`La contrataste en la web y se gestiona allí.`}</p>`;
+  return `<button type="button" class="btn block secondary" data-action="premium-portal">${tr`Ver recibos${me.paid.plan === "lifetime" ? "" : ` ${tr`o cancelar`}`}`}</button>`;
 }
 
 // ---------- Premium in the iPhone app (App Store) ----------
@@ -1394,16 +1409,16 @@ async function loadStore(retry = false) {
   if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
 }
 function applePlans() {
-  const legal = `<p class="muted small pm-legal"><a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Condiciones de uso</a> · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`;
-  if (!me.applePayments || shop.state === "error") return `<p class="ai-status warn">Ahora mismo no se puede conectar con la App Store.</p>${me.applePayments ? `<button type="button" class="btn block secondary" data-action="apple-retry">Reintentar</button>` : ""}${legal}`;
-  if (shop.state !== "ready") return `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando precios…</div>`;
+  const legal = `<p class="muted small pm-legal">${tr`<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Condiciones de uso</a> · <a href="https://florvia.app/privacidad/">Privacidad</a>`}</p>`;
+  if (!me.applePayments || shop.state === "error") return `<p class="ai-status warn">${tr`Ahora mismo no se puede conectar con la App Store.`}</p>${me.applePayments ? `<button type="button" class="btn block secondary" data-action="apple-retry">${tr`Reintentar`}</button>` : ""}${legal}`;
+  if (shop.state !== "ready") return `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Cargando precios…`}</div>`;
   const P = shop.prices;
   const plan = (key, name, per, extra = "", best = false) => (P[key] ? `<div class="pm-plan ${best ? "best" : ""}"><div><b>${name}</b><span>${esc(P[key])}${per}</span>${extra ? `<small>${extra}</small>` : ""}</div>
-    <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="apple-buy" data-c="${key}" ${shopBusy ? "disabled" : ""}>${shopBusy === key ? "Un momento…" : "Elegir"}</button></div>` : "");
-  return `${plan("yearly", "Anual", " al año", "La mejor opción", true)}${plan("monthly", "Mensual", " al mes")}${me.lifetimeLeft ? plan("lifetime", "De por vida", ", pago único", `Solo para las primeras personas · quedan ${me.lifetimeLeft}`) : ""}
+    <button type="button" class="btn small ${best ? "" : "secondary"}" data-action="apple-buy" data-c="${key}" ${shopBusy ? "disabled" : ""}>${shopBusy === key ? tr`Un momento…` : tr`Elegir`}</button></div>` : "");
+  return `${plan("yearly", tr`Anual`, ` ${tr`al año`}`, tr`La mejor opción`, true)}${plan("monthly", tr`Mensual`, ` ${tr`al mes`}`)}${me.lifetimeLeft ? plan("lifetime", tr`De por vida`, tr`, pago único`, tr`Solo para las primeras personas · quedan ${me.lifetimeLeft}`) : ""}
     ${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}
-    <p class="muted small">El pago se carga en tu cuenta de Apple. Los planes mensual y anual se renuevan solos salvo que los canceles al menos 24 horas antes, en Ajustes del iPhone → tu nombre → Suscripciones.${syncKey() ? "" : " Al comprar se activa la sincronización, para que tu plan te siga a otros móviles y a la web."}</p>
-    <button type="button" class="btn block secondary" data-action="apple-restore" ${shopBusy ? "disabled" : ""}>${shopBusy === "restore" ? "Buscando…" : "Restaurar compras"}</button>${legal}`;
+    <p class="muted small">${tr`El pago se carga en tu cuenta de Apple. Los planes mensual y anual se renuevan solos salvo que los canceles al menos 24 horas antes, en Ajustes del iPhone → tu nombre → Suscripciones.${syncKey() ? "" : ` ${tr`Al comprar se activa la sincronización, para que tu plan te siga a otros móviles y a la web.`}`}`}</p>
+    <button type="button" class="btn block secondary" data-action="apple-restore" ${shopBusy ? "disabled" : ""}>${shopBusy === "restore" ? tr`Buscando…` : tr`Restaurar compras`}</button>${legal}`;
 }
 // The plan needs a garden key; the id Apple's purchase is tied to is its hash (the Worker works out the same one from X-Key). Without sync, the
 // key is only made and kept on this phone (mj_buy_key): nothing goes up to the server until Apple confirms the purchase (shopGardenOn).
@@ -1439,19 +1454,19 @@ async function appleRun(what) {
   try {
     if (what === "restore") {
       const found = await storeRestore();
-      if (!found.signed?.length) premiumUi.error = "No hay ninguna compra activa en esta cuenta de Apple.";
-      else if (await appleActivate(found)) toast("Compra restaurada");
-      else premiumUi.error = "Hemos encontrado tu compra, pero no se ha podido activar todavía. Prueba otra vez en un minuto.";
+      if (!found.signed?.length) premiumUi.error = tr`No hay ninguna compra activa en esta cuenta de Apple.`;
+      else if (await appleActivate(found)) toast(tr`Compra restaurada`);
+      else premiumUi.error = tr`Hemos encontrado tu compra, pero no se ha podido activar todavía. Prueba otra vez en un minuto.`;
     } else {
       const r = await storeBuy(what, await shopGarden());
       if (r.status === "cancelled") localStorage.removeItem("mj_buy_key");
-      else if (r.status === "pending") premiumUi.error = "La compra está pendiente de aprobación. Premium se activará cuando se apruebe.";
+      else if (r.status === "pending") premiumUi.error = tr`La compra está pendiente de aprobación. Premium se activará cuando se apruebe.`;
       else if (r.status === "ok") {
-        if (await appleActivate(r)) toast("¡Gracias! Ya tienes Premium");
-        else premiumUi.error = "Apple ha confirmado el pago, pero Premium tarda en activarse. No vuelvas a pagar: pulsa «Restaurar compras» en un minuto.";
+        if (await appleActivate(r)) toast(tr`¡Gracias! Ya tienes Premium`);
+        else premiumUi.error = tr`Apple ha confirmado el pago, pero Premium tarda en activarse. No vuelvas a pagar: pulsa «Restaurar compras» en un minuto.`;
       }
     }
-  } catch { premiumUi.error = "No se ha podido completar. No hemos activado nada; prueba otra vez."; }
+  } catch { premiumUi.error = tr`No se ha podido completar. No hemos activado nada; prueba otra vez.`; }
   shopBusy = "";
   if (sheet.open && sheet.dataset.view === "premium") premiumSheet(premiumUi.reason, true);
 }
@@ -1473,7 +1488,7 @@ async function appleCheck() {
 }
 const PLAN_PREMIUM = { suggest: 30, identify: 30, diagnose: 30 };
 // Polar checkout / customer portal: the Worker makes the session, the person pays on Polar's page and comes back to ?premium=ok.
-const PAY_ERRORS = { sync: "Para pagar, activa antes la sincronización (Ajustes → Sincronizar): tu plan te sigue así a todos tus móviles.", soldout: "Las plazas «de por vida» se han agotado. Elige otro plan.", closed: "Los pagos aún no están abiertos.", none: "No hay ninguna suscripción que gestionar.", already: "Ya tienes Premium: no hace falta pagar otra vez." };
+const PAY_ERRORS = { sync: tr`Para pagar, activa antes la sincronización (Ajustes → Sincronizar): tu plan te sigue así a todos tus móviles.`, soldout: tr`Las plazas «de por vida» se han agotado. Elige otro plan.`, closed: tr`Los pagos aún no están abiertos.`, none: tr`No hay ninguna suscripción que gestionar.`, already: tr`Ya tienes Premium: no hace falta pagar otra vez.` };
 async function polarGo(path, body) {
   premiumUi.error = "";
   try {
@@ -1482,7 +1497,7 @@ async function polarGo(path, body) {
     if (!res.ok || !out.url) throw new Error(out.error in PAY_ERRORS ? out.error : "x");
     location.href = out.url;
     return;
-  } catch (err) { premiumUi.error = PAY_ERRORS[err.message] ?? "No se ha podido abrir el pago. Prueba otra vez."; }
+  } catch (err) { premiumUi.error = PAY_ERRORS[err.message] ?? tr`No se ha podido abrir el pago. Prueba otra vez.`; }
   premiumSheet(premiumUi.reason, true);
 }
 const premiumBuy = (choice) => { if ($("pmEmail")) premiumUi.email = $("pmEmail").value.trim(); return polarGo("/polar/checkout", { choice, email: premiumUi.email }); };
@@ -1495,7 +1510,7 @@ async function premiumIntent(choice) {
     if (!res.ok) throw new Error("x");
     premiumUi.sent = choice;
     track("premium_intent");
-  } catch { premiumUi.error = "No se ha podido apuntar. Prueba otra vez."; }
+  } catch { premiumUi.error = tr`No se ha podido apuntar. Prueba otra vez.`; }
   premiumSheet(premiumUi.reason, true);
 }
 
@@ -1510,8 +1525,8 @@ const chatOn = () => (me ? Boolean(me.chat?.open) : store.get("mj_chat_on", fals
 const chatLeft = () => (me?.chat?.open ? Math.max(0, me.chat.limit - me.chat.used) : null);
 function chatLeftText() {
   const n = chatLeft();
-  if (n === null) return "Pregunta sobre tus plantas";
-  return me.chat.full ? `${n === 1 ? "Te queda 1 mensaje" : `Te quedan ${n} mensajes`} este mes` : `${n === 1 ? "Te queda 1 mensaje" : `Te quedan ${n} mensajes`} de prueba`;
+  if (n === null) return tr`Pregunta sobre tus plantas`;
+  return me.chat.full ? tr`${n === 1 ? tr`Te queda 1 mensaje` : tr`Te quedan ${n} mensajes`} este mes` : tr`${n === 1 ? tr`Te queda 1 mensaje` : tr`Te quedan ${n} mensajes`} de prueba`;
 }
 // Photos are heavy: only the last two stay on the phone.
 function chatSave() {
@@ -1527,14 +1542,14 @@ function chatBottom() {
   document.querySelectorAll(".chat img").forEach((img) => { if (!img.complete) img.addEventListener("load", down, { once: true }); });
 }
 const CHAT_ERRORS = {
-  chat_trial: "Has usado tus mensajes de prueba. El plan con chat todavía no se puede contratar.",
-  chat_month: "Has usado todos los mensajes de este mes. Se renuevan el día 1.",
-  closed: "El chat no está disponible ahora mismo.",
-  limit: "Se ha alcanzado el límite de hoy. Prueba mañana.",
-  quota: "La IA está saturada. Prueba dentro de un rato.",
-  timeout: "Está tardando demasiado. Prueba otra vez.",
-  network: "Sin conexión. Prueba otra vez.",
-  off: "La IA está apagada en este móvil. Enciéndela en Ajustes → Asistente IA.",
+  chat_trial: tr`Has usado tus mensajes de prueba. El plan con chat todavía no se puede contratar.`,
+  chat_month: tr`Has usado todos los mensajes de este mes. Se renuevan el día 1.`,
+  closed: tr`El chat no está disponible ahora mismo.`,
+  limit: tr`Se ha alcanzado el límite de hoy. Prueba mañana.`,
+  quota: tr`La IA está saturada. Prueba dentro de un rato.`,
+  timeout: tr`Está tardando demasiado. Prueba otra vez.`,
+  network: tr`Sin conexión. Prueba otra vez.`,
+  off: tr`La IA está apagada en este móvil. Enciéndela en Ajustes → Asistente IA.`,
 };
 // Where a new plant goes when the person hasn't said: like the usual alta, the place of the last one.
 const chatPlace = () => ({ ...PLACE_DEFAULTS, ...store.get("mj_last_place", {}), indoor: false, season: seasonOf(localToday(), here().lat) });
@@ -1542,28 +1557,28 @@ function chatView() {
   const n = state.data.plants.length;
   if (!chat.messages.length) {
     const some = state.data.plants.find((p) => p.id === chat.focus) ?? state.data.plants[0];
-    const ideas = n ? ["¿Qué tengo que regar esta semana?", `¿Cómo está ${plantLabel(some)}?`, "Me voy 10 días, ¿qué dejo hecho?", "¿Tengo que proteger algo del frío?"] : ["¿Qué planta me recomiendas para empezar?", "Quiero añadir un romero", "¿Cómo sé si riego de más?"];
-    return `<div class="chat"><h2 class="chat-hi">¿Qué quieres saber de tus plantas?</h2>
-      <p class="muted">${n ? `Conozco ${n === 1 ? "tu planta" : `tus ${n} plantas`}, sus riegos y el tiempo que viene en ${esc(here().name)}.` : "Aún no tienes plantas. Puedo ayudarte a elegir la primera y añadirla."} También puedes mandarme una foto o pedirme que añada una planta o apunte un riego.</p>
+    const ideas = n ? [tr`¿Qué tengo que regar esta semana?`, tr`¿Cómo está ${plantLabel(some)}?`, tr`Me voy 10 días, ¿qué dejo hecho?`, tr`¿Tengo que proteger algo del frío?`] : [tr`¿Qué planta me recomiendas para empezar?`, tr`Quiero añadir un romero`, tr`¿Cómo sé si riego de más?`];
+    return `<div class="chat"><h2 class="chat-hi">${tr`¿Qué quieres saber de tus plantas?`}</h2>
+      <p class="muted">${tr`${n ? tr`Conozco ${n === 1 ? tr`tu planta` : tr`tus ${n} plantas`}, sus riegos y el tiempo que viene en ${esc(here().name)}.` : tr`Aún no tienes plantas. Puedo ayudarte a elegir la primera y añadirla.`} También puedes mandarme una foto o pedirme que añada una planta o apunte un riego.`}</p>
       <section class="card chat-ideas">${ideas.map((q) => `<button type="button" data-action="chat-example" data-q="${esc(q)}">${esc(q)}<span class="chev">${ICONS.chevron}</span></button>`).join("")}</section></div>`;
   }
   const card = (a, m, i) => {
     const c = actionCard(a, { plantById, place: chatPlace(), today: localToday() });
     const gone = a.type !== "add" && !a.plantIds.some(plantById);
-    const foot = a.state === "done" ? `<div class="ca-done">${ICONS.circleCheck}${a.type === "add" ? "Añadida" : "Guardado"}${a.newId && plantById(a.newId) ? `<button type="button" class="link-btn" data-action="open-plant" data-id="${a.newId}">Ver ficha</button>` : ""}</div>`
-      : a.state === "no" ? `<div class="ca-done muted">No se ha guardado</div>`
-      : gone ? `<div class="ca-done muted">Esa planta ya no está</div>`
-      : a.state === "saving" ? `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Preparando su ficha: unos segundos…</div>`
-      : `${a.error ? `<p class="ai-status warn">${esc(a.error)}</p>` : ""}<div class="row"><button type="button" class="btn small" data-action="chat-do" data-m="${m}" data-i="${i}">${c.button}</button><button type="button" class="btn small secondary" data-action="chat-no" data-m="${m}" data-i="${i}">No</button></div>`;
+    const foot = a.state === "done" ? `<div class="ca-done">${ICONS.circleCheck}${a.type === "add" ? tr`Añadida` : tr`Guardado`}${a.newId && plantById(a.newId) ? `<button type="button" class="link-btn" data-action="open-plant" data-id="${a.newId}">${tr`Ver ficha`}</button>` : ""}</div>`
+      : a.state === "no" ? `<div class="ca-done muted">${tr`No se ha guardado`}</div>`
+      : gone ? `<div class="ca-done muted">${tr`Esa planta ya no está`}</div>`
+      : a.state === "saving" ? `<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando su ficha: unos segundos…`}</div>`
+      : `${a.error ? `<p class="ai-status warn">${esc(a.error)}</p>` : ""}<div class="row"><button type="button" class="btn small" data-action="chat-do" data-m="${m}" data-i="${i}">${c.button}</button><button type="button" class="btn small secondary" data-action="chat-no" data-m="${m}" data-i="${i}">${tr`No`}</button></div>`;
     return `<section class="card chat-act"><div class="ca-head">${ICONS[c.icon] ?? ""}<b>${esc(c.title)}</b></div>${c.lines.map((l, k) => `<span class="${k ? "muted small" : ""}">${esc(l)}</span>`).join("")}${foot}</section>`;
   };
-  return `<div class="chat"><button type="button" class="link-btn chat-new" data-action="chat-new">Nuevo chat</button>
+  return `<div class="chat"><button type="button" class="link-btn chat-new" data-action="chat-new">${tr`Nuevo chat`}</button>
     ${chat.messages.map((m, k) => (m.role === "user"
-      ? `<div class="chat-me">${m.image ? `<img src="${esc(m.image)}" alt="Tu foto" />` : m.hadImage ? `<small>Foto</small>` : ""}${m.text ? esc(m.text).replace(/\n/g, "<br>") : ""}</div>`
+      ? `<div class="chat-me">${m.image ? `<img src="${esc(m.image)}" alt="${tr`Tu foto`}" />` : m.hadImage ? `<small>${tr`Foto`}</small>` : ""}${m.text ? esc(m.text).replace(/\n/g, "<br>") : ""}</div>`
       : `<div class="chat-ai">${replyHtml(m.text)}</div>${(m.actions ?? []).map((a, i) => card(a, k, i)).join("")}`)).join("")}
-    ${chat.busy ? `<div class="chat-dots" role="status" aria-label="Escribiendo"><i></i><i></i><i></i></div>` : ""}
-    ${chat.error ? `<p class="ai-status warn">${esc(CHAT_ERRORS[chat.error] ?? "No he podido contestar. Prueba otra vez.")}</p>${["chat_trial", "chat_month", "closed", "off"].includes(chat.error) ? "" : `<button type="button" class="btn small secondary chat-retry" data-action="chat-retry">Reintentar</button>`}` : ""}
-    <p class="muted small chat-foot">La IA puede equivocarse. No guarda nada en tu jardín sin que lo confirmes.</p></div>`;
+    ${chat.busy ? `<div class="chat-dots" role="status" aria-label="${tr`Escribiendo`}"><i></i><i></i><i></i></div>` : ""}
+    ${chat.error ? `<p class="ai-status warn">${esc(CHAT_ERRORS[chat.error] ?? tr`No he podido contestar. Prueba otra vez.`)}</p>${["chat_trial", "chat_month", "closed", "off"].includes(chat.error) ? "" : `<button type="button" class="btn small secondary chat-retry" data-action="chat-retry">${tr`Reintentar`}</button>`}` : ""}
+    <p class="muted small chat-foot">${tr`La IA puede equivocarse. No guarda nada en tu jardín sin que lo confirmes.`}</p></div>`;
 }
 // The writing bar is outside <main>, so redrawing the screen (the weather arrives, a sync) doesn't lose what is being typed.
 function chatBar() {
@@ -1572,17 +1587,17 @@ function chatBar() {
   document.body.classList.toggle("in-chat", !bar.hidden);
   if (bar.hidden) return;
   const about = plantById(chat.focus);
-  $("chatExtra").innerHTML = `${about ? `<button type="button" class="chip on" data-action="chat-unfocus" aria-label="Dejar de hablar de ${esc(plantLabel(about))}">Hablando de: ${esc(plantLabel(about))} ${ICONS.x}</button>` : ""}${chat.photo ? `<span class="chat-thumb"><img src="${chat.photo}" alt="Foto para enviar" /><button type="button" data-action="chat-nophoto" aria-label="Quitar la foto">${ICONS.x}</button></span>` : ""}`;
+  $("chatExtra").innerHTML = `${about ? `<button type="button" class="chip on" data-action="chat-unfocus" aria-label="${tr`Dejar de hablar de ${esc(plantLabel(about))}`}">${tr`Hablando de: ${esc(plantLabel(about))} ${ICONS.x}`}</button>` : ""}${chat.photo ? `<span class="chat-thumb"><img src="${chat.photo}" alt="${tr`Foto para enviar`}" /><button type="button" data-action="chat-nophoto" aria-label="${tr`Quitar la foto`}">${ICONS.x}</button></span>` : ""}`;
   $("chatSendBtn").disabled = chat.busy;
 }
 function chatConsentSheet() {
-  openSheet(`<div class="sheet-head"><h2>Antes de empezar</h2></div>
-    <p>El chat lo contesta una inteligencia artificial: <b>Claude, de Anthropic</b>. Si no está disponible, contesta <b>Google Gemini</b> (o Cloudflare, cuando se prepara la ficha de una planta que añades).</p>
-    <section class="card"><div class="sec">Qué se envía con cada mensaje</div>
-      <p class="muted small">Lo que escribas, las fotos que mandes y los últimos mensajes de la conversación. También un resumen de tu jardín: tus plantas, sus zonas y sus notas, los últimos riegos y abonados, tu ciudad y el tiempo que viene.</p>
-      <p class="muted small">La conversación se queda en este móvil y Florvia no la guarda en su servidor. Google puede usar lo que recibe para mejorar sus productos, así que no escribas datos personales.</p></section>
-    <p class="muted small"><a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
-    <div class="sheet-actions"><button type="button" class="btn block" data-action="chat-accept">Permitir</button><button type="button" class="btn block secondary" data-action="close">Ahora no</button></div>`, "chat-consent");
+  openSheet(`<div class="sheet-head"><h2>${tr`Antes de empezar`}</h2></div>
+    <p>${tr`El chat lo contesta una inteligencia artificial: <b>Claude, de Anthropic</b>. Si no está disponible, contesta <b>Google Gemini</b> (o Cloudflare, cuando se prepara la ficha de una planta que añades).`}</p>
+    <section class="card"><div class="sec">${tr`Qué se envía con cada mensaje`}</div>
+      <p class="muted small">${tr`Lo que escribas, las fotos que mandes y los últimos mensajes de la conversación. También un resumen de tu jardín: tus plantas, sus zonas y sus notas, los últimos riegos y abonados, tu ciudad y el tiempo que viene.`}</p>
+      <p class="muted small">${tr`La conversación se queda en este móvil y Florvia no la guarda en su servidor. Google puede usar lo que recibe para mejorar sus productos, así que no escribas datos personales.`}</p></section>
+    <p class="muted small"><a href="https://florvia.app/privacidad/">${tr`Política de privacidad`}</a></p>
+    <div class="sheet-actions"><button type="button" class="btn block" data-action="chat-accept">${tr`Permitir`}</button><button type="button" class="btn block secondary" data-action="close">${tr`Ahora no`}</button></div>`, "chat-consent");
 }
 // text = null → sends the last message again (after an error).
 async function chatSend(text) {
@@ -1677,7 +1692,7 @@ async function chatAddPlant(a, photo) {
     fetchCalendarFor(plant.id);
   } catch (err) {
     a.state = "ask";
-    a.error = err.message === "not_plant" ? AI_ERRORS.not_plant : "No he podido preparar su ficha. Prueba otra vez, o añádela desde Plantas con el botón +.";
+    a.error = err.message === "not_plant" ? AI_ERRORS.not_plant : tr`No he podido preparar su ficha. Prueba otra vez, o añádela desde Plantas con el botón +.`;
     chatSave(); render();
   }
 }
@@ -1715,19 +1730,19 @@ async function checkUpdate() {
   render();
 }
 function versionRow(row) {
-  if (isNative) return `<p class="group-foot">Florvia para iPhone · ${versionLabel(RUNNING_VERSION)} · <a href="https://florvia.app/privacidad/">Privacidad</a></p>`; // se actualiza desde la App Store
+  if (isNative) return `<p class="group-foot">${tr`Florvia para iPhone · ${versionLabel(RUNNING_VERSION)} · <a href="https://florvia.app/privacidad/">Privacidad</a>`}</p>`; // se actualiza desde la App Store
   const u = updateCheck.state;
-  const value = u === "checking" ? "Buscando…" : u === "ok" ? `<span class="ok">${ICONS.circleCheck}Al día</span>` : u === "new" ? `<span class="dot"></span>Actualizar` : u === "error" ? "No se pudo comprobar" : versionLabel(RUNNING_VERSION) || "Sin versión";
-  const foot = u === "ok" ? `Tienes la última versión publicada (${esc(versionLabel(RUNNING_VERSION))}).`
-    : u === "new" ? `Hay una versión más nueva (${esc(versionLabel(updateCheck.latest))}). Pulsa la fila para cargarla: tus plantas no se tocan.`
-    : u === "error" ? "No hay conexión o el servidor no responde. Prueba más tarde."
-    : "Es la fecha de la última actualización de la app que tienes cargada. Toca para comprobar si hay una más nueva: la app se actualiza sola al abrirla, y esto sirve sobre todo si la tienes abierta desde hace días.";
-  return `<div class="group-title">Versión</div>
-    <section class="card list-card settings">${row("check-update", "refresh", "#6e6e73", "Versión de la app", value, true, u === "checking")}</section>
+  const value = u === "checking" ? tr`Buscando…` : u === "ok" ? `<span class="ok">${ICONS.circleCheck}${tr`Al día`}</span>` : u === "new" ? `<span class="dot"></span>${tr`Actualizar`}` : u === "error" ? tr`No se pudo comprobar` : versionLabel(RUNNING_VERSION) || tr`Sin versión`;
+  const foot = u === "ok" ? tr`Tienes la última versión publicada (${esc(versionLabel(RUNNING_VERSION))}).`
+    : u === "new" ? tr`Hay una versión más nueva (${esc(versionLabel(updateCheck.latest))}). Pulsa la fila para cargarla: tus plantas no se tocan.`
+    : u === "error" ? tr`No hay conexión o el servidor no responde. Prueba más tarde.`
+    : tr`Es la fecha de la última actualización de la app que tienes cargada. Toca para comprobar si hay una más nueva: la app se actualiza sola al abrirla, y esto sirve sobre todo si la tienes abierta desde hace días.`;
+  return `<div class="group-title">${tr`Versión`}</div>
+    <section class="card list-card settings">${row("check-update", "refresh", "#6e6e73", tr`Versión de la app`, value, true, u === "checking")}</section>
     <p class="group-foot">${foot}</p>`;
 }
 let fb = null; // { type, text, contact, tech, state: "idle" | "sending" | "sent" | "error", error }
-const FB_TYPES = [["idea", "Una idea"], ["bug", "Algo no funciona"], ["other", "Otra cosa"]];
+const FB_TYPES = [["idea", tr`Una idea`], ["bug", tr`Algo no funciona`], ["other", tr`Otra cosa`]];
 function fbRead() {
   if (!fb) return;
   if ($("fbText")) fb.text = $("fbText").value;
@@ -1735,22 +1750,22 @@ function fbRead() {
   if ($("fbTech")) fb.tech = $("fbTech").checked;
 }
 function feedbackSheet() {
-  const head = `<div class="sheet-head"><h2>Enviar un comentario</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>${tr`Enviar un comentario`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!fb) fb = { type: "idea", text: "", contact: "", tech: true, state: "idle" };
-  if (fb.state === "sent") return openSheet(`${head}<section class="card"><b>¡Gracias!</b><p class="muted">Lo leo yo. Si dejaste un contacto, te escribiré si hace falta.</p></section><button class="btn block" data-action="close">Cerrar</button>`, "feedback");
+  if (fb.state === "sent") return openSheet(`${head}<section class="card"><b>${tr`¡Gracias!`}</b><p class="muted">${tr`Lo leo yo. Si dejaste un contacto, te escribiré si hace falta.`}</p></section><button class="btn block" data-action="close">${tr`Cerrar`}</button>`, "feedback");
   openSheet(`${head}
-    <p class="muted small">Una idea, algo que no funcione o lo que quieras contarme. Lo lee una persona.</p>
-    <div class="seg" role="radiogroup" aria-label="Tipo de comentario">${FB_TYPES.map(([v, t]) => `<button type="button" role="radio" aria-checked="${fb.type === v}" data-action="fb-type" data-t="${v}">${t}</button>`).join("")}</div>
-    <textarea id="fbText" maxlength="1000" rows="6" class="big-input" placeholder="Cuéntame…">${esc(fb.text)}</textarea>
-    <input id="fbContact" maxlength="80" class="big-input" placeholder="Tu correo (opcional)" autocomplete="off" inputmode="email" value="${esc(fb.contact)}" />
-    <label class="check-row"><input type="checkbox" id="fbTech" ${fb.tech ? "checked" : ""} /> <span>Incluir información técnica (versión de la app, tipo de pantalla e idioma) para poder reproducir el problema.</span></label>
-    <p class="muted small">No se adjuntan tus plantas, notas ni ubicación. No escribas datos personales que no quieras que lea.</p>
+    <p class="muted small">${tr`Una idea, algo que no funcione o lo que quieras contarme. Lo lee una persona.`}</p>
+    <div class="seg" role="radiogroup" aria-label="${tr`Tipo de comentario`}">${FB_TYPES.map(([v, t]) => `<button type="button" role="radio" aria-checked="${fb.type === v}" data-action="fb-type" data-t="${v}">${t}</button>`).join("")}</div>
+    <textarea id="fbText" maxlength="1000" rows="6" class="big-input" placeholder="${tr`Cuéntame…`}">${esc(fb.text)}</textarea>
+    <input id="fbContact" maxlength="80" class="big-input" placeholder="${tr`Tu correo (opcional)`}" autocomplete="off" inputmode="email" value="${esc(fb.contact)}" />
+    <label class="check-row"><input type="checkbox" id="fbTech" ${fb.tech ? "checked" : ""} /> <span>${tr`Incluir información técnica (versión de la app, tipo de pantalla e idioma) para poder reproducir el problema.`}</span></label>
+    <p class="muted small">${tr`No se adjuntan tus plantas, notas ni ubicación. No escribas datos personales que no quieras que lea.`}</p>
     ${fb.state === "error" ? `<p class="ai-status warn">${esc(fb.error)}</p>` : ""}
-    <button type="button" class="btn block" data-action="fb-send" ${fb.state === "sending" ? "disabled" : ""}>${fb.state === "sending" ? "Enviando…" : "Enviar"}</button>`, "feedback");
+    <button type="button" class="btn block" data-action="fb-send" ${fb.state === "sending" ? "disabled" : ""}>${fb.state === "sending" ? tr`Enviando…` : tr`Enviar`}</button>`, "feedback");
 }
 async function feedbackSend() {
   fbRead();
-  if (fb.text.trim().length < 4) { fb.state = "error"; fb.error = "Escribe algo más para poder enviarlo."; return feedbackSheet(); }
+  if (fb.text.trim().length < 4) { fb.state = "error"; fb.error = tr`Escribe algo más para poder enviarlo.`; return feedbackSheet(); }
   fb.state = "sending";
   feedbackSheet();
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -1762,7 +1777,7 @@ async function feedbackSend() {
     fb = { type: "idea", text: "", contact: "", tech: true, state: "sent" };
   } catch (err) {
     fb.state = "error";
-    fb.error = err.message === "limit" ? "Has enviado varios hoy. Prueba mañana." : "No se ha podido enviar. Prueba otra vez.";
+    fb.error = err.message === "limit" ? tr`Has enviado varios hoy. Prueba mañana.` : tr`No se ha podido enviar. Prueba otra vez.`;
   }
   feedbackSheet();
 }
@@ -1792,20 +1807,20 @@ const SHEET_VIEWS = { ai: aiSheet, upgrades: upgradesSheet, suggest: () => { sug
 const UPGRADES = [
   {
     version: 1,
-    label: "pauta de riego y abono por estación",
+    label: tr`pauta de riego y abono por estación`,
     // Keeps a season table the user already shaped; replaces a missing or flat (all-year) one.
     apply: (plant, care) => { if (!hasSeasonalCare(plant)) plant.seasons = care.seasons; },
   },
   {
     version: 2,
-    label: "marcas ✦ de lo que propuso la IA",
+    label: tr`marcas ✦ de lo que propuso la IA`,
     // Only records the AI's proposal as a reference: no value changes. Fields that still match it get ✦.
     // `retro`: asked after the fact, so differences aren't necessarily the user's edits.
     apply: (plant, care) => { if (!plant.ai) plant.ai = { ...aiSnapshot(care), retro: true }; },
   },
   {
     version: 3,
-    label: "consejos por estación y notas para todo el año",
+    label: tr`consejos por estación y notas para todo el año`,
     // Adds the four seasonal tips. The notes are renewed when they're the AI's or of unknown origin
     // (plants from before provenance); notes the user rewrote are kept. Replaced notes go to the
     // plant's history as a note, so nothing is lost.
@@ -1814,7 +1829,7 @@ const UPGRADES = [
       const old = (plant.notes ?? "").trim();
       const userWrote = plant.ai && !plant.ai.retro && !isAiValue(plant, "notes");
       if (old && old !== care.notes && !userWrote) {
-        state.data.log.push({ id: uid(), plantId: plant.id, type: "note", date: localToday(), time: new Date().toTimeString().slice(0, 5), note: `Notas anteriores: ${old}` });
+        state.data.log.push({ id: uid(), plantId: plant.id, type: "note", date: localToday(), time: new Date().toTimeString().slice(0, 5), note: tr`Notas anteriores: ${old}` });
       }
       if (!old || !userWrote) {
         plant.notes = care.notes;
@@ -1824,12 +1839,12 @@ const UPGRADES = [
   },
   {
     version: 5,
-    label: "tipo de abono según la estación",
+    label: tr`tipo de abono según la estación`,
     apply: (plant, care) => { plant.feedTypes = care.feedTypes; },
   },
   {
     version: 6,
-    label: "luz que necesita y temperatura mínima",
+    label: tr`luz que necesita y temperatura mínima`,
     apply: (plant, care) => {
       const f = sunFields(care);
       if (!plant.sunNeed) { plant.sunNeed = f.sunNeed; plant.sunSensitive = f.sunSensitive; }
@@ -1838,19 +1853,19 @@ const UPGRADES = [
   },
   {
     version: 7,
-    label: "tareas que solo valen para plantas adultas",
+    label: tr`tareas que solo valen para plantas adultas`,
     source: "calendar",
     apply: (plant, cal) => applyCalendar(plant, cal),
   },
   {
     version: 8,
-    label: "cómo regarla, con método y cantidad",
+    label: tr`cómo regarla, con método y cantidad`,
     // Adds «Cómo regarla» to «Sobre la planta»; whatever else is already in the plant's info stays.
     apply: (plant, care) => { plant.info = { ...infoFields(care), ...(plant.info ?? {}), waterHow: care.waterHow ?? plant.info?.waterHow ?? "" }; },
   },
   {
     version: 4,
-    label: "calendario de cuidados del año",
+    label: tr`calendario de cuidados del año`,
     source: "calendar",
     apply: (plant, cal) => applyCalendar(plant, cal),
   },
@@ -1860,15 +1875,15 @@ const CARE_VERSION = Math.max(...UPGRADES.map((u) => u.version));
 // What the AI says about the plant itself (shown in Explorar and in the sheet's «Sobre la planta»).
 const INFO_KEYS = ["plantIn", "potAdvice", "waterHow", "windSensitive", "plantMonths", "plantWhen", "matureSize", "matureNote", "bloomMonths", "bloomWhat", "difficulty", "toxic", "toxicNote", "invasive"];
 const infoFields = (care) => Object.fromEntries(INFO_KEYS.filter((k) => care[k] !== undefined).map((k) => [k, care[k]]));
-const DIFFICULTY = { facil: "Cuidado fácil", media: "Cuidado medio", exigente: "Exigente de cuidar" };
-const SIZE_FINAL = { pequena: "pequeña", mediana: "mediana", grande: "grande" };
-const PLANT_IN = { maceta: "Mejor en maceta", suelo: "Mejor en suelo", ambos: "Maceta o suelo" };
-const TOXIC_TEXT = { mascotas: "Tóxica para mascotas", personas: "Tóxica para personas", ambos: "Tóxica para mascotas y personas" };
+const DIFFICULTY = { facil: tr`Cuidado fácil`, media: tr`Cuidado medio`, exigente: tr`Exigente de cuidar` };
+const SIZE_FINAL = { pequena: tr`pequeña`, mediana: tr`mediana`, grande: tr`grande` };
+const PLANT_IN = { maceta: tr`Mejor en maceta`, suelo: tr`Mejor en suelo`, ambos: tr`Maceta o suelo` };
+const TOXIC_TEXT = { mascotas: tr`Tóxica para mascotas`, personas: tr`Tóxica para personas`, ambos: tr`Tóxica para mascotas y personas` };
 // 12 months, E…D, with the ones in `months` filled and the current month marked.
 function monthStrip(months, label, note = "") {
   if (!months?.length) return "";
   const now = Number(localToday().slice(5, 7));
-  return `<div class="mstrip-row"><span class="mstrip-label">${esc(label)}</span><div class="mstrip">${"EFMAMJJASOND".split("").map((m, i) => `<span class="${months.includes(i + 1) ? "on" : ""} ${i + 1 === now ? "now" : ""}">${m}</span>`).join("")}</div>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+  return `<div class="mstrip-row"><span class="mstrip-label">${esc(label)}</span><div class="mstrip">${tr`EFMAMJJASOND`.split("").map((m, i) => `<span class="${months.includes(i + 1) ? "on" : ""} ${i + 1 === now ? "now" : ""}">${m}</span>`).join("")}</div>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
 }
 const sunFields = (care) => ({ sunNeed: care.sunNeed ?? "sun", sunSensitive: Boolean(care.sunSensitive), minTemp: care.minTemp ?? null });
 const hasSeasonalCare = (p) => Boolean(p.seasons) && new Set(SEASONS.map((k) => `${p.seasons[k].water}/${p.seasons[k].feed}`)).size > 1;
@@ -1882,9 +1897,9 @@ const upgradeLabels = (pending) => [...new Set(pending.flatMap((p) => missingUpg
 
 function upgradeStatus() {
   if (!upgrade) return "";
-  if (upgrade.running) return `<p class="ai-status"><span class="spinner" aria-hidden="true"></span> Actualizando ${upgrade.done + 1} de ${upgrade.total}…</p>`;
+  if (upgrade.running) return `<p class="ai-status"><span class="spinner" aria-hidden="true"></span> ${tr`Actualizando ${upgrade.done + 1} de ${upgrade.total}…`}</p>`;
   const ok = upgrade.done - upgrade.failed;
-  return `<p class="ai-status ${upgrade.failed || upgrade.stopped ? "warn" : "ok"}">${esc(upgrade.stopped ?? `✅ ${ok} ${ok === 1 ? "ficha actualizada" : "fichas actualizadas"}. Revisa los datos de cada planta.${upgrade.failed ? ` ${upgrade.failed} no se pudieron actualizar; prueba más tarde.` : ""}`)}</p>`;
+  return `<p class="ai-status ${upgrade.failed || upgrade.stopped ? "warn" : "ok"}">${esc(upgrade.stopped ?? tr`✅ ${ok} ${ok === 1 ? tr`ficha actualizada` : tr`fichas actualizadas`}. Revisa los datos de cada planta.${upgrade.failed ? ` ${tr`${upgrade.failed} no se pudieron actualizar; prueba más tarde.`}` : ""}`)}</p>`;
 }
 
 // Top of Hoy: the same offer, compact. «Más tarde» hides it until a newer improvement arrives;
@@ -1895,10 +1910,10 @@ function upgradeBanner() {
   if (upgrade && !upgrade.running && !upgrade.shownOnToday) return "";
   if (!upgrade && (!pending.length || dismissed)) return "";
   return `<section class="card upgrade-banner">
-    ${pending.length && !upgrade?.running ? `<p><strong><span class="ai-mark">✦</span> ${pending.length === 1 ? "1 ficha tiene" : `${pending.length} fichas tienen`} mejoras nuevas</strong> <span class="muted">(${esc(upgradeLabels(pending).join(", "))})</span></p>
-    <div class="row"><button class="btn small" data-action="upgrade-plants">Actualizar</button><button class="btn small secondary" data-action="upgrade-later">Más tarde</button></div>` : ""}
+    ${pending.length && !upgrade?.running ? `<p><strong><span class="ai-mark">✦</span> ${tr`${pending.length === 1 ? tr`1 ficha tiene` : tr`${pending.length} fichas tienen`} mejoras nuevas</strong>`} <span class="muted">(${esc(upgradeLabels(pending).join(", "))})</span></p>
+    <div class="row"><button class="btn small" data-action="upgrade-plants">${tr`Actualizar`}</button><button class="btn small secondary" data-action="upgrade-later">${tr`Más tarde`}</button></div>` : ""}
     ${upgradeStatus()}
-    ${upgrade && !upgrade.running ? `<div class="row"><button class="btn small secondary" data-action="upgrade-close">Cerrar</button></div>` : ""}
+    ${upgrade && !upgrade.running ? `<div class="row"><button class="btn small secondary" data-action="upgrade-close">${tr`Cerrar`}</button></div>` : ""}
   </section>`;
 }
 
@@ -1907,9 +1922,9 @@ function upgradesCard() {
   if (!pending.length && !upgrade) return "";
   const labels = upgradeLabels(pending);
   const result = upgradeStatus();
-  return `<section class="card"><div class="sec">${pending.length ? `${pending.length === 1 ? "1 planta" : `${pending.length} plantas`}` : "Hecho"}</div>
-    ${pending.length ? `<p class="muted">Hay mejoras que ${pending.length === 1 ? "esta planta aún no tiene" : "estas plantas aún no tienen"}: <strong>${esc(labels.join(", "))}</strong>. Pulsa una vez y la IA las completará. Lo que ya has puesto (nombre, zona, heladas y notas) no cambia.</p>
-    <div class="row" style="margin-top:10px"><button class="btn small" data-action="upgrade-plants" ${upgrade?.running ? "disabled" : ""}>✦ Actualizar fichas</button></div>` : ""}
+  return `<section class="card"><div class="sec">${pending.length ? `${pending.length === 1 ? tr`1 planta` : tr`${pending.length} plantas`}` : tr`Hecho`}</div>
+    ${pending.length ? `<p class="muted">${tr`Hay mejoras que ${pending.length === 1 ? tr`esta planta aún no tiene` : tr`estas plantas aún no tienen`}: <strong>${esc(labels.join(", "))}</strong>. Pulsa una vez y la IA las completará. Lo que ya has puesto (nombre, zona, heladas y notas) no cambia.`}</p>
+    <div class="row" style="margin-top:10px"><button class="btn small" data-action="upgrade-plants" ${upgrade?.running ? "disabled" : ""}>${tr`✦ Actualizar fichas`}</button></div>` : ""}
     ${result}</section>`;
 }
 
@@ -1958,7 +1973,7 @@ function render() {
   $("placeBtn").innerHTML = `${ICONS.pin}${esc(loc.name)}`;
   // Header: the tab's name, with today's date under «Hoy» and the count under «Plantas».
   const n = state.data.plants.length;
-  $("title").textContent = { today: "Hoy", plants: "Plantas", chat: "Chat", more: "Ajustes" }[state.tab] ?? "Florvia";
+  $("title").textContent = { today: tr`Hoy`, plants: tr`Plantas`, chat: "Chat", more: tr`Ajustes` }[state.tab] ?? "Florvia";
   // «Hoy» sits on the picture of the season (img/estilo) with the weather of this moment on top (sky.js); the subtitle says which season it is.
   const season = seasonOf(localToday(), here().lat);
   document.body.dataset.season = state.tab === "today" ? SEASON_ART[season] : "";
@@ -1966,10 +1981,10 @@ function render() {
   setSky(state.tab === "today", wxNow ? { kind: weatherKind(wxNow.code).kind, night: wxNow.night } : null);
   $("subtitle").textContent = state.tab === "today"
     ? `${fmtDate(localToday(), { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())} · ${SEASON_LABEL[season]}`
-    : state.tab === "plants" ? (n === 1 ? "1 planta" : `${n} plantas`) : state.tab === "chat" ? chatLeftText() : "Florvia";
+    : state.tab === "plants" ? (n === 1 ? tr`1 planta` : tr`${n} plantas`) : state.tab === "chat" ? chatLeftText() : "Florvia";
   // Plan mark next to the title: Premium (paid, given or Noza's), or the days left of the free month; nothing for the free plan.
   const pill = $("planPill");
-  const pillText = !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? `Premium · ${accessDaysLeft()} d` : "Premium") : "";
+  const pillText = !me || me.plan === "trial" ? "" : me.premium ? (me.accessUntil ? tr`Premium · ${accessDaysLeft()} d` : "Premium") : "";
   pill.hidden = !pillText;
   pill.innerHTML = pillText ? `✦ ${pillText}` : "";
   markBar();
@@ -2006,9 +2021,9 @@ function confirmDiscard() {
   // Leaving the email sheet with a plant waiting to be saved: it stays in «Hoy» as «a medio añadir», or the person is asked.
   if (mail) {
     const m = mail;
-    if (m.why === "save" && !m.draft && !confirm("La planta no se guardará. ¿Salir?")) return false;
+    if (m.why === "save" && !m.draft && !confirm(tr`La planta no se guardará. ¿Salir?`)) return false;
     mail = null;
-    if (m.draft) { m.draft(); setTimeout(() => { render(); if (state.tab === "today") toast("La dejo a medio añadir en Hoy"); }, 0); }
+    if (m.draft) { m.draft(); setTimeout(() => { render(); if (state.tab === "today") toast(tr`La dejo a medio añadir en Hoy`); }, 0); }
     return true;
   }
   if (joinEmail?.resume && wiz) { saveDraft(wiz); wiz = null; joinEmail = null; setTimeout(render, 0); return true; }
@@ -2017,10 +2032,10 @@ function confirmDiscard() {
   if (wiz && !formDirty && wiz.step === 2 && wiz.ai === "done" && wiz.care) {
     saveDraft(wiz);
     wiz = null;
-    setTimeout(() => { render(); if (state.tab === "today") toast("La dejo a medio añadir en Hoy"); }, 0);
+    setTimeout(() => { render(); if (state.tab === "today") toast(tr`La dejo a medio añadir en Hoy`); }, 0);
     return true;
   }
-  if (hasUnsaved() && !confirm("Tienes cambios sin guardar. ¿Descartarlos?")) return false;
+  if (hasUnsaved() && !confirm(tr`Tienes cambios sin guardar. ¿Descartarlos?`)) return false;
   formDirty = false;
   wiz = null;
   return true;
@@ -2061,19 +2076,19 @@ sheet.addEventListener("cancel", (e) => { if (!confirmDiscard()) e.preventDefaul
 let plantUi = { id: null, open: new Set(["month"]), monthAll: false, big: false, flash: null }; // what is unfolded in the plant sheet (kept across redraws)
 document.addEventListener("toggle", (e) => { const d = e.target; if (d?.id === "wizOpt" && wiz) wiz.optOpen = d.open; if (d?.classList?.contains("pf") && d.dataset.k) d.open ? plantUi.open.add(d.dataset.k) : plantUi.open.delete(d.dataset.k); }, true);
 // «hoy», «ayer», «hace 3 días»
-const relPast = (iso, today) => { const n = daysBetween(iso, today); return n <= 0 ? "hoy" : n === 1 ? "ayer" : `hace ${n} días`; };
+const relPast = (iso, today) => { const n = daysBetween(iso, today); return n <= 0 ? tr`hoy` : n === 1 ? tr`ayer` : tr`hace ${n} días`; };
 function aboutCard(p, bare = false) {
   const i = p.info;
   if (!i) return "";
   const row = (icon, title, text, level = "info") => `<div class="fit-row"><span class="fit-ic ${level}">${ICONS[icon]}</span><div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ""}</div></div>`;
-  const inner = `${i.matureNote ? row("sprout", `Tamaño adulto ${SIZE_FINAL[i.matureSize] ?? ""}`.trim(), i.matureNote) : ""}
-    ${monthStrip(i.bloomMonths, "Floración", i.bloomWhat)}
+  const inner = `${i.matureNote ? row("sprout", tr`Tamaño adulto ${SIZE_FINAL[i.matureSize] ?? ""}`.trim(), i.matureNote) : ""}
+    ${monthStrip(i.bloomMonths, tr`Floración`, i.bloomWhat)}
     ${i.difficulty ? row("check", DIFFICULTY[i.difficulty], "") : ""}
-    ${i.waterHow ? row("droplet", "Cómo regarla", i.waterHow) : ""}
+    ${i.waterHow ? row("droplet", tr`Cómo regarla`, i.waterHow) : ""}
     ${i.plantIn ? row(i.plantIn === "suelo" ? "ground" : "pot", PLANT_IN[i.plantIn], i.potAdvice) : ""}
     ${i.toxic && i.toxic !== "no" ? row("alert", TOXIC_TEXT[i.toxic], i.toxicNote, "warn") : ""}
-    ${i.invasive ? row("alert", "Puede ser invasora", "Evita que se escape del jardín.", "warn") : ""}`;
-  return bare ? inner : `<section class="card"><div class="sec">Sobre la planta</div>${inner}</section>`;
+    ${i.invasive ? row("alert", tr`Puede ser invasora`, tr`Evita que se escape del jardín.`, "warn") : ""}`;
+  return bare ? inner : `<section class="card"><div class="sec">${tr`Sobre la planta`}</div>${inner}</section>`;
 }
 
 function plantSheet(id) {
@@ -2089,19 +2104,19 @@ function plantSheet(id) {
     const due = nextDue(p, state.data.log, type, today, lat);
     const ico = `<span class="t-ico ${type}">${ICONS[TASK_ICON[type]]}</span>`;
     if (type === "water" && irrigated(p) && every) {
-      return `<div class="n-row">${ico}<div class="body"><b>Riego automático</b><span>Para el programador: cada ${every} días en ${SEASON_LABEL[season].toLowerCase()}${autoHint(p, season)}</span></div></div>`;
+      return `<div class="n-row">${ico}<div class="body"><b>${tr`Riego automático`}</b><span>${tr`Para el programador: cada ${every} días en ${SEASON_LABEL[season].toLowerCase()}${autoHint(p, season)}`}</span></div></div>`;
     }
     if (due) {
       const wait = type === "water" ? todayTasks().waiting.find((t) => t.plant.id === id) : null;
-      if (wait) return `<div class="n-row">${ico}<div class="body"><b>Hoy no hace falta regar</b><span>${esc(wait.advice.text)}</span></div><span class="tag">cada ${every} d${aiMark(isAiValue(p, `${season}.${type}`))}</span></div>`;
+      if (wait) return `<div class="n-row">${ico}<div class="body"><b>${tr`Hoy no hace falta regar`}</b><span>${esc(wait.advice.text)}</span></div><span class="tag">${tr`cada ${every} d${aiMark(isAiValue(p, `${season}.${type}`))}`}</span></div>`;
       const n = daysBetween(today, due);
       const kind = type === "feed" && p.feedTypes?.[season] ? `<span class="feed-type">${esc(p.feedTypes[season])} <span class="ai-mark">✦</span></span>` : "";
       return `<div class="n-row">${ico}<div class="body"><b class="${n < 0 ? "late" : ""}">${CARE[type].label} ${relDue(n).toLowerCase()}</b><span>${fmtDate(due, { weekday: "long", day: "numeric", month: "short" }).replace(/^./, (c) => c.toUpperCase())}</span>${kind}</div>` +
-        `<span class="tag">cada ${every} d${aiMark(isAiValue(p, `${season}.${type}`))}</span></div>`;
+        `<span class="tag">${tr`cada ${every} d${aiMark(isAiValue(p, `${season}.${type}`))}`}</span></div>`;
     }
     if (type === "feed" && p.seasons) {
       const back = SEASONS.slice(SEASONS.indexOf(season) + 1).concat(SEASONS).find((k) => intervalFor(p, "feed", k));
-      return `<div class="n-row">${ico}<div class="body"><b>Sin abonar en ${SEASON_LABEL[season].toLowerCase()}${aiMark(isAiValue(p, `${season}.feed`))}</b>${back ? `<span>Vuelve en ${SEASON_LABEL[back].toLowerCase()}</span>` : ""}</div></div>`;
+      return `<div class="n-row">${ico}<div class="body">${tr`<b>Sin abonar en ${SEASON_LABEL[season].toLowerCase()}${aiMark(isAiValue(p, `${season}.feed`))}</b>${back ? `<span>${tr`Vuelve en ${SEASON_LABEL[back].toLowerCase()}`}</span>` : ""}`}</div></div>`;
     }
     return null;
   }).filter(Boolean);
@@ -2110,25 +2125,25 @@ function plantSheet(id) {
   const nextSeason = seasonOf(changeOn, lat);
   const nextWater = intervalFor(p, "water", nextSeason);
   const nextLine = p.seasons && nextWater !== intervalFor(p, "water", season)
-    ? `<div class="n-next">${ICONS.calendar}El ${fmtDate(changeOn, { day: "numeric", month: "long" })} pasa a ${SEASON_LABEL[nextSeason].toLowerCase()}: regar cada ${nextWater} días</div>` : "";
+    ? `<div class="n-next">${ICONS.calendar}${tr`El ${fmtDate(changeOn, { day: "numeric", month: "long" })} pasa a ${SEASON_LABEL[nextSeason].toLowerCase()}: regar cada ${nextWater} días`}</div>` : "";
   let provenance = "";
   if (p.ai) {
     const changed = Object.keys(p.ai.values).filter((k) => !isAiValue(p, k)).length;
     const diff = p.ai.retro
-      ? `${changed === 1 ? "1 dato distinto" : `${changed} datos distintos`} de su propuesta`
-      : `${changed === 1 ? "1 dato cambiado" : `${changed} datos cambiados`} por ti`;
-    provenance = `<p class="provenance"><span class="ai-mark">✦</span> ${p.ai.retro ? "Revisado con la IA" : "Propuesto por la IA"} el ${fmtDate(p.ai.at, { day: "numeric", month: "long" })}${p.ai.time ? ` a las ${p.ai.time}` : ""}${changed ? ` · ${diff}` : ""}</p>`;
+      ? tr`${changed === 1 ? tr`1 dato distinto` : tr`${changed} datos distintos`} de su propuesta`
+      : tr`${changed === 1 ? tr`1 dato cambiado` : tr`${changed} datos cambiados`} por ti`;
+    provenance = `<p class="provenance"><span class="ai-mark">✦</span> ${tr`${p.ai.retro ? tr`Revisado con la IA` : tr`Propuesto por la IA`} el ${fmtDate(p.ai.at, { day: "numeric", month: "long" })}${p.ai.time ? ` ${tr`a las ${p.ai.time}`}` : ""}${changed ? ` · ${diff}` : ""}`}</p>`;
   }
-  if (missingUpgrades(p).length) provenance += `<p class="provenance">Ficha por actualizar: Ajustes → Fichas por actualizar</p>`;
+  if (missingUpgrades(p).length) provenance += `<p class="provenance">${tr`Ficha por actualizar: Ajustes → Fichas por actualizar`}</p>`;
   const traits = [
-    isIndoor(p) ? ["home", "Dentro de casa"] : null,
-    p.inPot ? ["pot", "Maceta"] : ["ground", "Suelo"],
-    isIndoor(p) ? null : p.rainReaches ? ["rain", "Le llega la lluvia"] : ["umbrella", "A cubierto"],
-    p.frostSensitive ? ["snow", "Sensible a heladas"] : null,
-    p.autoWater ? ["drip", p.irrigationOff ? "Riego automático (pausado)" : "Riego automático"] : null,
-    p.sunNeed ? [LIGHT_ICON[p.sunNeed], `Pide ${SUN_NEED_LABEL[p.sunNeed]}`] : null,
-    exposureOf(p, zoneSun()) ? [LIGHT_ICON[exposureOf(p, zoneSun())], `Recibe ${SUN_LABEL[exposureOf(p, zoneSun())].toLowerCase()}`] : null,
-    p.size ? ["sprout", `Tamaño ${(SIZE_LABEL[p.size] ?? "").toLowerCase()}`] : null,
+    isIndoor(p) ? ["home", tr`Dentro de casa`] : null,
+    p.inPot ? ["pot", tr`Maceta`] : ["ground", tr`Suelo`],
+    isIndoor(p) ? null : p.rainReaches ? ["rain", tr`Le llega la lluvia`] : ["umbrella", tr`A cubierto`],
+    p.frostSensitive ? ["snow", tr`Sensible a heladas`] : null,
+    p.autoWater ? ["drip", p.irrigationOff ? tr`Riego automático (pausado)` : tr`Riego automático`] : null,
+    p.sunNeed ? [LIGHT_ICON[p.sunNeed], tr`Pide ${SUN_NEED_LABEL[p.sunNeed]}`] : null,
+    exposureOf(p, zoneSun()) ? [LIGHT_ICON[exposureOf(p, zoneSun())], tr`Recibe ${SUN_LABEL[exposureOf(p, zoneSun())].toLowerCase()}`] : null,
+    p.size ? ["sprout", tr`Tamaño ${(SIZE_LABEL[p.size] ?? "").toLowerCase()}`] : null,
   ].filter(Boolean);
   const sunWarn = sunAdvice(p, zoneSun(), state.weather);
   const LOG_ICON = { water: "droplet", feed: "flask", prune: "scissors", treat: "bug", note: "notes", task: "check" };
@@ -2138,27 +2153,27 @@ function plantSheet(id) {
   const month = plantMonthParts(p, today);
   const cal = yearCalendarParts(p, today);
   const about = aboutCard(p, true);
-  const aboutPrev = p.info?.matureNote ? `${SIZE_FINAL[p.info.matureSize] ? `Tamaño adulto ${SIZE_FINAL[p.info.matureSize]}. ` : ""}${p.info.matureNote}` : (p.info?.difficulty ? DIFFICULTY[p.info.difficulty] : "");
+  const aboutPrev = p.info?.matureNote ? `${SIZE_FINAL[p.info.matureSize] ? `${tr`Tamaño adulto ${SIZE_FINAL[p.info.matureSize]}.`} ` : ""}${p.info.matureNote}` : (p.info?.difficulty ? DIFFICULTY[p.info.difficulty] : "");
   const lastLog = log[0];
   const notesBlock = p.notes
-    ? fold("notes", `Notas${aiMark(isAiValue(p, "notes"))}`, `<span class="clamp2">${esc(p.notes)}</span>${p.notes.length > 100 ? `<span class="more">Ver más</span>` : ""}`, `<p class="muted notes-text">${esc(p.notes).replace(/\n/g, "<br>")}</p>`)
-    : `<button type="button" class="pf-add" data-action="edit-plant" data-id="${p.id}"><span class="pf-t"><span>Notas</span><span class="chev plus">${ICONS.plus ?? "+"}</span></span><span class="pf-prev">Añadir una nota</span></button>`;
+    ? fold("notes", tr`Notas${aiMark(isAiValue(p, "notes"))}`, `<span class="clamp2">${esc(p.notes)}</span>${p.notes.length > 100 ? `<span class="more">${tr`Ver más`}</span>` : ""}`, `<p class="muted notes-text">${esc(p.notes).replace(/\n/g, "<br>")}</p>`)
+    : `<button type="button" class="pf-add" data-action="edit-plant" data-id="${p.id}"><span class="pf-t"><span>${tr`Notas`}</span><span class="chev plus">${ICONS.plus ?? "+"}</span></span><span class="pf-prev">${tr`Añadir una nota`}</span></button>`;
   const photoSrc = p.photo || p.refPhoto?.url || "";
   openSheet(`
-    <div class="sheet-head"><h2>${esc(plantLabel(p))}</h2><div class="row"><button class="btn small secondary icon-btn" data-action="plant-share" data-id="${p.id}" aria-label="Compartir esta planta" title="Compartir">${ICONS.share}</button><button class="btn small secondary icon-btn" data-action="dup-plant" data-id="${p.id}" aria-label="Duplicar planta" title="Duplicar">${ICONS.copy}</button><button class="btn small secondary" data-action="edit-plant" data-id="${p.id}">Editar</button><button class="btn small secondary" data-action="close">Cerrar</button></div></div>
+    <div class="sheet-head"><h2>${esc(plantLabel(p))}</h2><div class="row"><button class="btn small secondary icon-btn" data-action="plant-share" data-id="${p.id}" aria-label="${tr`Compartir esta planta`}" title="${tr`Compartir`}">${ICONS.share}</button><button class="btn small secondary icon-btn" data-action="dup-plant" data-id="${p.id}" aria-label="${tr`Duplicar planta`}" title="${tr`Duplicar`}">${ICONS.copy}</button><button class="btn small secondary" data-action="edit-plant" data-id="${p.id}">${tr`Editar`}</button><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div></div>
     <div class="p-top">
-      <button type="button" class="p-thumb" data-action="pf-photo" aria-label="${plantUi.big ? "Reducir la foto" : "Ver la foto grande"}">${photoSrc ? `<img src="${esc(photoSrc)}" alt="" />` : genArt(p)}</button>
+      <button type="button" class="p-thumb" data-action="pf-photo" aria-label="${plantUi.big ? tr`Reducir la foto` : tr`Ver la foto grande`}">${photoSrc ? `<img src="${esc(photoSrc)}" alt="" />` : genArt(p)}</button>
       <div class="p-meta">${p.species || p.zone || p.nick ? `<p class="muted">${p.nick ? `${esc(p.name)} · ` : ""}${p.species ? `<em>${esc(p.species)}</em>${aiMark(isAiValue(p, "species"))}` : ""}${p.species && p.zone ? " · " : ""}${esc(p.zone)}</p>` : `<p class="muted">&nbsp;</p>`}
         <div class="traits">${traits.map(([icon, label]) => `<span class="trait">${ICONS[icon]}${label}</span>`).join("")}</div></div>
     </div>
-    ${justAdded?.id === p.id && Date.now() - justAdded.at < 10 * 60000 ? `<section class="card added-banner">${ICONS.circleCheck}<div class="body"><b>Añadida a tu jardín</b><span class="muted small">${esc([p.zone || "Sin zona", isIndoor(p) ? "dentro de casa" : "fuera", p.inPot ? "en maceta" : "en el suelo", isIndoor(p) ? "" : p.rainReaches ? "le llega la lluvia" : "a cubierto"].filter(Boolean).join(" · "))}. Cámbialo en Editar si no es así.</span></div><button type="button" class="btn small secondary" data-action="added-undo" data-id="${p.id}">Deshacer</button></section>` : ""}
-    ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>La tratamos como planta de interior</b><span class="muted small">Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?</span>
-      <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">Sí, dentro</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">No, está fuera</button></div></div></section>` : ""}
-    ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>Foto de referencia · ${esc(p.refPhoto.credit)}</figcaption></figure>`) : ""}
+    ${justAdded?.id === p.id && Date.now() - justAdded.at < 10 * 60000 ? `<section class="card added-banner">${ICONS.circleCheck}<div class="body"><b>${tr`Añadida a tu jardín`}</b><span class="muted small">${tr`${esc([p.zone || tr`Sin zona`, isIndoor(p) ? tr`dentro de casa` : tr`fuera`, p.inPot ? tr`en maceta` : tr`en el suelo`, isIndoor(p) ? "" : p.rainReaches ? tr`le llega la lluvia` : tr`a cubierto`].filter(Boolean).join(" · "))}. Cámbialo en Editar si no es así.`}</span></div><button type="button" class="btn small secondary" data-action="added-undo" data-id="${p.id}">${tr`Deshacer`}</button></section>` : ""}
+    ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>${tr`La tratamos como planta de interior`}</b><span class="muted small">${tr`Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?`}</span>
+      <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">${tr`Sí, dentro`}</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">${tr`No, está fuera`}</button></div></div></section>` : ""}
+    ${plantUi.big && photoSrc ? (p.photo ? `<img class="hero-photo" src="${esc(p.photo)}" alt="" />` : `<figure class="ref-photo"><img class="hero-photo" src="${esc(p.refPhoto.url)}" alt="" /><figcaption>${tr`Foto de referencia · ${esc(p.refPhoto.credit)}`}</figcaption></figure>`) : ""}
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${aiStrip(p)}
-    ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>Pregunta por ${esc(plantLabel(p))}</b><span class="muted small">Abre el chat con esta planta</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
-    ${nexts.length ? `<section class="card next-care">${p.seasons ? seasonArt(season, "crea nc-art") : ""}<div class="sec">${p.seasons ? `Ahora · ${SEASON_LABEL[season].toLowerCase()}` : "Ahora"}</div>${nexts.join("")}${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])} <span class="ai-mark">✦</span></span></div>` : ""}${nextLine}</section>` : ""}
+    ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>${tr`Pregunta por ${esc(plantLabel(p))}`}</b><span class="muted small">${tr`Abre el chat con esta planta`}</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
+    ${nexts.length ? `<section class="card next-care">${p.seasons ? seasonArt(season, "crea nc-art") : ""}<div class="sec">${p.seasons ? tr`Ahora · ${SEASON_LABEL[season].toLowerCase()}` : tr`Ahora`}</div>${nexts.join("")}${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])} <span class="ai-mark">✦</span></span></div>` : ""}${nextLine}</section>` : ""}
     <section class="card reg"><div class="acts">
       ${Object.entries(CARE).filter(([type]) => type !== "task").map(([type, c]) => {
         const doneToday = log.some((e) => e.type === type && e.date === today);
@@ -2166,15 +2181,15 @@ function plantSheet(id) {
         return `<button type="button" class="act ${doneToday ? "done-today" : ""} ${flash ? "flash" : ""}" data-action="log" data-type="${type}" data-id="${p.id}" data-reopen="1">${doneToday ? ICONS.check : ICONS[LOG_ICON[type]]}${c.done}</button>`;
       }).join("")}
     </div></section>
-    ${month ? `<details class="pf month" data-k="month" ${open("month") ? "open" : ""}><summary><span class="pf-t"><span>Este mes · ${month.name}${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}</span><span class="pf-count">${month.count}<span class="chev">${ICONS.chevron}</span></span></span></summary><div class="pf-body ${plantUi.monthAll ? "all" : ""}">${month.rows.slice(0, plantUi.monthAll ? 99 : 2).join("")}${month.rows.length > 2 ? `<button type="button" class="link-btn" data-action="pf-month">${plantUi.monthAll ? "Ver menos" : `Ver las ${month.rows.length - 2} restantes`}</button>` : ""}</div></details>` : month === null && calendarPending.has(p.id) ? `<section class="card"><div class="sec">Este mes</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Preparando el calendario del año…</div></section>` : ""}
+    ${month ? `<details class="pf month" data-k="month" ${open("month") ? "open" : ""}><summary><span class="pf-t"><span>${tr`Este mes · ${month.name}${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}`}</span><span class="pf-count">${month.count}<span class="chev">${ICONS.chevron}</span></span></span></summary><div class="pf-body ${plantUi.monthAll ? "all" : ""}">${month.rows.slice(0, plantUi.monthAll ? 99 : 2).join("")}${month.rows.length > 2 ? `<button type="button" class="link-btn" data-action="pf-month">${plantUi.monthAll ? tr`Ver menos` : tr`Ver las ${month.rows.length - 2} restantes`}</button>` : ""}</div></details>` : month === null && calendarPending.has(p.id) ? `<section class="card"><div class="sec">${tr`Este mes`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario del año…`}</div></section>` : ""}
     <div class="pf-group">
       ${placeAdviceFold(p, fold)}
-      ${cal ? fold("cal", `Calendario del año${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}`, `<span class="mini-year">${[...Array(12).keys()].map((i) => `<i class="${cal.months.has(i + 1) ? "on" : ""} ${i + 1 === cal.now ? "now" : ""}"></i>`).join("")}</span>${cal.line ? `<span class="pf-line">${esc(cal.line)}</span>` : ""}`, cal.html) : ""}
-      ${about ? fold("about", "Sobre la planta", aboutPrev ? `<span class="clamp2">${esc(aboutPrev)}</span>${aboutPrev.length > 100 ? `<span class="more">Ver más</span>` : ""}` : "", about) : ""}
+      ${cal ? fold("cal", tr`Calendario del año${p.yearTasks?.length ? ` <span class="ai-mark">✦</span>` : ""}`, `<span class="mini-year">${[...Array(12).keys()].map((i) => `<i class="${cal.months.has(i + 1) ? "on" : ""} ${i + 1 === cal.now ? "now" : ""}"></i>`).join("")}</span>${cal.line ? `<span class="pf-line">${esc(cal.line)}</span>` : ""}`, cal.html) : ""}
+      ${about ? fold("about", tr`Sobre la planta`, aboutPrev ? `<span class="clamp2">${esc(aboutPrev)}</span>${aboutPrev.length > 100 ? `<span class="more">${tr`Ver más`}</span>` : ""}` : "", about) : ""}
       ${notesBlock}
-      ${fold("log", "Historial", lastLog ? `<span class="pf-line">${log.length} · ${esc(CARE[lastLog.type]?.done ?? lastLog.type)} ${esc(relPast(lastLog.date, today))}</span>` : `<span class="pf-line">Sin registros todavía</span>`, log.length ? `<ul class="log">${log.map((e) => `
+      ${fold("log", tr`Historial`, lastLog ? `<span class="pf-line">${log.length} · ${esc(CARE[lastLog.type]?.done ?? lastLog.type)} ${esc(relPast(lastLog.date, today))}</span>` : `<span class="pf-line">${tr`Sin registros todavía`}</span>`, log.length ? `<ul class="log">${log.map((e) => `
       <li><span class="log-ico ${e.type}">${ICONS[LOG_ICON[e.type]] ?? ""}</span><span class="log-what">${esc(CARE[e.type]?.done ?? e.type)}${e.note ? ` — ${esc(e.note)}` : ""}</span><span class="d">${fmtDate(e.date)}</span>
-      <button class="x" data-action="del-log" data-log="${e.id}" data-id="${p.id}" aria-label="Borrar">${ICONS.x}</button></li>`).join("")}</ul>` : `<p class="muted">Sin registros todavía.</p>`)}
+      <button class="x" data-action="del-log" data-log="${e.id}" data-id="${p.id}" aria-label="${tr`Borrar`}">${ICONS.x}</button></li>`).join("")}</ul>` : `<p class="muted">${tr`Sin registros todavía.`}</p>`)}
     </div>
     ${provenance}
     `);
@@ -2197,17 +2212,17 @@ function ratingCard(ctx) {
   if (ratedKeys().includes(key)) return "";
   rateCtxs[key] = ctx;
   const ui = (rateUi[key] ??= { step: "ask", reasons: [], note: "" });
-  const note = `<p class="muted small" style="margin:6px 0 0">Al valorar, nos llega esta consulta (la planta, el resultado y, si los hay, la foto y tu texto) para mejorar Florvia.</p>`;
+  const note = `<p class="muted small" style="margin:6px 0 0">${tr`Al valorar, nos llega esta consulta (la planta, el resultado y, si los hay, la foto y tu texto) para mejorar Florvia.`}</p>`;
   if (ui.step === "ask") {
-    return `<section class="card rate"><div class="row" style="justify-content:space-between;align-items:center"><b>¿Te sirvió?</b><span class="row" style="gap:8px">
-      <button type="button" class="btn small secondary" data-action="rate-up" data-key="${key}" aria-label="Sí, me sirvió">👍</button>
-      <button type="button" class="btn small secondary" data-action="rate-down" data-key="${key}" aria-label="No me sirvió">👎</button></span></div>${note}</section>`;
+    return `<section class="card rate"><div class="row" style="justify-content:space-between;align-items:center"><b>${tr`¿Te sirvió?`}</b><span class="row" style="gap:8px">
+      <button type="button" class="btn small secondary" data-action="rate-up" data-key="${key}" aria-label="${tr`Sí, me sirvió`}">👍</button>
+      <button type="button" class="btn small secondary" data-action="rate-down" data-key="${key}" aria-label="${tr`No me sirvió`}">👎</button></span></div>${note}</section>`;
   }
-  return `<section class="card rate"><b>¿Qué ha fallado?</b> <span class="muted small">(elige las que quieras)</span>
+  return `<section class="card rate"><b>${tr`¿Qué ha fallado?`}</b> <span class="muted small">${tr`(elige las que quieras)`}</span>
     <div class="chips" style="margin-top:8px">${RATE_REASONS.map(([k, t]) => `<button type="button" class="chip ${ui.reasons.includes(k) ? "on" : ""}" data-action="rate-reason" data-key="${key}" data-k="${k}" aria-pressed="${ui.reasons.includes(k)}">${t}</button>`).join("")}</div>
-    <textarea id="rateNote" maxlength="200" rows="2" class="big-input" placeholder="Cuéntame qué esperabas (opcional)">${esc(ui.note)}</textarea>
-    ${ui.step === "error" ? `<p class="ai-status warn">No se ha podido enviar. Prueba otra vez.</p>` : ""}
-    <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn small" data-action="rate-send" data-key="${key}" ${ui.step === "sending" ? "disabled" : ""}>${ui.step === "sending" ? "Enviando…" : "Enviar"}</button><button type="button" class="btn small secondary" data-action="rate-cancel" data-key="${key}">Cancelar</button></div>${note}</section>`;
+    <textarea id="rateNote" maxlength="200" rows="2" class="big-input" placeholder="${tr`Cuéntame qué esperabas (opcional)`}">${esc(ui.note)}</textarea>
+    ${ui.step === "error" ? `<p class="ai-status warn">${tr`No se ha podido enviar. Prueba otra vez.`}</p>` : ""}
+    <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn small" data-action="rate-send" data-key="${key}" ${ui.step === "sending" ? "disabled" : ""}>${ui.step === "sending" ? tr`Enviando…` : tr`Enviar`}</button><button type="button" class="btn small secondary" data-action="rate-cancel" data-key="${key}">${tr`Cancelar`}</button></div>${note}</section>`;
 }
 async function rateSend(key, rating) {
   const ctx = rateCtxs[key];
@@ -2221,7 +2236,7 @@ async function rateSend(key, rating) {
     if (!res.ok && res.status !== 429) throw new Error();
     store.set("mj_rated", [...ratedKeys(), key].slice(-300));
     delete rateUi[key];
-    toast(rating ? "¡Gracias! Me alegra que te sirviera." : "¡Gracias! Lo voy a revisar.");
+    toast(rating ? tr`¡Gracias! Me alegra que te sirviera.` : tr`¡Gracias! Lo voy a revisar.`);
   } catch { ui.step = "error"; }
   ctx.rerender();
 }
@@ -2235,9 +2250,9 @@ function aiStrip(p) {
   const ref = plantRefresh?.id === p.id && (plantRefresh.running || Date.now() - plantRefresh.at < 15000) ? plantRefresh : null;
   const status = [place, ref].filter((x) => x?.text).map((x) => `<p class="ai-status ${x.running ? "" : x.ok ? "ok" : "warn"}">${x.running ? `<span class="spinner" aria-hidden="true"></span> ` : ""}${esc(x.text)}</p>`).join("");
   return `<section class="card ai-strip">
-    <button type="button" class="dg-main" data-action="diag-open" data-id="${p.id}" ${off ? "disabled" : ""}><span aria-hidden="true">✦</span> ¿Qué le pasa?</button>
-    <div class="ai-pills">${hasPlaceHelp(p) ? `<button type="button" class="ai-pill-btn" data-action="plant-place" data-id="${p.id}" ${place?.running ? "disabled" : ""}>${ICONS.pin}Dónde está mejor</button>` : ""}<button type="button" class="ai-pill-btn" data-action="plant-refresh" data-id="${p.id}" ${ref?.running || off ? "disabled" : ""}>${ICONS.refresh}Actualizar ficha</button></div>
-    ${status}${off ? `<p class="muted small">La IA está apagada en este móvil (Ajustes → Asistente IA).</p>` : ""}</section>`;
+    <button type="button" class="dg-main" data-action="diag-open" data-id="${p.id}" ${off ? "disabled" : ""}><span aria-hidden="true">✦</span> ${tr`¿Qué le pasa?`}</button>
+    <div class="ai-pills">${hasPlaceHelp(p) ? `<button type="button" class="ai-pill-btn" data-action="plant-place" data-id="${p.id}" ${place?.running ? "disabled" : ""}>${ICONS.pin}${tr`Dónde está mejor`}</button>` : ""}<button type="button" class="ai-pill-btn" data-action="plant-refresh" data-id="${p.id}" ${ref?.running || off ? "disabled" : ""}>${ICONS.refresh}${tr`Actualizar ficha`}</button></div>
+    ${status}${off ? `<p class="muted small">${tr`La IA está apagada en este móvil (Ajustes → Asistente IA).`}</p>` : ""}</section>`;
 }
 // «¿Dónde está mejor?», in one place and in two steps: which zone (the AI compares them) and which spot of the terrace (the sun
 // measured by its scan, without AI). They answer different things, so both are shown instead of two buttons that seem to compete.
@@ -2248,14 +2263,14 @@ function placeAdviceFold(p, fold) {
   if (!a && !hasPlaceHelp(p)) return "";
   const stale = a && placeStale(p);
   const busy = Boolean(plantPlace?.running);
-  const prev = !a ? isIndoor(p) ? "Compara tus zonas" : allZones().length && !aiOff() ? "Compara tus zonas o busca el punto exacto" : "Busca el punto exacto de la terraza" : a.best && a.best !== (p.zone || "") ? `Mejor en ${esc(a.best)}` : "Donde está le va bien";
-  const ask = allZones().length && !aiOff() ? `<button type="button" class="btn small secondary" data-action="plant-place-ask" data-id="${p.id}" ${busy ? "disabled" : ""}>${a ? "Volver a comparar" : "Comparar mis zonas"}</button>` : "";
-  const zones = a || ask ? `<div class="sec start">Qué zona ${aiMark(true)}</div>
-    ${a ? `<p class="muted small">Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` para «${esc(a.zone || "sin zona")}»: ha cambiado de zona, vuelve a comparar` : ""}.</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}` : `<p class="muted small">La IA compara tus zonas con lo que pide esta planta.</p>`}${ask}` : "";
-  const spot = isIndoor(p) ? "" : `<div class="sec start">Qué punto de la terraza</div>
-    <p class="muted small">${terraceScanned === false ? "Escanea tu terraza una vez, girando con el móvil, y verás en 3D dónde recibe el sol que pide." : "Te enseña en 3D dónde recibe el sol que pide, según tu escaneo."}</p>
-    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">${terraceScanned === false ? "Escanear mi terraza" : "Buscar en Terraza"}</button>`;
-  return fold("place", "¿Dónde está mejor?", `<span class="pf-line">${prev}${stale ? " · ha cambiado de zona" : ""}</span>`, `<div class="place-steps">${zones}${spot}</div>`);
+  const prev = !a ? isIndoor(p) ? tr`Compara tus zonas` : allZones().length && !aiOff() ? tr`Compara tus zonas o busca el punto exacto` : tr`Busca el punto exacto de la terraza` : a.best && a.best !== (p.zone || "") ? tr`Mejor en ${esc(a.best)}` : tr`Donde está le va bien`;
+  const ask = allZones().length && !aiOff() ? `<button type="button" class="btn small secondary" data-action="plant-place-ask" data-id="${p.id}" ${busy ? "disabled" : ""}>${a ? tr`Volver a comparar` : tr`Comparar mis zonas`}</button>` : "";
+  const zones = a || ask ? `<div class="sec start">${tr`Qué zona ${aiMark(true)}`}</div>
+    ${a ? `<p class="muted small">${tr`Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` ${tr`para «${esc(a.zone || tr`sin zona`)}»: ha cambiado de zona, vuelve a comparar`}` : ""}.`}</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}` : `<p class="muted small">${tr`La IA compara tus zonas con lo que pide esta planta.`}</p>`}${ask}` : "";
+  const spot = isIndoor(p) ? "" : `<div class="sec start">${tr`Qué punto de la terraza`}</div>
+    <p class="muted small">${terraceScanned === false ? tr`Escanea tu terraza una vez, girando con el móvil, y verás en 3D dónde recibe el sol que pide.` : tr`Te enseña en 3D dónde recibe el sol que pide, según tu escaneo.`}</p>
+    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">${terraceScanned === false ? tr`Escanear mi terraza` : tr`Buscar en Terraza`}</button>`;
+  return fold("place", tr`¿Dónde está mejor?`, `<span class="pf-line">${prev}${stale ? ` ${tr`· ha cambiado de zona`}` : ""}</span>`, `<div class="place-steps">${zones}${spot}</div>`);
 }
 // Bring the answer into view: it lands below the buttons.
 function showPlaceFold() {
@@ -2284,52 +2299,52 @@ function diagSheet() {
   const dg = diag;
   const p = dg && plantById(dg.id);
   if (!p) return closeSheet();
-  const head = `<div class="sheet-head"><h2>¿Qué le pasa?</h2><button class="btn small secondary" data-action="open-plant" data-id="${p.id}">Volver</button></div>`;
-  if (dg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Mirando qué puede ser: unos segundos…</div>`, "diag");
+  const head = `<div class="sheet-head"><h2>${tr`¿Qué le pasa?`}</h2><button class="btn small secondary" data-action="open-plant" data-id="${p.id}">${tr`Volver`}</button></div>`;
+  if (dg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Mirando qué puede ser: unos segundos…`}</div>`, "diag");
   if (dg.state === "done") {
     const r = dg.res;
     // The photo is not of this plant (or not of a plant): no diagnosis, and it doesn't use up one of the monthly diagnoses.
     if (r.photo === "otra_planta" || r.photo === "no_es_planta") {
       const other = r.photo === "otra_planta";
-      return openSheet(`${head}<section class="card"><b>${other ? `La foto no parece ser de «${esc(plantLabel(p))}»` : "No parece que la foto muestre una planta"}</b>
-        <p class="muted small">${other && r.photoSeen ? `Parece <b>${esc(r.photoSeen)}</b>. ` : ""}Para no darte un consejo equivocado, no he hecho el diagnóstico, y esta consulta no gasta uno de tus diagnósticos del mes. ${other ? "Si es otra planta, abre su ficha y diagnostícala desde allí." : ""}</p></section>
-        <button type="button" class="btn block secondary" data-action="dg-back">Probar con otra foto</button>
-        <button type="button" class="btn block secondary" style="margin-top:8px" data-action="dg-dropphoto">Quitar la foto y describir el problema</button>
-        <p class="muted small">Quitar la foto no llama a la IA. Cuando pulses Diagnosticar, ese diagnóstico sí gastará uno de tus diagnósticos del mes.</p>`, "diag");
+      return openSheet(`${head}<section class="card"><b>${other ? tr`La foto no parece ser de «${esc(plantLabel(p))}»` : tr`No parece que la foto muestre una planta`}</b>
+        <p class="muted small">${tr`${other && r.photoSeen ? `${tr`Parece <b>${esc(r.photoSeen)}</b>.`} ` : ""}Para no darte un consejo equivocado, no he hecho el diagnóstico, y esta consulta no gasta uno de tus diagnósticos del mes. ${other ? tr`Si es otra planta, abre su ficha y diagnostícala desde allí.` : ""}`}</p></section>
+        <button type="button" class="btn block secondary" data-action="dg-back">${tr`Probar con otra foto`}</button>
+        <button type="button" class="btn block secondary" style="margin-top:8px" data-action="dg-dropphoto">${tr`Quitar la foto y describir el problema`}</button>
+        <p class="muted small">${tr`Quitar la foto no llama a la IA. Cuando pulses Diagnosticar, ese diagnóstico sí gastará uno de tus diagnósticos del mes.`}</p>`, "diag");
     }
     if (!r.isPlant || !r.causes.length) {
-      return openSheet(`${head}<section class="card"><b>No he podido sacar una causa clara</b>
-        <p class="muted small">${esc(r.needMore || r.summary || "Prueba con otra foto, más cerca del problema y con luz natural.")}</p></section>
-        <button type="button" class="btn block secondary" data-action="dg-back">Volver a intentarlo</button>`, "diag");
+      return openSheet(`${head}<section class="card"><b>${tr`No he podido sacar una causa clara`}</b>
+        <p class="muted small">${esc(r.needMore || r.summary || tr`Prueba con otra foto, más cerca del problema y con luz natural.`)}</p></section>
+        <button type="button" class="btn block secondary" data-action="dg-back">${tr`Volver a intentarlo`}</button>`, "diag");
     }
     return openSheet(`${head}
       ${diagResultHtml(r)}
       ${ratingCard({ kind: "diagnose", name: plantLabel(p), input: { plant: { name: p.name, species: p.species ?? "", zone: p.zone ?? "" }, symptoms: dg.symptoms, note: dg.note }, output: r, photo: dg.photo, caseId: r.caseId, rerender: diagSheet })}
-      <button type="button" class="btn block" data-action="dg-save" ${dg.saved ? "disabled" : ""}>${dg.saved ? "Anotado en el historial" : "Anotar en el historial"}</button>
-      <button type="button" class="btn block secondary" data-action="dg-back" style="margin-top:8px">Hacer otra consulta</button>`, "diag");
+      <button type="button" class="btn block" data-action="dg-save" ${dg.saved ? "disabled" : ""}>${dg.saved ? tr`Anotado en el historial` : tr`Anotar en el historial`}</button>
+      <button type="button" class="btn block secondary" data-action="dg-back" style="margin-top:8px">${tr`Hacer otra consulta`}</button>`, "diag");
   }
   const left = me?.limits?.diagnose ? Math.max(0, me.limits.diagnose - (me.used?.diagnose ?? 0)) : null;
   openSheet(`${head}
-    <p class="muted small">${esc(plantLabel(p))}: marca lo que ves. Cuantos más detalles, mejor. La IA tiene en cuenta su riego, su zona y la época.</p>
-    <div class="group-title">Síntomas</div>
+    <p class="muted small">${tr`${esc(plantLabel(p))}: marca lo que ves. Cuantos más detalles, mejor. La IA tiene en cuenta su riego, su zona y la época.`}</p>
+    <div class="group-title">${tr`Síntomas`}</div>
     <div class="chips">${DIAG_SYMPTOMS.map(([k, t]) => `<button type="button" class="chip ${dg.symptoms.includes(k) ? "on" : ""}" data-action="dg-sym" data-k="${k}" aria-pressed="${dg.symptoms.includes(k)}">${t}</button>`).join("")}</div>
-    <div class="group-title">Cuéntalo con tus palabras <span class="muted">(hasta 300 caracteres)</span></div>
-    <textarea id="dgNote" maxlength="300" rows="3" class="big-input" placeholder="Desde cuándo pasa, qué has cambiado, dónde está la mancha…">${esc(dg.note)}</textarea>
-    ${dg.photo ? "" : `<p class="muted small">Sin foto, la IA se apoya solo en lo que marques y cuentes: cuanto más detalle, más precisa será.</p>`}
-    <div class="group-title">Foto <span class="muted">(opcional, ayuda mucho)</span></div>
+    <div class="group-title">${tr`Cuéntalo con tus palabras`} <span class="muted">${tr`(hasta 300 caracteres)`}</span></div>
+    <textarea id="dgNote" maxlength="300" rows="3" class="big-input" placeholder="${tr`Desde cuándo pasa, qué has cambiado, dónde está la mancha…`}">${esc(dg.note)}</textarea>
+    ${dg.photo ? "" : `<p class="muted small">${tr`Sin foto, la IA se apoya solo en lo que marques y cuentes: cuanto más detalle, más precisa será.`}</p>`}
+    <div class="group-title">${tr`Foto`} <span class="muted">${tr`(opcional, ayuda mucho)`}</span></div>
     ${dg.photo ? `<img class="hero-photo" src="${esc(dg.photo)}" alt="" style="max-height:220px;object-fit:cover" />
-      <div class="row"><label class="link-btn">Cambiar foto<input type="file" id="dgPhotoInput" accept="image/*" hidden /></label><button type="button" class="link-btn" data-action="dg-nophoto">Quitar</button></div>`
-      : `<label class="card id-cta">${ICONS.camera}<div><b>Añadir una foto</b><span class="muted small">Del problema, de cerca y con luz natural.</span></div><input type="file" id="dgPhotoInput" accept="image/*" hidden /></label>`}
-    <p class="muted small">No escribas datos personales: el texto y la foto se envían a la IA.</p>
+      <div class="row"><label class="link-btn">${tr`Cambiar foto`}<input type="file" id="dgPhotoInput" accept="image/*" hidden /></label><button type="button" class="link-btn" data-action="dg-nophoto">${tr`Quitar`}</button></div>`
+      : `<label class="card id-cta">${ICONS.camera}<div><b>${tr`Añadir una foto`}</b><span class="muted small">${tr`Del problema, de cerca y con luz natural.`}</span></div><input type="file" id="dgPhotoInput" accept="image/*" hidden /></label>`}
+    <p class="muted small">${tr`No escribas datos personales: el texto y la foto se envían a la IA.`}</p>
     ${dg.state === "error" ? `<p class="ai-status warn">${esc(dg.error)}</p>` : ""}
-    <button type="button" class="btn block" data-action="dg-go" ${aiOff() ? "disabled" : ""}>✦ Diagnosticar</button>
-    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : `Te quedan ${left} de ${me.limits.diagnose} este mes en el plan gratuito.`}</p>` : ""}`, "diag");
+    <button type="button" class="btn block" data-action="dg-go" ${aiOff() ? "disabled" : ""}>${tr`✦ Diagnosticar`}</button>
+    ${left !== null ? `<p class="muted small">${me?.premium || !me?.enforced ? "" : tr`Te quedan ${left} de ${me.limits.diagnose} este mes en el plan gratuito.`}</p>` : ""}`, "diag");
 }
 async function diagGo() {
   diagRead();
   const dg = diag;
   if (!dg) return;
-  if (!dg.symptoms.length && !dg.note.trim() && !dg.photo) { dg.state = "error"; dg.error = "Marca algún síntoma, escribe qué ves o añade una foto."; return diagSheet(); }
+  if (!dg.symptoms.length && !dg.note.trim() && !dg.photo) { dg.state = "error"; dg.error = tr`Marca algún síntoma, escribe qué ves o añade una foto.`; return diagSheet(); }
   const p = plantById(dg.id);
   if (!p) return;
   dg.state = "loading";
@@ -2343,7 +2358,7 @@ async function diagGo() {
     const plant = { name: p.name, species: p.species ?? "", zone: p.zone ?? "", pot: typeof p.inPot === "boolean" ? p.inPot : null, sun: zoneSun()[p.zone] ?? p.sun ?? "", waterEvery: intervalFor(p, "water", season) ?? 0, lastWatered: since("water"), lastFed: since("feed"), minTemp: p.minTemp ?? null, frostSensitive: Boolean(p.frostSensitive) };
     let res;
     try {
-      res = await fetch(`${API}/diagnose`, { method: "POST", signal: AbortSignal.timeout(85000), headers: aiHeaders(), body: JSON.stringify({ plant, symptoms: dg.symptoms, note: dg.note.trim(), image: dg.photo ? dg.photo.split(",")[1] : undefined, place: here().name }) });
+      res = await fetch(`${API}/diagnose`, { method: "POST", signal: AbortSignal.timeout(85000), headers: aiHeaders(), body: JSON.stringify({ lang: lang(), plant, symptoms: dg.symptoms, note: dg.note.trim(), image: dg.photo ? dg.photo.split(",")[1] : undefined, place: here().name }) });
     } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
     const body = await res.json().catch(() => ({}));
     if (res.status === 402) { loadMe(); throw new Error("paywall"); }
@@ -2377,52 +2392,52 @@ function suggestRead() { // keep what is typed before the sheet redraws
   if ($("sgDesc")) suggest.siteDesc = $("sgDesc").value;
   if ($("sgNote")) suggest.note = $("sgNote").value;
 }
-function suggestSiteName() { return suggest.zone ?? "Otro sitio"; }
+function suggestSiteName() { return suggest.zone ?? tr`Otro sitio`; }
 function suggestSheet() {
   const sg = suggest;
-  const head = `<div class="sheet-head"><h2>Qué planto aquí</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>${tr`Qué planto aquí`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!sg) return;
-  if (sg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Buscando plantas para ${esc(suggestSiteName())}…</div>`, "suggest");
+  if (sg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Buscando plantas para ${esc(suggestSiteName())}…`}</div>`, "suggest");
   if (sg.state === "done") {
     const picks = sg.res.picks;
     return openSheet(`${head}
-      <p class="sub-line">Para «${esc(suggestSiteName())}»${sg.prefs.length ? ` · ${esc(sg.prefs.map((p) => SG_PREFS.find((x) => x[0] === p)?.[1]).filter(Boolean).join(" · ").toLowerCase())}` : ""}</p>
+      <p class="sub-line">${tr`Para «${esc(suggestSiteName())}»${sg.prefs.length ? ` · ${esc(sg.prefs.map((p) => SG_PREFS.find((x) => x[0] === p)?.[1]).filter(Boolean).join(" · ").toLowerCase())}` : ""}`}</p>
       ${sg.res.summary ? `<p class="muted">${esc(sg.res.summary)}</p>` : ""}
       <section class="card">${picks.map((p, i) => `<button type="button" class="sg-row" data-action="sg-open" data-i="${i}">
         <span class="sg-ph">${p.photo?.url ? `<img src="${esc(p.photo.url)}" alt="" />` : ICONS.sprout}</span>
-        <span class="sg-body"><span class="verdict-dot ${p.fit === "bien" ? "good" : "mid"}">${p.fit === "bien" ? "Encaja bien" : "Con reservas"}</span>
+        <span class="sg-body"><span class="verdict-dot ${p.fit === "bien" ? "good" : "mid"}">${p.fit === "bien" ? tr`Encaja bien` : tr`Con reservas`}</span>
           <b>${esc(p.commonName)}</b><i>${esc(p.species)}</i><span class="sg-why">${esc(p.why)}</span>
-          <span class="sg-tags"><span>${esc(SUN_NEED_LABEL[p.sunNeed] ?? "")}</span><span>riego cada ${Number(p.waterDays)} d.</span><span>${esc(SIZE_FINAL[p.size] ?? "")}</span></span></span>
-        <span class="chev">${ICONS.chevron}</span></button>`).join("") || `<p class="muted small">La IA no ha propuesto nada esta vez. Cambia la búsqueda y prueba otra vez.</p>`}</section>
-      <p class="muted small">Toca una para abrirla en Explorar. Es una estimación de la IA, no una garantía.</p>
-      <button type="button" class="btn block secondary" data-action="sg-back">Cambiar la búsqueda</button>`, "suggest");
+          <span class="sg-tags"><span>${esc(SUN_NEED_LABEL[p.sunNeed] ?? "")}</span><span>${tr`riego cada ${Number(p.waterDays)} d.`}</span><span>${esc(SIZE_FINAL[p.size] ?? "")}</span></span></span>
+        <span class="chev">${ICONS.chevron}</span></button>`).join("") || `<p class="muted small">${tr`La IA no ha propuesto nada esta vez. Cambia la búsqueda y prueba otra vez.`}</p>`}</section>
+      <p class="muted small">${tr`Toca una para abrirla en Explorar. Es una estimación de la IA, no una garantía.`}</p>
+      <button type="button" class="btn block secondary" data-action="sg-back">${tr`Cambiar la búsqueda`}</button>`, "suggest");
   }
   const zones = allZones();
   const zoneCard = (name) => {
     const i = zoneInfo()[name] ?? {};
-    const bits = [SUN_LABEL[zoneSun()[name]] ?? "", i.every ? `riego cada ${i.every} ${i.every === 1 ? "día" : "días"}` : "", i.desc ? `«${i.desc.length > 70 ? `${i.desc.slice(0, 70)}…` : i.desc}»` : ""].filter(Boolean).join(" · ");
+    const bits = [SUN_LABEL[zoneSun()[name]] ?? "", i.every ? tr`riego cada ${i.every} ${i.every === 1 ? tr`día` : tr`días`}` : "", i.desc ? `«${i.desc.length > 70 ? `${i.desc.slice(0, 70)}…` : i.desc}»` : ""].filter(Boolean).join(" · ");
     return `<button type="button" class="sg-zone ${sg.zone === name ? "on" : ""}" data-action="sg-zone" data-zone="${esc(name)}" aria-pressed="${sg.zone === name}"><b>${esc(name)}</b>${bits ? `<small>${esc(bits)}</small>` : ""}</button>`;
   };
   openSheet(`${head}
-    <p class="muted small">La IA propone plantas que encajen con el sol, el riego y lo que hayas escrito del sitio.</p>
-    <div class="group-title">¿Dónde?</div>
+    <p class="muted small">${tr`La IA propone plantas que encajen con el sol, el riego y lo que hayas escrito del sitio.`}</p>
+    <div class="group-title">${tr`¿Dónde?`}</div>
     ${zones.map(zoneCard).join("")}
-    <button type="button" class="sg-zone ${sg.zone === null ? "on" : ""}" data-action="sg-zone" data-zone="" data-other="1" aria-pressed="${sg.zone === null}"><b>Otro sitio…</b><small>Un pasillo, una terraza, una ventana…</small></button>
-    ${sg.zone === null ? `<div class="seg" role="radiogroup" aria-label="Luz del sitio">${[["sun", "Sol"], ["partial", "Media sombra"], ["shade", "Sombra"]].map(([v, t]) => `<button type="button" role="radio" aria-checked="${sg.siteSun === v}" data-action="sg-sun" data-sun="${v}">${t}</button>`).join("")}</div>
-      <textarea id="sgDesc" maxlength="300" rows="3" class="big-input" placeholder="Cómo es el sitio: luz, viento, si es maceta o suelo…">${esc(sg.siteDesc)}</textarea>` : ""}
-    <div class="group-title">Qué busco <span class="muted">(opcional)</span></div>
+    <button type="button" class="sg-zone ${sg.zone === null ? "on" : ""}" data-action="sg-zone" data-zone="" data-other="1" aria-pressed="${sg.zone === null}"><b>${tr`Otro sitio…`}</b><small>${tr`Un pasillo, una terraza, una ventana…`}</small></button>
+    ${sg.zone === null ? `<div class="seg" role="radiogroup" aria-label="${tr`Luz del sitio`}">${[["sun", tr`Sol`], ["partial", tr`Media sombra`], ["shade", tr`Sombra`]].map(([v, t]) => `<button type="button" role="radio" aria-checked="${sg.siteSun === v}" data-action="sg-sun" data-sun="${v}">${t}</button>`).join("")}</div>
+      <textarea id="sgDesc" maxlength="300" rows="3" class="big-input" placeholder="${tr`Cómo es el sitio: luz, viento, si es maceta o suelo…`}">${esc(sg.siteDesc)}</textarea>` : ""}
+    <div class="group-title">${tr`Qué busco`} <span class="muted">${tr`(opcional)`}</span></div>
     <div class="chips">${SG_PREFS.map(([k, t]) => `<button type="button" class="chip ${sg.prefs.includes(k) ? "on" : ""}" data-action="sg-pref" data-p="${k}" aria-pressed="${sg.prefs.includes(k)}">${t}</button>`).join("")}</div>
-    <input id="sgNote" maxlength="120" class="big-input" placeholder="Algo más: «que no pase de 1 m»…" value="${esc(sg.note)}" />
-    <p class="muted small">No escribas datos personales: el texto se envía a la IA.</p>
+    <input id="sgNote" maxlength="120" class="big-input" placeholder="${tr`Algo más: «que no pase de 1 m»…`}" value="${esc(sg.note)}" />
+    <p class="muted small">${tr`No escribas datos personales: el texto se envía a la IA.`}</p>
     ${sg.state === "error" ? `<p class="ai-status warn">${esc(sg.error)}</p>` : ""}
-    <button type="button" class="btn block" data-action="sg-go" ${aiOff() ? "disabled" : ""}>✦ Proponer plantas</button>
-    ${aiOff() ? `<p class="muted small">La IA está apagada en este móvil (Ajustes → Asistente IA).</p>` : ""}`, "suggest");
+    <button type="button" class="btn block" data-action="sg-go" ${aiOff() ? "disabled" : ""}>${tr`✦ Proponer plantas`}</button>
+    ${aiOff() ? `<p class="muted small">${tr`La IA está apagada en este móvil (Ajustes → Asistente IA).`}</p>` : ""}`, "suggest");
 }
 async function suggestGo() {
   suggestRead();
   const sg = suggest;
   if (!sg) return;
-  if (sg.zone === null && !sg.siteSun && !sg.siteDesc.trim()) { sg.state = "error"; sg.error = "Elige una zona o describe el sitio (luz o cómo es)."; return suggestSheet(); }
+  if (sg.zone === null && !sg.siteSun && !sg.siteDesc.trim()) { sg.state = "error"; sg.error = tr`Elige una zona o describe el sitio (luz o cómo es).`; return suggestSheet(); }
   sg.state = "loading";
   suggestSheet();
   try {
@@ -2434,7 +2449,7 @@ async function suggestGo() {
     const owned = [...new Set(state.data.plants.map((p) => p.species || p.name).filter(Boolean))];
     let res;
     try {
-      res = await fetch(`${API}/suggest`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ site, prefs: sg.prefs, note: sg.note.trim(), owned, place: loc.name, lat: loc.lat, lon: loc.lon }) });
+      res = await fetch(`${API}/suggest`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ lang: lang(), site, prefs: sg.prefs, note: sg.note.trim(), owned, place: loc.name, lat: loc.lat, lon: loc.lon }) });
     } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
     const body = await res.json().catch(() => ({}));
     if (res.status === 402) throw Object.assign(new Error("paywall"), { feature: body.feature || "suggest" });
@@ -2463,14 +2478,14 @@ async function requestPlace({ name, species, needs, current }) {
   const loc = here();
   let res;
   try {
-    res = await fetch(`${API}/place`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ name, species, needs, current, zones: zonePayload(), place: loc.name, lat: loc.lat, lon: loc.lon }) });
+    res = await fetch(`${API}/place`, { method: "POST", signal: AbortSignal.timeout(75000), headers: aiHeaders(), body: JSON.stringify({ lang: lang(), name, species, needs, current, zones: zonePayload(), place: loc.name, lat: loc.lat, lon: loc.lon }) });
   } catch (err) { throw new Error(err?.name === "TimeoutError" ? "timeout" : "network"); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error in AI_ERRORS ? body.error : "ai");
   return body;
 }
 const zonesDescribed = () => Object.values(zoneInfo()).some((i) => i?.desc);
-const placeNudge = () => (zonesDescribed() ? "" : `<p class="muted small">Cuanto mejor describas tus zonas (Ajustes → Zonas), más acertado el consejo.</p>`);
+const placeNudge = () => (zonesDescribed() ? "" : `<p class="muted small">${tr`Cuanto mejor describas tus zonas (Ajustes → Zonas), más acertado el consejo.`}</p>`);
 async function askExplorePlace() {
   const e = explore;
   if (!e?.care || e.place?.running) return;
@@ -2492,7 +2507,7 @@ async function askPlantPlace(id) {
   const p = plantById(id);
   if (!p || plantPlace?.running) return;
   const redraw = () => { if ($("sheet").open && sheet.dataset.plant === id) plantSheet(id); };
-  plantPlace = { id, running: true, text: "Consultando a la IA…" };
+  plantPlace = { id, running: true, text: tr`Consultando a la IA…` };
   redraw();
   try {
     const season = seasonOf(localToday(), here().lat);
@@ -2519,7 +2534,7 @@ async function refreshPlantAi(id) {
   const plant = plantById(id);
   if (!plant || plantRefresh?.running) return;
   const redraw = () => { if ($("sheet").open && sheet.dataset.plant === id) plantSheet(id); };
-  plantRefresh = { id, running: true, text: "Consultando a la IA…" };
+  plantRefresh = { id, running: true, text: tr`Consultando a la IA…` };
   redraw();
   try {
     const care = await requestCare(plant.name, "refresh");
@@ -2545,7 +2560,7 @@ async function refreshPlantAi(id) {
     }
     plant.careVersion = CARE_VERSION;
     save();
-    plantRefresh = { id, ok: true, at: Date.now(), text: "Ficha actualizada." };
+    plantRefresh = { id, ok: true, at: Date.now(), text: tr`Ficha actualizada.` };
   } catch (err) {
     plantRefresh = { id, ok: false, at: Date.now(), text: aiErrorText(err.message) };
   }
@@ -2560,72 +2575,72 @@ function plantForm(id) {
   draftPhoto = p.photo ?? null;
   const zones = [...new Set(state.data.plants.map((x) => x.zone).filter(Boolean))];
   openSheet(`
-    <div class="sheet-head"><h2>${id ? "Editar planta" : "Nueva planta"}</h2><button class="btn small secondary" data-action="${id ? "open-plant" : "close"}" data-id="${id ?? ""}">Cancelar</button></div>
+    <div class="sheet-head"><h2>${id ? tr`Editar planta` : tr`Nueva planta`}</h2><button class="btn small secondary" data-action="${id ? "open-plant" : "close"}" data-id="${id ?? ""}">${tr`Cancelar`}</button></div>
     <form id="plantForm" class="sheet-in" style="padding:0">
       <section class="card ai-card edit-card ${p.ai ? "ai-halo done" : ""}" id="editCard">
-        <label class="thumb-pick" aria-label="Cambiar foto"><span class="cam">${ICONS.camera}</span><span id="photoPreview">${draftPhoto ? `<img class="thumb" src="${draftPhoto}" alt="" />` : `<span class="thumb placeholder">${ICONS.sprout}</span>`}</span><input type="file" id="photoInput" accept="image/*" hidden /></label>
+        <label class="thumb-pick" aria-label="${tr`Cambiar foto`}"><span class="cam">${ICONS.camera}</span><span id="photoPreview">${draftPhoto ? `<img class="thumb" src="${draftPhoto}" alt="" />` : `<span class="thumb placeholder">${ICONS.sprout}</span>`}</span><input type="file" id="photoInput" accept="image/*" hidden /></label>
         <div class="body">
-          <input name="name" class="name-input" required placeholder="Tipo de planta" value="${esc(p.name)}" aria-label="Tipo de planta" />
-          <input name="nick" class="nick-input" placeholder="Nombre propio (opcional)" value="${esc(p.nick ?? "")}" aria-label="Nombre propio" />
-          <input name="species" class="species-input" placeholder="Especie (opcional)" value="${esc(p.species)}" aria-label="Especie" />
-          <span id="editAiLine">${p.ai ? `<span class="ai-pill">✦ ${p.ai.retro ? "Revisado con" : "Propuesto por"} la IA el ${fmtDate(p.ai.at)}${p.ai.time ? ` a las ${p.ai.time}` : ""}</span>` : ""}</span>
+          <input name="name" class="name-input" required placeholder="${tr`Tipo de planta`}" value="${esc(p.name)}" aria-label="${tr`Tipo de planta`}" />
+          <input name="nick" class="nick-input" placeholder="${tr`Nombre propio (opcional)`}" value="${esc(p.nick ?? "")}" aria-label="${tr`Nombre propio`}" />
+          <input name="species" class="species-input" placeholder="${tr`Especie (opcional)`}" value="${esc(p.species)}" aria-label="${tr`Especie`}" />
+          <span id="editAiLine">${p.ai ? `<span class="ai-pill">${tr`✦ ${p.ai.retro ? tr`Revisado con` : tr`Propuesto por`} la IA el ${fmtDate(p.ai.at)}${p.ai.time ? ` ${tr`a las ${p.ai.time}`}` : ""}`}</span>` : ""}</span>
         </div>
       </section>
-      <button type="button" class="btn secondary ai-btn" data-action="ai-fill">${p.ai ? "✦ Volver a consultar a la IA" : "✦ Rellenar con IA"}</button>
+      <button type="button" class="btn secondary ai-btn" data-action="ai-fill">${p.ai ? tr`✦ Volver a consultar a la IA` : tr`✦ Rellenar con IA`}</button>
       <p class="ai-status" id="aiStatus" hidden></p>
-      <h3 class="q">¿Dónde está?</h3>
+      <h3 class="q">${tr`¿Dónde está?`}</h3>
       <div class="chips" id="zoneChips">
         ${zones.map((z) => `<button type="button" class="chip ${z === p.zone ? "on" : ""}" data-action="edit-zone" data-zone="${esc(z)}">${esc(z)}</button>`).join("")}
-        <button type="button" class="chip" data-action="edit-new-zone">+ Nueva zona</button>
+        <button type="button" class="chip" data-action="edit-new-zone">${tr`+ Nueva zona`}</button>
       </div>
-      <input name="zone" id="editZone" class="big-input" placeholder="Terraza sur, jardín delantero…" autocomplete="off" value="${esc(p.zone)}" hidden />
-      <h3 class="q">Tu sitio <span class="muted small">(lo ves tú)</span></h3>
-      ${radioSeg("indoor", "¿Dónde vive?", isIndoor(p), [[false, "sun", "Fuera"], [true, "home", "Dentro de casa"]], "Dentro de casa no le avisamos de heladas, calor, viento ni lluvia.")}
-      ${radioSeg("inPot", "Plantada en", p.inPot, [[true, "pot", "Maceta"], [false, "ground", "Suelo"]])}
-      ${radioSeg("rainReaches", "La lluvia", p.rainReaches, [[true, "rain", "Le llega"], [false, "umbrella", "A cubierto"]])}
-      ${radioSeg("sun", "Sol que recibe", p.sun ?? "", SUN_CHOICES, "El sol que le da el sitio donde está.")}
-      ${radioSeg("size", "Tamaño que tiene ahora", p.size ?? "", SIZE_CHOICES, SIZE_HINT)}
-      <h3 class="q">Sobre esta planta ${p.ai ? `<span class="ai-pill sp-pill">✦ propuesto por la IA</span>` : ""}</h3>
+      <input name="zone" id="editZone" class="big-input" placeholder="${tr`Terraza sur, jardín delantero…`}" autocomplete="off" value="${esc(p.zone)}" hidden />
+      <h3 class="q">${tr`Tu sitio`} <span class="muted small">${tr`(lo ves tú)`}</span></h3>
+      ${radioSeg("indoor", tr`¿Dónde vive?`, isIndoor(p), [[false, "sun", tr`Fuera`], [true, "home", tr`Dentro de casa`]], tr`Dentro de casa no le avisamos de heladas, calor, viento ni lluvia.`)}
+      ${radioSeg("inPot", tr`Plantada en`, p.inPot, [[true, "pot", tr`Maceta`], [false, "ground", tr`Suelo`]])}
+      ${radioSeg("rainReaches", tr`La lluvia`, p.rainReaches, [[true, "rain", tr`Le llega`], [false, "umbrella", tr`A cubierto`]])}
+      ${radioSeg("sun", tr`Sol que recibe`, p.sun ?? "", SUN_CHOICES, tr`El sol que le da el sitio donde está.`)}
+      ${radioSeg("size", tr`Tamaño que tiene ahora`, p.size ?? "", SIZE_CHOICES, SIZE_HINT)}
+      <h3 class="q">${tr`Sobre esta planta ${p.ai ? `<span class="ai-pill sp-pill">${tr`✦ propuesto por la IA`}</span>` : ""}`}</h3>
       <section class="card sp-card ${p.sunNeed || p.sunSensitive || p.frostSensitive || p.ai ? "" : "empty"}" id="speciesCard">
         <div class="sp-view">
           <div id="spFacts">${speciesFacts(p)}</div>
-          <p class="muted small">No hace falta tocarlo. Si no lo sabes, déjalo así.</p>
-          <button type="button" class="btn small secondary" data-action="sp-toggle">Cambiar</button>
+          <p class="muted small">${tr`No hace falta tocarlo. Si no lo sabes, déjalo así.`}</p>
+          <button type="button" class="btn small secondary" data-action="sp-toggle">${tr`Cambiar`}</button>
         </div>
         <div class="sp-empty">
-          <b>Aún no sabemos qué luz le gusta ni si aguanta el frío.</b>
-          <p class="muted small">La IA lo propone en unos segundos; tú solo lo revisas si quieres.</p>
-          <button type="button" class="btn small sp-ai-btn" data-action="ai-fill">✦ Rellenar con IA</button>
-          <p class="muted small">¿Prefieres ponerlo tú? <button type="button" class="link-btn" data-action="sp-toggle">Rellenar a mano</button></p>
+          <b>${tr`Aún no sabemos qué luz le gusta ni si aguanta el frío.`}</b>
+          <p class="muted small">${tr`La IA lo propone en unos segundos; tú solo lo revisas si quieres.`}</p>
+          <button type="button" class="btn small sp-ai-btn" data-action="ai-fill">${tr`✦ Rellenar con IA`}</button>
+          <p class="muted small">${tr`¿Prefieres ponerlo tú?`} <button type="button" class="link-btn" data-action="sp-toggle">${tr`Rellenar a mano`}</button></p>
         </div>
         <div class="sp-edit">
-          ${radioSeg("sunNeed", "¿Cuánta luz le gusta?", p.sunNeed ?? "", SUN_NEED_CHOICES, LIGHT_HINT)}
+          ${radioSeg("sunNeed", tr`¿Cuánta luz le gusta?`, p.sunNeed ?? "", SUN_NEED_CHOICES, LIGHT_HINT)}
           <label class="switch-row">
-            <span>${ICONS.sun}<span>Se le queman las hojas con el sol fuerte<small class="sub">${SP_SUN_SUB}</small></span></span>
+            <span>${ICONS.sun}<span>${tr`Se le queman las hojas con el sol fuerte`}<small class="sub">${SP_SUN_SUB}</small></span></span>
             <input type="checkbox" role="switch" name="sunSensitive" class="switch-input" ${p.sunSensitive ? "checked" : ""} />
             <span class="switch" aria-hidden="true"></span>
           </label>
           <label class="switch-row">
-            <span>${ICONS.snow}<span>Sensible a las heladas<small class="sub">${SP_FROST_SUB}</small></span></span>
+            <span>${ICONS.snow}<span>${tr`Sensible a las heladas`}<small class="sub">${SP_FROST_SUB}</small></span></span>
             <input type="checkbox" role="switch" name="frostSensitive" class="switch-input" ${p.frostSensitive ? "checked" : ""} />
             <span class="switch" aria-hidden="true"></span>
           </label>
-          <button type="button" class="btn small secondary sp-done" data-action="sp-toggle">Hecho</button>
+          <button type="button" class="btn small secondary sp-done" data-action="sp-toggle">${tr`Hecho`}</button>
         </div>
       </section>
       <label class="switch-row">
-        <span>${ICONS.drip}Riego automático</span>
+        <span>${ICONS.drip}${tr`Riego automático`}</span>
         <input type="checkbox" role="switch" name="autoWater" class="switch-input" ${p.autoWater ? "checked" : ""} />
         <span class="switch" aria-hidden="true"></span>
       </label>
       <section class="card care-block">
-        <h3>Cuidados${p.ai ? ` propuestos <span class="ai-mark">✦</span>` : ""}</h3>
+        <h3>${tr`Cuidados${p.ai ? ` ${tr`propuestos`} <span class="ai-mark">✦</span>` : ""}`}</h3>
         ${seasonTable(p.seasons ?? legacySeasons(p), { form: true, aiCells: aiCellsOf(p) })}
         <div id="tipsBox">${tipsList(p.tips)}</div>
-        <label class="field">Notas${aiMark(isAiValue(p, "notes"))}<textarea name="notes" class="autogrow" rows="6" placeholder="Comprada en marzo, le gusta el sol de mañana…">${esc(p.notes)}</textarea></label>
+        <label class="field">${tr`Notas${aiMark(isAiValue(p, "notes"))}`}<textarea name="notes" class="autogrow" rows="6" placeholder="${tr`Comprada en marzo, le gusta el sol de mañana…`}">${esc(p.notes)}</textarea></label>
       </section>
-      ${id ? `<button type="button" class="btn danger block delete-plant" data-action="del-plant" data-id="${id}">Eliminar planta</button>` : ""}
-      <div class="sheet-actions"><button class="btn block" type="submit">${id ? "Guardar cambios" : "Guardar"}</button></div>
+      ${id ? `<button type="button" class="btn danger block delete-plant" data-action="del-plant" data-id="${id}">${tr`Eliminar planta`}</button>` : ""}
+      <div class="sheet-actions"><button class="btn block" type="submit">${id ? tr`Guardar cambios` : tr`Guardar`}</button></div>
     </form>`);
   $("plantForm").dataset.id = id ?? "";
   $("plantForm").dataset.hasAi = p.ai ? "1" : "";
@@ -2671,17 +2686,17 @@ function seasonTable(seasons, { form = false, busy = false, aiCells = new Set() 
     const attrs = form ? `name="s-${k}-${kind}"` : `data-season="${k}" data-kind="${kind}"`;
     const shown = busy ? "" : Number(value) || "";
     const cls = [busy ? "skel" : "", aiCells.has(`${k}.${kind}`) ? "ai" : ""].join(" ");
-    return `<label class="st-cell ${cls}"><input type="number" ${attrs} min="${kind === "water" ? 1 : 0}" max="${kind === "water" ? 60 : 365}" inputmode="numeric" value="${shown}" placeholder="${busy ? "" : kind === "feed" ? "No" : ""}" aria-label="${kind === "water" ? "Regar" : "Abonar"} en ${SEASON_LABEL[k].toLowerCase()}, días" ${busy ? "disabled" : ""} /><span>d</span></label>`;
+    return `<label class="st-cell ${cls}"><input type="number" ${attrs} min="${kind === "water" ? 1 : 0}" max="${kind === "water" ? 60 : 365}" inputmode="numeric" value="${shown}" placeholder="${busy ? "" : kind === "feed" ? tr`No` : ""}" aria-label="${tr`${kind === "water" ? tr`Regar` : tr`Abonar`} en ${SEASON_LABEL[k].toLowerCase()}, días`}" ${busy ? "disabled" : ""} /><span>d</span></label>`;
   };
   return `
     <div class="season-table ${aiCells.size ? "has-ai" : ""}">
-      <span></span><span class="st-h">Regar cada</span><span class="st-h">Abonar cada</span>
+      <span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>
       ${SEASONS.map((k) => `
         <span class="st-name ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}${SEASON_LABEL[k]}</span>
         ${cell(k, "water", seasons[k].water)}${cell(k, "feed", seasons[k].feed)}`).join("")}
     </div>
-    <p class="st-legend"><span class="ai-mark">✦</span> Propuesto por la IA <span class="now-box"></span> Estación actual</p>
-    <p class="muted small">Cambia solo con la estación (ahora, ${SEASON_LABEL[now].toLowerCase()}) en ${esc(here().name)}. Abono vacío = no abonar esa estación.</p>`;
+    <p class="st-legend"><span class="ai-mark">✦</span> ${tr`Propuesto por la IA`} <span class="now-box"></span> ${tr`Estación actual`}</p>
+    <p class="muted small">${tr`Cambia solo con la estación (ahora, ${SEASON_LABEL[now].toLowerCase()}) en ${esc(here().name)}. Abono vacío = no abonar esa estación.`}</p>`;
 }
 const ALL_CELLS = SEASONS.flatMap((k) => [`${k}.water`, `${k}.feed`]);
 
@@ -2699,7 +2714,7 @@ function fieldValue(plant, key) {
 }
 const isAiValue = (plant, key) => Boolean(plant.ai) && key in plant.ai.values && plant.ai.values[key] === fieldValue(plant, key);
 const aiCellsOf = (plant) => new Set(ALL_CELLS.filter((c) => isAiValue(plant, c)));
-const aiMark = (on) => (on ? ` <span class="ai-mark" title="Propuesto por la IA">✦</span>` : "");
+const aiMark = (on) => (on ? ` <span class="ai-mark" title="${tr`Propuesto por la IA`}">✦</span>` : "");
 
 
 const legacySeasons = (p) => Object.fromEntries(SEASONS.map((k) => [k, { water: p.waterEvery || 3, feed: p.feedEvery || 0 }]));
@@ -2734,16 +2749,16 @@ function shrinkPhoto(file, max = 640) {
 
 function placeSheet() {
   openSheet(`
-    <div class="sheet-head"><h2>Ubicación</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <button class="btn block" data-action="locate">📍 Usar mi ubicación</button>
-    <label class="field">O busca tu ciudad, barrio o código postal<input id="placeQuery" type="search" placeholder="Valencia, Pedregalejo, 29001…" autocomplete="off" /></label>
+    <div class="sheet-head"><h2>${tr`Ubicación`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <button class="btn block" data-action="locate">${tr`📍 Usar mi ubicación`}</button>
+    <label class="field">${tr`O busca tu ciudad, barrio o código postal`}<input id="placeQuery" type="search" placeholder="${tr`Valencia, Pedregalejo, 29001…`}" autocomplete="off" /></label>
     <div class="results" id="placeResults"></div>
-    <details class="pf-plain"><summary>Escribir las coordenadas exactas</summary>
-      <label class="field">Latitud y longitud<input id="placeCoords" type="text" inputmode="text" placeholder="36.7213, -4.4214" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-      <p class="muted small">Cópialas de Google Maps o Apple Maps: mantén pulsado el punto de tu jardín y copia los dos números.</p>
-      <label class="field">Nombre del sitio (opcional)<input id="placeCoordName" type="text" maxlength="40" placeholder="Mi jardín" autocomplete="off" /></label>
+    <details class="pf-plain"><summary>${tr`Escribir las coordenadas exactas`}</summary>
+      <label class="field">${tr`Latitud y longitud`}<input id="placeCoords" type="text" inputmode="text" placeholder="36.7213, -4.4214" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+      <p class="muted small">${tr`Cópialas de Google Maps o Apple Maps: mantén pulsado el punto de tu jardín y copia los dos números.`}</p>
+      <label class="field">${tr`Nombre del sitio (opcional)`}<input id="placeCoordName" type="text" maxlength="40" placeholder="${tr`Mi jardín`}" autocomplete="off" /></label>
       <p class="ai-status warn" id="placeCoordsErr" hidden></p>
-      <button type="button" class="btn block secondary" data-action="coords-save">Usar estas coordenadas</button>
+      <button type="button" class="btn block secondary" data-action="coords-save">${tr`Usar estas coordenadas`}</button>
     </details>`);
   let timer;
   $("placeQuery").addEventListener("input", (e) => {
@@ -2752,7 +2767,7 @@ function placeSheet() {
       const results = await searchCities(e.target.value).catch(() => []);
       $("placeResults").innerHTML = results.length
         ? results.map((r, i) => `<button data-action="pick-place" data-i="${i}">${esc(r.name)} <small>${esc([r.admin, r.country].filter(Boolean).join(", "))}</small></button>`).join("")
-        : e.target.value.trim() ? `<p class="muted">Sin resultados</p>` : "";
+        : e.target.value.trim() ? `<p class="muted">${tr`Sin resultados`}</p>` : "";
       $("placeResults").dataset.results = JSON.stringify(results);
     }, 300);
   });
@@ -2772,7 +2787,7 @@ function setLoc(loc) {
 }
 
 function download(name, text, type) {
-  if (isNative) return void saveFileNative(name, text).catch(() => toast("No se ha podido guardar el archivo. Prueba otra vez."));
+  if (isNative) return void saveFileNative(name, text).catch(() => toast(tr`No se ha podido guardar el archivo. Prueba otra vez.`));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
@@ -2784,18 +2799,18 @@ function download(name, text, type) {
 // Asks the backend for this plant's care sheet (for the current place and month) and fills the
 // form. Nothing is saved until the user reviews it and taps Guardar.
 const AI_ERRORS = {
-  paywall: `Has llegado al límite gratuito de este mes. Con Premium tienes más.`,
-  fair_use: "Has llegado al uso razonable de este mes. Se renueva el día 1.",
-  off: "La IA está apagada. Puedes volver a encenderla en Ajustes → Asistente IA.",
-  code: "Código de acceso incorrecto o sin poner: revísalo en Ajustes.",
-  limit: "Se ha alcanzado el límite de hoy. Rellénalo a mano o prueba mañana.",
-  quota: "La IA está saturada o ha llegado a su límite por hoy. Prueba dentro de un rato o mañana, o rellénalo a mano: tus plantas no se pierden.",
-  not_plant: "No parece el nombre de una planta. Si es un apodo, prueba con su nombre común (por ejemplo «poto»), o rellena los cuidados a mano.",
+  paywall: tr`Has llegado al límite gratuito de este mes. Con Premium tienes más.`,
+  fair_use: tr`Has llegado al uso razonable de este mes. Se renueva el día 1.`,
+  off: tr`La IA está apagada. Puedes volver a encenderla en Ajustes → Asistente IA.`,
+  code: tr`Código de acceso incorrecto o sin poner: revísalo en Ajustes.`,
+  limit: tr`Se ha alcanzado el límite de hoy. Rellénalo a mano o prueba mañana.`,
+  quota: tr`La IA está saturada o ha llegado a su límite por hoy. Prueba dentro de un rato o mañana, o rellénalo a mano: tus plantas no se pierden.`,
+  not_plant: tr`No parece el nombre de una planta. Si es un apodo, prueba con su nombre común (por ejemplo «poto»), o rellena los cuidados a mano.`,
 };
 
 // "¿No es esta? También podría ser: …" — each button asks for that plant instead.
 const altButtons = (alts, action) => alts?.length
-  ? `<div class="ai-alts"><span>¿No es esta? También podría ser:</span>${alts.map((a, i) =>
+  ? `<div class="ai-alts"><span>${tr`¿No es esta? También podría ser:`}</span>${alts.map((a, i) =>
       `<button type="button" class="chip" data-action="${action}" data-i="${i}">${esc(a.commonName)} <em>${esc(a.species)}</em></button>`).join("")}</div>`
   : "";
 const altQuery = (a) => `${a.commonName} (${a.species})`;
@@ -2808,13 +2823,13 @@ const aiCode = () => store.get("mj_ai_code", "");
 const aiNeedsOk = () => isNative && store.get("mj_ai_ok", false) !== true;
 const aiOff = () => aiNeedsOk() || store.get("mj_ai_off", false) === true;
 function aiConsentSheet() {
-  openSheet(`<div class="sheet-head"><h2>¿Usamos la IA?</h2></div>
-    <p>Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Claude, de Anthropic</b>. Si Claude no está disponible, los envía a <b>Google Gemini</b> o a Cloudflare.</p>
-    <section class="card"><div class="sec">Qué se envía, solo cuando la usas</div>
-      <p class="muted small">El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.</p>
-      <p class="muted small">Google puede usar las consultas que recibe para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. Fuera del chat no enviamos tus notas ni tu historial, y nunca tu clave.</p></section>
-    <p class="muted small">Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a></p>
-    <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">Permitir</button><button type="button" class="btn block secondary" data-action="ai-decline">Ahora no</button></div>`, "ai-consent");
+  openSheet(`<div class="sheet-head"><h2>${tr`¿Usamos la IA?`}</h2></div>
+    <p>${tr`Florvia puede reconocer tus plantas y preparar sus cuidados con inteligencia artificial. Para eso envía datos a nuestro servidor y a <b>Claude, de Anthropic</b>. Si Claude no está disponible, los envía a <b>Google Gemini</b> o a Cloudflare.`}</p>
+    <section class="card"><div class="sec">${tr`Qué se envía, solo cuando la usas`}</div>
+      <p class="muted small">${tr`El nombre de la planta y sus datos de cuidado, la foto que elijas, los síntomas o el texto que escribas, tus zonas y tu ciudad con su ubicación aproximada.`}</p>
+      <p class="muted small">${tr`Google puede usar las consultas que recibe para mejorar sus productos, y nosotros las guardamos hasta 60 días (180 si las valoras) para revisar la calidad. Fuera del chat no enviamos tus notas ni tu historial, y nunca tu clave.`}</p></section>
+    <p class="muted small">${tr`Sin IA puedes usar Florvia igual, rellenando los cuidados a mano. Lo cambias cuando quieras en Ajustes → Asistente IA. <a href="https://florvia.app/privacidad/">Política de privacidad</a>`}</p>
+    <div class="sheet-actions"><button type="button" class="btn block" data-action="ai-accept">${tr`Permitir`}</button><button type="button" class="btn block secondary" data-action="ai-decline">${tr`Ahora no`}</button></div>`, "ai-consent");
 }
 const hasAI = () => !aiOff() && (aiOpen === true || Boolean(aiCode()));
 // True when a lookup can be tried: AI not switched off here, and either open, with a code, or not known yet.
@@ -2849,7 +2864,7 @@ async function requestCare(name, src = "") {
       method: "POST",
       signal: AbortSignal.timeout(75000), // Claude (up to 40 s) and, if it fails, Gemini
       headers: aiHeaders(),
-      body: JSON.stringify({ name, lat: loc.lat, lon: loc.lon, place: loc.name, src }),
+      body: JSON.stringify({ lang: lang(), name, lat: loc.lat, lon: loc.lon, place: loc.name, src }),
     });
   } catch (err) {
     throw new Error(err?.name === "TimeoutError" ? "timeout" : "network");
@@ -2870,7 +2885,7 @@ async function requestCalendar(name, species) {
       method: "POST",
       signal: AbortSignal.timeout(90000),
       headers: aiHeaders(),
-      body: JSON.stringify({ name, species, lat: loc.lat, lon: loc.lon, place: loc.name }),
+      body: JSON.stringify({ lang: lang(), name, species, lat: loc.lat, lon: loc.lon, place: loc.name }),
     });
   } catch (err) {
     throw new Error(err?.name === "TimeoutError" ? "timeout" : "network");
@@ -2898,9 +2913,9 @@ async function fetchCalendarFor(plantId) {
 }
 
 const aiErrorText = (key) => AI_ERRORS[key] ?? {
-  timeout: "El asistente está tardando demasiado. Vuelve a intentarlo en un rato o rellénalo a mano.",
-  network: "Sin conexión con el asistente. Rellénalo a mano.",
-}[key] ?? "El asistente no está disponible ahora. Rellénalo a mano.";
+  timeout: tr`El asistente está tardando demasiado. Vuelve a intentarlo en un rato o rellénalo a mano.`,
+  network: tr`Sin conexión con el asistente. Rellénalo a mano.`,
+}[key] ?? tr`El asistente no está disponible ahora. Rellénalo a mano.`;
 
 // `query` is set when the user picked one of the alternatives; otherwise the plant's name is asked.
 async function aiFill(query) {
@@ -2908,7 +2923,7 @@ async function aiFill(query) {
   const status = $("aiStatus");
   const show = (text, kind = "", extra = "") => { status.hidden = false; status.className = `ai-status ${kind}`; status.innerHTML = esc(text) + extra; };
   const name = form.elements.name.value.trim();
-  if (!name) { form.elements.name.focus(); return show("Escribe primero el nombre de la planta.", "warn"); }
+  if (!name) { form.elements.name.focus(); return show(tr`Escribe primero el nombre de la planta.`, "warn"); }
   if (aiOff()) return show(AI_ERRORS.off, "warn");
   if (!hasAI()) return show(AI_ERRORS.code, "warn");
 
@@ -2916,8 +2931,8 @@ async function aiFill(query) {
   const label = btn.innerHTML;
   btn.disabled = true;
   btn.setAttribute("aria-busy", "true");
-  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Consultando a la IA…`;
-  show(`Buscando los cuidados de «${name}». Tarda unos segundos.`, "ai");
+  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${tr`Consultando a la IA…`}`;
+  show(tr`Buscando los cuidados de «${name}». Tarda unos segundos.`, "ai");
   const loc = state.loc ?? DEFAULT_LOC;
   const cells = [...form.querySelectorAll(".st-cell")];
   cells.forEach((c) => { c.classList.add("skel"); c.classList.remove("ai"); });
@@ -2956,11 +2971,11 @@ async function aiFill(query) {
     cells.forEach((c) => c.classList.add("ai"));
     form.querySelector(".season-table").classList.add("has-ai");
     card.classList.add("done");
-    $("editAiLine").innerHTML = `<span class="ai-pill">✦ Rellenado con IA · revisa los datos</span>`;
+    $("editAiLine").innerHTML = `<span class="ai-pill">${tr`✦ Rellenado con IA · revisa los datos`}</span>`;
     autogrow(f.notes);
     show(care.confidence === "baja"
-      ? `⚠️ No está seguro de qué planta es «${name}». Revisa los datos o prueba con otro nombre.`
-      : `✦ Rellenado con IA para ${care.commonName} (${care.species}) en ${loc.name}. Revisa los datos y guarda.`, care.confidence === "baja" ? "warn" : "ai",
+      ? tr`⚠️ No está seguro de qué planta es «${name}». Revisa los datos o prueba con otro nombre.`
+      : tr`✦ Rellenado con IA para ${care.commonName} (${care.species}) en ${loc.name}. Revisa los datos y guarda.`, care.confidence === "baja" ? "warn" : "ai",
       altButtons(care.alternatives, "edit-alt"));
   } catch (err) {
     show(aiErrorText(err.message), "warn");
@@ -3022,12 +3037,12 @@ async function refPhoto(species) {
     if (refUsable(ph)) found = { url: ph.medium_url, credit: refCredit(String(ph.attribution ?? "").replace(/^\(c\)\s*/, "").replace(/,.*$/, "").replace(/^no rights reserved$/i, ""), "iNaturalist", REF_LICENSES[ph.license_code]), source: "inaturalist", lic: ph.license_code };
   } catch {}
   if (!found) {
-    for (const lang of ["es", "en"]) {
+    for (const wiki of lang() === "en" ? ["en", "es"] : ["es", "en"]) {
       try {
-        const w = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(key.replace(/ /g, "_"))}`, { signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : null));
+        const w = await fetch(`https://${wiki}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(key.replace(/ /g, "_"))}`, { signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : null));
         const file = w?.thumbnail?.source && (w.originalimage?.source ?? "").split("?")[0].split("/").pop();
         if (!file) continue;
-        const q = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles=File:${encodeURIComponent(decodeURIComponent(file))}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json());
+        const q = await fetch(`https://${wiki}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles=File:${encodeURIComponent(decodeURIComponent(file))}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json());
         const meta = Object.values(q.query?.pages ?? {})[0]?.imageinfo?.[0]?.extmetadata ?? {};
         const lic = meta.LicenseShortName?.value ?? "";
         if (!WIKI_LICENSE.test(lic)) continue;
@@ -3058,16 +3073,16 @@ function speciesCheck() {
   const ph = wiz.refPhoto;
   const alts = wiz.care?.alternatives ?? [];
   if (wiz.showAlts) {
-    return `<section class="card species-alts"><div class="sec">¿Cuál es la tuya?</div><div class="alt-grid">${alts.map((a, i) => {
+    return `<section class="card species-alts"><div class="sec">${tr`¿Cuál es la tuya?`}</div><div class="alt-grid">${alts.map((a, i) => {
       const aph = wiz.altPhotos?.[i];
-      return `<button type="button" class="alt-card" data-action="wiz-alt" data-i="${i}">${aph ? `<img src="${esc(aph.url)}" alt="" />` : `<span class="alt-noimg">${aph === null ? "Sin foto" : `<span class="spinner" aria-hidden="true"></span>`}</span>`}<b>${esc(a.commonName)}</b><i>${esc(a.species)}</i></button>`;
+      return `<button type="button" class="alt-card" data-action="wiz-alt" data-i="${i}">${aph ? `<img src="${esc(aph.url)}" alt="" />` : `<span class="alt-noimg">${aph === null ? tr`Sin foto` : `<span class="spinner" aria-hidden="true"></span>`}</span>`}<b>${esc(a.commonName)}</b><i>${esc(a.species)}</i></button>`;
     }).join("")}</div>
-    <div class="row"><button type="button" class="link-btn" data-action="wiz-species-ok">Sí era la primera</button><button type="button" class="link-btn" data-action="wiz-back">Ninguna: cambiar el nombre</button></div></section>`;
+    <div class="row"><button type="button" class="link-btn" data-action="wiz-species-ok">${tr`Sí era la primera`}</button><button type="button" class="link-btn" data-action="wiz-back">${tr`Ninguna: cambiar el nombre`}</button></div></section>`;
   }
   if (ph === undefined || (ph === null && !alts.length)) return "";
   return `<section class="card species-check">
-    ${ph ? `<img src="${esc(ph.url)}" alt="" /><div class="body"><b>${esc(wiz.care?.commonName || wiz.name)}</b><i>${esc(wiz.species)}</i><small>Foto: ${esc(ph.credit)}</small>` : `<div class="body"><b>${esc(wiz.species)}</b>`}
-    ${wiz.checked ? "" : `<div class="q-row"><span>¿Es esta tu planta?</span><button type="button" class="btn small" data-action="wiz-species-ok">Sí</button><button type="button" class="btn small secondary" data-action="wiz-species-no">No es esta</button></div>`}</div>
+    ${ph ? `<img src="${esc(ph.url)}" alt="" /><div class="body"><b>${esc(wiz.care?.commonName || wiz.name)}</b><i>${esc(wiz.species)}</i><small>${tr`Foto: ${esc(ph.credit)}`}</small>` : `<div class="body"><b>${esc(wiz.species)}</b>`}
+    ${wiz.checked ? "" : `<div class="q-row"><span>${tr`¿Es esta tu planta?`}</span><button type="button" class="btn small" data-action="wiz-species-ok">${tr`Sí`}</button><button type="button" class="btn small secondary" data-action="wiz-species-no">${tr`No es esta`}</button></div>`}</div>
   </section>`;
 }
 // «Duplicar planta»: same type, care, calendar, zone and irrigation, without spending the AI.
@@ -3076,14 +3091,14 @@ function dupSheet(id) {
   if (!p) return;
   const same = state.data.plants.filter((x) => x.name === p.name).length;
   openSheet(`
-    <div class="sheet-head"><h2>Duplicar ${esc(p.name)}</h2><button class="btn small secondary" data-action="open-plant" data-id="${p.id}">Cancelar</button></div>
-    <label class="seg-label" for="dupNick">Nombre de la copia</label>
+    <div class="sheet-head"><h2>${tr`Duplicar ${esc(p.name)}`}</h2><button class="btn small secondary" data-action="open-plant" data-id="${p.id}">${tr`Cancelar`}</button></div>
+    <label class="seg-label" for="dupNick">${tr`Nombre de la copia`}</label>
     <input id="dupNick" class="big-input" autocomplete="off" value="${esc(`${p.name.replace(/^./, (c) => c.toUpperCase())} ${same + 1}`)}" />
-    <label class="seg-label" for="dupZone">Zona</label>
+    <label class="seg-label" for="dupZone">${tr`Zona`}</label>
     <input id="dupZone" class="big-input" autocomplete="off" value="${esc(p.zone ?? "")}" />
-    <p class="muted small">Copia los cuidados, el calendario del año y el riego. No copia el historial.</p>
-    ${p.photo ? `<label class="switch-row"><span>${ICONS.camera}Copiar también la foto</span><input type="checkbox" role="switch" id="dupPhoto" class="switch-input" /><span class="switch" aria-hidden="true"></span></label>` : `<input type="checkbox" id="dupPhoto" hidden />`}
-    <div class="sheet-actions"><button class="btn block" data-action="dup-save" data-id="${p.id}">Crear copia</button></div>`);
+    <p class="muted small">${tr`Copia los cuidados, el calendario del año y el riego. No copia el historial.`}</p>
+    ${p.photo ? `<label class="switch-row"><span>${ICONS.camera}${tr`Copiar también la foto`}</span><input type="checkbox" role="switch" id="dupPhoto" class="switch-input" /><span class="switch" aria-hidden="true"></span></label>` : `<input type="checkbox" id="dupPhoto" hidden />`}
+    <div class="sheet-actions"><button class="btn block" data-action="dup-save" data-id="${p.id}">${tr`Crear copia`}</button></div>`);
 }
 
 // ---------- Identify a plant from a photo (Worker /identify) ----------
@@ -3094,46 +3109,46 @@ function identifyBlock() {
   const id = wiz.identify;
   const pick = `<input type="file" id="idPhotoInput" accept="image/*" hidden />`;
   if (!id) {
-    return `<label class="card id-cta">${ICONS.camera}<div><b>¿No sabes cómo se llama?</b><span class="muted small">Hazle una foto (mejor de cerca a una hoja o una flor) o elige una de tu galería.</span></div>${pick}</label>`;
+    return `<label class="card id-cta">${ICONS.camera}<div><b>${tr`¿No sabes cómo se llama?`}</b><span class="muted small">${tr`Hazle una foto (mejor de cerca a una hoja o una flor) o elige una de tu galería.`}</span></div>${pick}</label>`;
   }
   if (id.state === "loading") {
-    return `<section class="card"><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Mirando la foto: unos segundos…</div></section>`;
+    return `<section class="card"><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Mirando la foto: unos segundos…`}</div></section>`;
   }
   if (id.state !== "done") {
-    return `<section class="card"><b>${id.state === "none" ? "La foto no me basta para saber qué planta es" : "No he podido mirar la foto"}</b>
+    return `<section class="card"><b>${id.state === "none" ? tr`La foto no me basta para saber qué planta es` : tr`No he podido mirar la foto`}</b>
       <p class="muted small">${esc(id.message ?? "")}</p>
-      ${id.state === "none" ? `<ul class="id-tips"><li>Acércate a una hoja o a una flor</li><li>Con luz natural, sin sombra encima</li><li>Una sola planta en el encuadre</li></ul>` : ""}
-      <label class="btn block">Hacer otra foto${pick}</label>
-      <button type="button" class="btn block secondary" data-action="wiz-id-cancel">Escribir el nombre</button></section>`;
+      ${id.state === "none" ? `<ul class="id-tips"><li>${tr`Acércate a una hoja o a una flor`}</li><li>${tr`Con luz natural, sin sombra encima`}</li><li>${tr`Una sola planta en el encuadre`}</li></ul>` : ""}
+      <label class="btn block">${tr`Hacer otra foto${pick}`}</label>
+      <button type="button" class="btn block secondary" data-action="wiz-id-cancel">${tr`Escribir el nombre`}</button></section>`;
   }
   const [top, ...others] = id.candidates;
   const photoOf = (c) => id.refs?.[c.species];
-  const conf = { alta: "Muy probable", media: "Probable", baja: "Poco seguro" };
+  const conf = { alta: tr`Muy probable`, media: tr`Probable`, baja: tr`Poco seguro` };
   return `<section class="card species-check">
       <img src="${esc(id.photo)}" alt="" />
       <div class="body"><b>${esc(top.commonName)} <span class="ai-mark">✦</span> <span class="conf ${top.confidence}">${conf[top.confidence]}</span></b><i>${esc(top.species)}</i>
-        <small>Usaremos tu foto como foto de la planta (podrás cambiarla)</small>
-        <div class="q-row"><button type="button" class="btn small" data-action="wiz-id-pick" data-i="0">Sí, es esta</button></div></div>
+        <small>${tr`Usaremos tu foto como foto de la planta (podrás cambiarla)`}</small>
+        <div class="q-row"><button type="button" class="btn small" data-action="wiz-id-pick" data-i="0">${tr`Sí, es esta`}</button></div></div>
     </section>
-    ${others.length ? `<section class="card species-alts"><div class="sec">También podría ser</div><div class="alt-grid">${others.map((c, i) => {
+    ${others.length ? `<section class="card species-alts"><div class="sec">${tr`También podría ser`}</div><div class="alt-grid">${others.map((c, i) => {
       const ph = photoOf(c);
-      return `<button type="button" class="alt-card" data-action="wiz-id-pick" data-i="${i + 1}">${ph ? `<img src="${esc(ph.url)}" alt="" />` : `<span class="alt-noimg">${ph === null ? "Sin foto" : `<span class="spinner" aria-hidden="true"></span>`}</span>`}<b>${esc(c.commonName)}</b><i>${esc(c.species)}</i></button>`;
+      return `<button type="button" class="alt-card" data-action="wiz-id-pick" data-i="${i + 1}">${ph ? `<img src="${esc(ph.url)}" alt="" />` : `<span class="alt-noimg">${ph === null ? tr`Sin foto` : `<span class="spinner" aria-hidden="true"></span>`}</span>`}<b>${esc(c.commonName)}</b><i>${esc(c.species)}</i></button>`;
     }).join("")}</div></section>` : ""}
     ${ratingCard({ kind: "identify", name: top.commonName, input: { place: here().name }, output: { candidates: id.candidates }, photo: id.photo, caseId: id.caseId, rerender: renderWizard })}
-    <div class="row"><label class="link-btn">Hacer otra foto${pick}</label><button type="button" class="link-btn" data-action="wiz-id-cancel">Escribir el nombre</button></div>`;
+    <div class="row"><label class="link-btn">${tr`Hacer otra foto${pick}`}</label><button type="button" class="link-btn" data-action="wiz-id-cancel">${tr`Escribir el nombre`}</button></div>`;
 }
 // The /identify call: resolves to { isPlant, candidates }, or throws an Error with a message key.
 async function callIdentify(photo) {
   const res = await fetch(`${API}/identify`, {
     method: "POST", headers: aiHeaders(), signal: AbortSignal.timeout(70000),
-    body: JSON.stringify({ image: photo.split(",")[1], place: here().name }),
+    body: JSON.stringify({ lang: lang(), image: photo.split(",")[1], place: here().name }),
   });
   const body = await res.json().catch(() => ({}));
   if (res.status === 402) { loadMe(); throw new Error("paywall"); }
   if (!res.ok) throw new Error(body.error in AI_ERRORS ? body.error : "ai");
   return body;
 }
-const identifyErrorText = (err) => err.name === "TimeoutError" ? "Ha tardado demasiado." : (AI_ERRORS[err.message] ?? "La IA no está disponible ahora. Prueba otra vez o escribe el nombre.");
+const identifyErrorText = (err) => err.name === "TimeoutError" ? tr`Ha tardado demasiado.` : (AI_ERRORS[err.message] ?? tr`La IA no está disponible ahora. Prueba otra vez o escribe el nombre.`);
 async function identifyFromFile(file) {
   const current = wiz;
   const name = $("wizName")?.elements.name.value.trim();
@@ -3144,7 +3159,7 @@ async function identifyFromFile(file) {
   renderWizard();
   try {
     const body = await callIdentify(photo);
-    if (!body.isPlant || !body.candidates?.length) current.identify = { state: "none", photo, message: "Puedes repetir la foto o escribir el nombre a mano." };
+    if (!body.isPlant || !body.candidates?.length) current.identify = { state: "none", photo, message: tr`Puedes repetir la foto o escribir el nombre a mano.` };
     else {
       current.identify = { state: "done", photo, candidates: body.candidates, refs: {}, caseId: body.caseId };
       track("plant_identify");
@@ -3165,31 +3180,31 @@ let explore = null;
 const recentExplore = () => store.get("mj_explore_recent", []);
 function exploreSheet() {
   const e = explore;
-  const head = `<div class="sheet-head"><h2>Explorar</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = `<div class="sheet-head"><h2>${tr`Explorar`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!e?.shared && aiOff()) return openSheet(`${head}<p class="ai-status warn">${esc(AI_ERRORS.off)}</p>`);
   if (!e?.shared && !hasAI() && aiOpen !== null) return openSheet(`${head}<p class="ai-status warn">${esc(AI_ERRORS.code)}</p>`);
   if (!e || e.state === "idle") {
     const recent = recentExplore();
     return openSheet(`${head}
       <form id="exploreForm" class="sheet-in" style="padding:0">
-        <input name="name" class="big-input" required placeholder="¿Qué planta estás mirando?" autocomplete="off" value="${esc(e?.name ?? "")}" />
-        <button class="btn block" type="submit">Ver si encaja</button>
+        <input name="name" class="big-input" required placeholder="${tr`¿Qué planta estás mirando?`}" autocomplete="off" value="${esc(e?.name ?? "")}" />
+        <button class="btn block" type="submit">${tr`Ver si encaja`}</button>
       </form>
-      <label class="card id-cta">${ICONS.camera}<div><b>¿No sabes cómo se llama?</b><span class="muted small">Hazle una foto y la identifico.</span></div><input type="file" id="exploreCam" accept="image/*" hidden /></label>
-      ${wishlist().length ? `<div class="group-title">Para decidir</div><section class="card list-card">${wishlist().map((w, i) =>
-        `<div class="p-row"><button type="button" class="wish-main" data-action="explore-recent" data-w="${i}"><div class="body"><div class="p-name">${esc(w.name)}</div><div class="p-sp">${esc(w.species ?? "")}</div></div><span class="verdict-dot ${w.verdict}">${{ good: "Encaja bien", mid: "Con reservas", bad: "No encaja" }[w.verdict]}</span></button><button type="button" class="x" data-action="wish-del" data-i="${i}" aria-label="Quitar de la lista">${ICONS.x}</button></div>`).join("")}</section>` : ""}
-      ${recent.length ? `<div class="group-title">Vistas hace poco</div><section class="card list-card">${recent.map((r, i) =>
-        `<button type="button" class="p-row" data-action="explore-recent" data-i="${i}"><div class="body"><div class="p-name">${esc(r.name)}</div><div class="p-sp">${esc(r.species ?? "")}</div></div><span class="verdict-dot ${r.verdict}">${{ good: "Encaja bien", mid: "Con reservas", bad: "No encaja" }[r.verdict]}</span></button>`).join("")}</section>` : ""}`);
+      <label class="card id-cta">${ICONS.camera}<div><b>${tr`¿No sabes cómo se llama?`}</b><span class="muted small">${tr`Hazle una foto y la identifico.`}</span></div><input type="file" id="exploreCam" accept="image/*" hidden /></label>
+      ${wishlist().length ? `<div class="group-title">${tr`Para decidir`}</div><section class="card list-card">${wishlist().map((w, i) =>
+        `<div class="p-row"><button type="button" class="wish-main" data-action="explore-recent" data-w="${i}"><div class="body"><div class="p-name">${esc(w.name)}</div><div class="p-sp">${esc(w.species ?? "")}</div></div><span class="verdict-dot ${w.verdict}">${{ good: tr`Encaja bien`, mid: tr`Con reservas`, bad: tr`No encaja` }[w.verdict]}</span></button><button type="button" class="x" data-action="wish-del" data-i="${i}" aria-label="${tr`Quitar de la lista`}">${ICONS.x}</button></div>`).join("")}</section>` : ""}
+      ${recent.length ? `<div class="group-title">${tr`Vistas hace poco`}</div><section class="card list-card">${recent.map((r, i) =>
+        `<button type="button" class="p-row" data-action="explore-recent" data-i="${i}"><div class="body"><div class="p-name">${esc(r.name)}</div><div class="p-sp">${esc(r.species ?? "")}</div></div><span class="verdict-dot ${r.verdict}">${{ good: tr`Encaja bien`, mid: tr`Con reservas`, bad: tr`No encaja` }[r.verdict]}</span></button>`).join("")}</section>` : ""}`);
   }
-  if (e.state === "loading") return openSheet(`${head}<section class="card"><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${esc(e.step ?? "Buscando la planta")}…</div></section>`);
+  if (e.state === "loading") return openSheet(`${head}<section class="card"><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${esc(e.step ?? tr`Buscando la planta`)}…</div></section>`);
   if (e.state === "pick") {
-    const conf = { alta: "Muy probable", media: "Probable", baja: "Poco seguro" };
-    return openSheet(`${head}<section class="card species-check"><img src="${esc(e.photo)}" alt="" /><div class="body"><b>¿Cuál es?</b><small>Elige la que se parezca</small></div></section>
+    const conf = { alta: tr`Muy probable`, media: tr`Probable`, baja: tr`Poco seguro` };
+    return openSheet(`${head}<section class="card species-check"><img src="${esc(e.photo)}" alt="" /><div class="body"><b>${tr`¿Cuál es?`}</b><small>${tr`Elige la que se parezca`}</small></div></section>
       ${e.candidates.map((c, i) => `<button type="button" class="btn block secondary" data-action="explore-pick" data-i="${i}">${esc(c.commonName)} <em>${esc(c.species)}</em> <span class="conf ${c.confidence}">${conf[c.confidence]}</span></button>`).join("")}
-      <button type="button" class="link-btn" data-action="explore-again">Otra planta</button>`);
+      <button type="button" class="link-btn" data-action="explore-again">${tr`Otra planta`}</button>`);
   }
   if (e.state !== "done") {
-    return openSheet(`${head}<section class="card"><b>${esc(e.message ?? "No se ha podido")}</b></section><button class="btn block" data-action="explore-again">Probar otra vez</button>`);
+    return openSheet(`${head}<section class="card"><b>${esc(e.message ?? tr`No se ha podido`)}</b></section><button class="btn block" data-action="explore-again">${tr`Probar otra vez`}</button>`);
   }
   const { care, report, refPhoto: ph } = e;
   const today = localToday();
@@ -3197,68 +3212,68 @@ function exploreSheet() {
   const LV = { ok: "check", warn: "alert", no: "x", info: "pin" };
   const hero = e.photo ?? ph?.url;
   const pills = [
-    care.frostSensitive || care.minTemp != null ? ["snow", care.frostSensitive ? `Sensible a heladas${care.minTemp != null ? ` · mín. ${Number(care.minTemp)}°` : ""}` : `Aguanta hasta ${Number(care.minTemp)}°`] : null,
-    [LIGHT_ICON[care.sunSensitive ? "shade" : care.sunNeed ?? "sun"], care.sunSensitive ? "Sensible al sol directo" : `Pide ${SUN_NEED_LABEL[care.sunNeed ?? "sun"]}`],
+    care.frostSensitive || care.minTemp != null ? ["snow", care.frostSensitive ? tr`Sensible a heladas${care.minTemp != null ? ` ${tr`· mín. ${Number(care.minTemp)}°`}` : ""}` : tr`Aguanta hasta ${Number(care.minTemp)}°`] : null,
+    [LIGHT_ICON[care.sunSensitive ? "shade" : care.sunNeed ?? "sun"], care.sunSensitive ? tr`Sensible al sol directo` : tr`Pide ${SUN_NEED_LABEL[care.sunNeed ?? "sun"]}`],
     care.plantIn ? [care.plantIn === "suelo" ? "ground" : "pot", PLANT_IN[care.plantIn]] : null,
-    care.windSensitive ? ["wind", "Teme el viento"] : null,
+    care.windSensitive ? ["wind", tr`Teme el viento`] : null,
     care.difficulty ? ["check", DIFFICULTY[care.difficulty]] : null,
   ].filter(Boolean);
   const row = (icon, title, text, level = "info") => `<div class="fit-row"><span class="fit-ic ${level}">${ICONS[icon]}</span><div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ""}</div></div>`;
   const ICON = { climate: "snow", water: "droplet", sun: "sun", similar: "sprout" };
   const seasons = seasonReadCells(care.seasons, season);
-  const shareHead = `<div class="sheet-head"><h2>${e.shared?.demo ? "Ejemplo de ficha" : e.shared ? "Planta compartida" : "Explorar"}</h2><div class="row"><button class="btn small secondary icon-btn" data-action="explore-share" aria-label="Compartir">${ICONS.share}</button><button class="btn small secondary" data-action="close">Cerrar</button></div></div>`;
+  const shareHead = `<div class="sheet-head"><h2>${e.shared?.demo ? tr`Ejemplo de ficha` : e.shared ? tr`Planta compartida` : tr`Explorar`}</h2><div class="row"><button class="btn small secondary icon-btn" data-action="explore-share" aria-label="${tr`Compartir`}">${ICONS.share}</button><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div></div>`;
   openSheet(`${shareHead}
-    ${e.shared?.demo ? `<p class="muted small">Así se ve la ficha de una planta en Florvia (ejemplo para ${esc(e.shared.place || "Madrid")}). Los cuidados los propone la IA y, en tu jardín, se ajustan a tu zona, a su sol y al tiempo. Pulsa «Añadir» para probarlo con esta planta.</p>` : e.shared ? `<p class="muted small">Alguien te ha enviado esta ficha. Está pensada para ${esc(e.shared.place || "otro lugar")}${e.shared.place && e.shared.place !== here().name ? `; tú estás en ${esc(here().name)}, así que el clima puede variar` : ""}. El encaje es con tu jardín.</p>` : ""}
+    ${e.shared?.demo ? `<p class="muted small">${tr`Así se ve la ficha de una planta en Florvia (ejemplo para ${esc(e.shared.place || "Madrid")}). Los cuidados los propone la IA y, en tu jardín, se ajustan a tu zona, a su sol y al tiempo. Pulsa «Añadir» para probarlo con esta planta.`}</p>` : e.shared ? `<p class="muted small">${tr`Alguien te ha enviado esta ficha. Está pensada para ${esc(e.shared.place || tr`otro lugar`)}${e.shared.place && e.shared.place !== here().name ? tr`; tú estás en ${esc(here().name)}, así que el clima puede variar` : ""}. El encaje es con tu jardín.`}</p>` : ""}
     <section class="explore-hero">${hero ? `<img class="hero-photo" src="${esc(hero)}" alt="" />` : ""}
-      ${!e.photo && ph ? `<small class="hero-credit">Foto: ${esc(ph.credit)}</small>` : ""}
+      ${!e.photo && ph ? `<small class="hero-credit">${tr`Foto: ${esc(ph.credit)}`}</small>` : ""}
       <div class="body"><b>${esc(care.commonName || e.name)} <span class="ai-mark">✦</span></b><i>${esc(care.species)}</i></div></section>
     <div class="traits">${pills.map(([icon, label]) => `<span class="trait">${ICONS[icon]}${esc(label)}</span>`).join("")}</div>
     <section class="verdict ${report.verdict}"><b>${esc(report.headline)}</b>
       <div class="vchips">${report.chips.map((c) => `<span class="vchip ${c.level}">${ICONS[LV[c.level]]}${c.label}</span>`).join("")}</div></section>
     <section class="card">${report.rows.map((r) => row(ICON[r.kind], r.title, r.text, r.level)).join("")}</section>
-    <section class="card"><div class="sec">Dónde ponerla</div>
+    <section class="card"><div class="sec">${tr`Dónde ponerla`}</div>
       ${(() => {
         if (!allZones().length) return "";
         const pl = e.place;
-        return `<div class="place-ai">${pl?.zones ? `<div class="sec start">Con la IA y tus descripciones <span class="ai-mark">✦</span></div>${placeAdviceHtml(pl)}` : ""}
-          ${pl?.running ? `<p class="ai-status"><span class="spinner" aria-hidden="true"></span> Consultando a la IA…</p>` : ""}${pl?.error ? `<p class="ai-status warn">${esc(pl.error)}</p>` : ""}
-          ${pl?.running ? "" : `<button type="button" class="btn block secondary" style="margin:10px 0 4px" data-action="explore-place">✦ ${pl?.zones ? "Volver a valorar" : "Valorar con mis zonas"}</button>${pl?.zones ? "" : placeNudge()}`}</div>`;
+        return `<div class="place-ai">${pl?.zones ? `<div class="sec start">${tr`Con la IA y tus descripciones`} <span class="ai-mark">✦</span></div>${placeAdviceHtml(pl)}` : ""}
+          ${pl?.running ? `<p class="ai-status"><span class="spinner" aria-hidden="true"></span> ${tr`Consultando a la IA…`}</p>` : ""}${pl?.error ? `<p class="ai-status warn">${esc(pl.error)}</p>` : ""}
+          ${pl?.running ? "" : `<button type="button" class="btn block secondary" style="margin:10px 0 4px" data-action="explore-place">✦ ${pl?.zones ? tr`Volver a valorar` : tr`Valorar con mis zonas`}</button>${pl?.zones ? "" : placeNudge()}`}</div>`;
       })()}
-      ${report.zones.length ? report.zones.map((z) => row(LV[z.level], z.zone, z.text, z.level)).join("") : `<p class="muted small">Aún no tienes zonas. Cuando añadas plantas y marques el sol de cada zona (Ajustes), te diré dónde encaja.</p>`}
-      ${care.waterHow ? row("droplet", "Cómo regarla", care.waterHow) : ""}
+      ${report.zones.length ? report.zones.map((z) => row(LV[z.level], z.zone, z.text, z.level)).join("") : `<p class="muted small">${tr`Aún no tienes zonas. Cuando añadas plantas y marques el sol de cada zona (Ajustes), te diré dónde encaja.`}</p>`}
+      ${care.waterHow ? row("droplet", tr`Cómo regarla`, care.waterHow) : ""}
       ${care.plantIn ? row(care.plantIn === "suelo" ? "ground" : "pot", PLANT_IN[care.plantIn], care.potAdvice) : ""}
-      ${care.windSensitive ? row("wind", "Mejor al abrigo del viento", "El viento fuerte la daña.", "warn") : ""}</section>
-    <section class="card"><div class="sec">Cuándo y cómo será</div>
+      ${care.windSensitive ? row("wind", tr`Mejor al abrigo del viento`, tr`El viento fuerte la daña.`, "warn") : ""}</section>
+    <section class="card"><div class="sec">${tr`Cuándo y cómo será`}</div>
       ${care.plantWhen ? `<p class="muted">${esc(care.plantWhen)}</p>` : ""}
-      ${monthStrip(care.plantMonths, "Mejores meses para plantarla")}
-      ${monthStrip(care.bloomMonths, "Floración", care.bloomWhat)}
-      ${care.matureNote ? row("sprout", `Tamaño adulto ${SIZE_FINAL[care.matureSize] ?? ""}`.trim(), care.matureNote) : ""}</section>
-    <section class="card"><div class="sec">Riego y abono por estación</div>
-      <div class="season-read"><span></span><span class="st-h">Regar cada</span><span class="st-h">Abonar cada</span>${seasons}</div>
+      ${monthStrip(care.plantMonths, tr`Mejores meses para plantarla`)}
+      ${monthStrip(care.bloomMonths, tr`Floración`, care.bloomWhat)}
+      ${care.matureNote ? row("sprout", tr`Tamaño adulto ${SIZE_FINAL[care.matureSize] ?? ""}`.trim(), care.matureNote) : ""}</section>
+    <section class="card"><div class="sec">${tr`Riego y abono por estación`}</div>
+      <div class="season-read"><span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>${seasons}</div>
       ${care.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(care.tips[season])} <span class="ai-mark">✦</span></span></div>` : ""}</section>
     <div id="exploreCal">${exploreCalendar(e)}</div>
-    ${report.similar ? `<section class="card"><div class="sec">Comparada con tu ${esc(plantLabel(report.similar.plant))}</div>${report.similar.lines.map((l) => `<p class="cmp">${esc(l)}</p>`).join("")}</section>` : ""}
-    ${care.buyTips?.length ? `<section class="card"><details class="buy-tips"><summary>Qué mirar al comprarla</summary><ul>${care.buyTips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details></section>` : ""}
+    ${report.similar ? `<section class="card"><div class="sec">${tr`Comparada con tu ${esc(plantLabel(report.similar.plant))}`}</div>${report.similar.lines.map((l) => `<p class="cmp">${esc(l)}</p>`).join("")}</section>` : ""}
+    ${care.buyTips?.length ? `<section class="card"><details class="buy-tips"><summary>${tr`Qué mirar al comprarla`}</summary><ul>${care.buyTips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details></section>` : ""}
     ${(care.toxic && care.toxic !== "no") || care.invasive ? `<section class="card">
       ${care.toxic && care.toxic !== "no" ? row("alert", TOXIC_TEXT[care.toxic], care.toxicNote, "warn") : ""}
-      ${care.invasive ? row("alert", "Puede ser invasora", "Evita que se escape del jardín.", "warn") : ""}</section>` : ""}
+      ${care.invasive ? row("alert", tr`Puede ser invasora`, tr`Evita que se escape del jardín.`, "warn") : ""}</section>` : ""}
     ${e.shared ? "" : altButtons(care.alternatives, "explore-alt")}
-    <p class="muted small">Es una estimación de la IA, no una garantía. «Añadir» abre el alta ya rellena.</p>
-    <div class="sheet-actions two-btns"><button class="btn secondary" data-action="wish-toggle" id="wishBtn">${wishLabel(care.species)}</button><button class="btn" data-action="explore-add">Añadir a mi jardín</button></div>`);
+    <p class="muted small">${tr`Es una estimación de la IA, no una garantía. «Añadir» abre el alta ya rellena.`}</p>
+    <div class="sheet-actions two-btns"><button class="btn secondary" data-action="wish-toggle" id="wishBtn">${wishLabel(care.species)}</button><button class="btn" data-action="explore-add">${tr`Añadir a mi jardín`}</button></div>`);
 }
-const seasonReadCells = (seasons, now) => SEASONS.map((k) => `<span class="st-name ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}${SEASON_LABEL[k]}</span><span class="sr-cell">${Number(seasons[k].water) || 0} d</span><span class="sr-cell">${Number(seasons[k].feed) >= 300 ? "1 al año" : Number(seasons[k].feed) ? `${Number(seasons[k].feed)} d` : "No"}</span>`).join("");
+const seasonReadCells = (seasons, now) => SEASONS.map((k) => `<span class="st-name ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}${SEASON_LABEL[k]}</span><span class="sr-cell">${Number(seasons[k].water) || 0} d</span><span class="sr-cell">${Number(seasons[k].feed) >= 300 ? tr`1 al año` : Number(seasons[k].feed) ? `${Number(seasons[k].feed)} d` : tr`No`}</span>`).join("");
 // The year calendar of the explored plant (same grid as the plant sheet); it arrives after the rest.
 function exploreCalendar(e) {
-  if (e.calendar === undefined) return `<section class="card"><div class="sec">Calendario del año</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Preparando el calendario…</div></section>`;
-  if (!e.calendar) return `<section class="card"><div class="sec">Calendario del año</div><p class="muted small">No se ha podido preparar ahora. Al añadir la planta se pedirá de nuevo.</p></section>`;
+  if (e.calendar === undefined) return `<section class="card"><div class="sec">${tr`Calendario del año`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario…`}</div></section>`;
+  if (!e.calendar) return `<section class="card"><div class="sec">${tr`Calendario del año`}</div><p class="muted small">${tr`No se ha podido preparar ahora. Al añadir la planta se pedirá de nuevo.`}</p></section>`;
   return yearCalendarCard({ seasons: e.care.seasons, yearTasks: e.calendar.tasks }, localToday());
 }
 // Wishlist («Para decidir»): plants looked at in Explorar and kept for later. Stays on this phone.
 const wishlist = () => store.get("mj_wishlist", []);
-const wishLabel = (species) => (wishlist().some((w) => w.species === species) ? `${ICONS.bookmark}Guardada · quitar` : `${ICONS.bookmark}Guardar para después`);
+const wishLabel = (species) => (wishlist().some((w) => w.species === species) ? `${ICONS.bookmark}${tr`Guardada · quitar`}` : `${ICONS.bookmark}${tr`Guardar para después`}`);
 
 async function exploreLookup(query, name = query, photo = null) {
-  explore = { state: "loading", name, query, photo, step: "Buscando la planta" };
+  explore = { state: "loading", name, query, photo, step: tr`Buscando la planta` };
   exploreSheet();
   const current = explore;
   try {
@@ -3277,19 +3292,19 @@ async function exploreLookup(query, name = query, photo = null) {
       .then((cal) => { done.calendar = cal; }, () => { done.calendar = null; })
       .then(() => { if (explore === done && $("exploreCal")) $("exploreCal").innerHTML = exploreCalendar(done); });
   } catch (err) {
-    if (explore === current) { explore = { state: "error", message: AI_ERRORS[err.message] ?? "La IA no está disponible ahora. Prueba otra vez en un rato." }; exploreSheet(); }
+    if (explore === current) { explore = { state: "error", message: AI_ERRORS[err.message] ?? tr`La IA no está disponible ahora. Prueba otra vez en un rato.` }; exploreSheet(); }
   }
 }
 async function exploreFromFile(file) {
   const photo = await shrinkPhoto(file).catch(() => null);
   if (!photo) return;
-  explore = { state: "loading", photo, step: "Mirando la foto" };
+  explore = { state: "loading", photo, step: tr`Mirando la foto` };
   exploreSheet();
   const current = explore;
   try {
     const body = await callIdentify(photo);
     if (explore !== current) return;
-    if (!body.isPlant || !body.candidates?.length) explore = { state: "error", message: "La foto no me basta para saber qué planta es. Acércate a una hoja o a una flor, con luz natural, o escribe el nombre." };
+    if (!body.isPlant || !body.candidates?.length) explore = { state: "error", message: tr`La foto no me basta para saber qué planta es. Acércate a una hoja o a una flor, con luz natural, o escribe el nombre.` };
     else if (body.candidates.length === 1 || body.candidates[0].confidence === "alta") return exploreLookup(altQuery(body.candidates[0]), body.candidates[0].commonName, photo);
     else explore = { state: "pick", photo, candidates: body.candidates };
   } catch (err) {
@@ -3299,35 +3314,35 @@ async function exploreFromFile(file) {
 }
 
 // «Zona» = the sun set for its zone in Ajustes.
-const SUN_CHOICES = [["", "pin", "Zona"], ["sun", "sun", "Sol"], ["partial", "cloud", "Media"], ["shade", "umbrella", "Sombra"]];
-const SUN_NEED_CHOICES = [["sun", "sun", "Sol"], ["partial", "cloud", "Media"], ["shade", "umbrella", "Sombra"], ["", null, "No lo sé"]]; // «No lo sé» = empty: the AI decides
+const SUN_CHOICES = [["", "pin", tr`Zona`], ["sun", "sun", tr`Sol`], ["partial", "cloud", tr`Media`], ["shade", "umbrella", tr`Sombra`]];
+const SUN_NEED_CHOICES = [["sun", "sun", tr`Sol`], ["partial", "cloud", tr`Media`], ["shade", "umbrella", tr`Sombra`], ["", null, tr`No lo sé`]]; // «No lo sé» = empty: the AI decides
 // Same icons everywhere light is shown (selector, list, sheet).
 var LIGHT_ICON = { sun: "sun", partial: "cloud", shade: "umbrella" };
 // «Sobre esta planta»: what the AI proposes about the species (the light it likes, sun and frost sensitivity). Most people don't know it,
 // so it's shown as a short summary with «Cambiar»; in the edit form the real inputs stay in the form (hidden) so saving reads them as before.
-const LIGHT_HINT = "<b>Sol:</b> sol directo casi todo el día · <b>Media:</b> luz clara, sin sol fuerte · <b>Sombra:</b> poca luz";
-const SIZE_HINT = "El de tu planta hoy, no el que llegará a tener.";
-const SP_SUN_SUB = "Actívalo si has visto hojas secas o marrones tras el sol";
-const SP_FROST_SUB = "Si no lo sabes, déjalo como está";
-const SIZE_CHOICES = [["small", "sprout", "Pequeña"], ["medium", "sprout", "Mediana"], ["large", "sprout", "Grande"]];
-const SIZE_LABEL = { small: "Pequeña", medium: "Mediana", large: "Grande" };
+const LIGHT_HINT = tr`<b>Sol:</b> sol directo casi todo el día · <b>Media:</b> luz clara, sin sol fuerte · <b>Sombra:</b> poca luz`;
+const SIZE_HINT = tr`El de tu planta hoy, no el que llegará a tener.`;
+const SP_SUN_SUB = tr`Actívalo si has visto hojas secas o marrones tras el sol`;
+const SP_FROST_SUB = tr`Si no lo sabes, déjalo como está`;
+const SIZE_CHOICES = [["small", "sprout", tr`Pequeña`], ["medium", "sprout", tr`Mediana`], ["large", "sprout", tr`Grande`]];
+const SIZE_LABEL = { small: tr`Pequeña`, medium: tr`Mediana`, large: tr`Grande` };
 
 function renderWizard() {
   if (!wiz) return;
-  const head = (right) => `<div class="sheet-head"><h2>Nueva planta</h2><div class="row"><span class="muted">${wiz.step} de 2</span>${right}</div></div>`;
+  const head = (right) => `<div class="sheet-head"><h2>${tr`Nueva planta`}</h2><div class="row"><span class="muted">${tr`${wiz.step} de 2`}</span>${right}</div></div>`;
   if (wiz.step === 1) {
     const hasCode = aiGo();
     openSheet(`
-      ${head(`<button class="btn small secondary" data-action="close">Cancelar</button>`)}
+      ${head(`<button class="btn small secondary" data-action="close">${tr`Cancelar`}</button>`)}
       <form id="wizName" class="sheet-in" style="padding:0">
-        <h3 class="q">¿Qué planta es?</h3>
-        <input name="name" class="big-input" required placeholder="Olivo, limonero, geranio…" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value="${esc(wiz.name)}" />
-        <p class="muted">${hasCode ? `<span class="ai-mark">✦</span> Con el nombre, la IA propondrá sus cuidados por estación para tu zona.` : (aiOff() ? "La IA está apagada: rellena los cuidados a mano." : "Activa el asistente IA en Ajustes para que proponga los cuidados.")}</p>
+        <h3 class="q">${tr`¿Qué planta es?`}</h3>
+        <input name="name" class="big-input" required placeholder="${tr`Olivo, limonero, geranio…`}" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value="${esc(wiz.name)}" />
+        <p class="muted">${hasCode ? `<span class="ai-mark">✦</span> ${tr`Con el nombre, la IA propondrá sus cuidados por estación para tu zona.`}` : (aiOff() ? tr`La IA está apagada: rellena los cuidados a mano.` : tr`Activa el asistente IA en Ajustes para que proponga los cuidados.`)}</p>
       </form>
       ${hasCode ? identifyBlock() : ""}
       <div class="sheet-actions">${wiz.identify?.state === "loading"
-        ? `<button class="btn block" type="submit" form="wizName" disabled aria-busy="true"><span class="spinner" aria-hidden="true"></span> Mirando la foto…</button>`
-        : `<button class="btn block" type="submit" form="wizName">Siguiente</button>`}</div>`);
+        ? `<button class="btn block" type="submit" form="wizName" disabled aria-busy="true"><span class="spinner" aria-hidden="true"></span> ${tr`Mirando la foto…`}</button>`
+        : `<button class="btn block" type="submit" form="wizName">${tr`Siguiente`}</button>`}</div>`);
     setTimeout(() => $("wizName")?.elements.name.focus(), 50);
     return;
   }
@@ -3345,86 +3360,86 @@ function renderWizard() {
     </div>${hint ? `<div class="seg-hint">${hint}</div>` : ""}`;
   const aiLine = {
     loading: `<span class="ai-step"><span class="spinner" aria-hidden="true"></span><span id="wizAiStep">${AI_STEPS[wiz.aiStep ?? 0]}</span>…</span>`,
-    done: `<span class="muted">${esc(wiz.species || "Especie sin identificar")}</span><span class="ai-pill">✦ Rellenado con IA · revisa los datos</span>`,
+    done: `<span class="muted">${esc(wiz.species || tr`Especie sin identificar`)}</span><span class="ai-pill">${tr`✦ Rellenado con IA · revisa los datos`}</span>`,
     error: `<span class="muted">${esc(wiz.aiError)}</span>`,
-    notplant: `<span class="ai-warn">«${esc(wiz.name)}» no parece una planta.</span><span class="muted small">${esc(wiz.aiError.replace(/^No parece el nombre de una planta\. /, ""))}</span>
-      <button type="button" class="btn small secondary" data-action="wiz-back" style="align-self:flex-start;margin-top:6px">Cambiar el nombre</button>`,
-    idle: `<span class="muted">Cuidados a mano: ajústalos abajo.</span>`,
+    notplant: `<span class="ai-warn">${tr`«${esc(wiz.name)}» no parece una planta.`}</span><span class="muted small">${esc(wiz.aiError.replace(/^No parece el nombre de una planta\. /, ""))}</span>
+      <button type="button" class="btn small secondary" data-action="wiz-back" style="align-self:flex-start;margin-top:6px">${tr`Cambiar el nombre`}</button>`,
+    idle: `<span class="muted">${tr`Cuidados a mano: ajústalos abajo.`}</span>`,
   }[wiz.ai];
   openSheet(`
-    ${head(`<button class="btn small secondary" data-action="wiz-back">Atrás</button>`)}
+    ${head(`<button class="btn small secondary" data-action="wiz-back">${tr`Atrás`}</button>`)}
     <section class="card ai-card ${wiz.ai} ${wiz.ai === "loading" || wiz.ai === "done" ? "ai-halo" : ""}" id="wizStep2">
       ${draftPhoto ? `<img class="thumb" src="${draftPhoto}" alt="" />` : `<span class="thumb placeholder">${ICONS.sprout}</span>`}
       <div class="body"><div class="name">${esc(wiz.name)}</div>${aiLine}</div>
     </section>
     ${wiz.ai === "done" ? speciesCheck() : ""}
-    ${wiz.care?.confidence === "baja" ? `<p class="ai-status warn">⚠️ La IA no está segura de qué planta es. Revisa los días o vuelve atrás y prueba con otro nombre.</p>` : ""}
+    ${wiz.care?.confidence === "baja" ? `<p class="ai-status warn">${tr`⚠️ La IA no está segura de qué planta es. Revisa los días o vuelve atrás y prueba con otro nombre.`}</p>` : ""}
     <section class="card care-block">
-      <h3>Cuidados${wiz.ai === "done" ? ` propuestos <span class="ai-mark">✦</span>` : ""}</h3>
+      <h3>${tr`Cuidados${wiz.ai === "done" ? ` ${tr`propuestos`} <span class="ai-mark">✦</span>` : ""}`}</h3>
       ${seasonTable(wiz.seasons, { busy, aiCells: wiz.ai === "done" ? new Set(ALL_CELLS.filter((c) => !wiz.touched[c])) : undefined })}
       ${wiz.ai === "done" ? tipsList(wiz.tips) : ""}
       ${wiz.ai === "done" && wiz.notes ? `
       <div class="ai-notes ${wiz.notesOpen ? "open" : ""}">
         <p>${esc(wiz.notes)}</p>
-        <button type="button" class="more" data-action="wiz-notes" aria-expanded="${Boolean(wiz.notesOpen)}">${wiz.notesOpen ? "Ver menos" : "Ver más"}</button>
+        <button type="button" class="more" data-action="wiz-notes" aria-expanded="${Boolean(wiz.notesOpen)}">${wiz.notesOpen ? tr`Ver menos` : tr`Ver más`}</button>
       </div>` : ""}
     </section>
-    <section class="card wiz-place"><div class="sec">Su sitio <span class="meta">${store.get("mj_last_place", null) ? "como la última que añadiste" : "lo puedes cambiar después"}</span></div>
-    <h3 class="q">¿Dónde está?</h3>
+    <section class="card wiz-place"><div class="sec">${tr`Su sitio`} <span class="meta">${store.get("mj_last_place", null) ? tr`como la última que añadiste` : tr`lo puedes cambiar después`}</span></div>
+    <h3 class="q">${tr`¿Dónde está?`}</h3>
     <div class="chips">
       ${zones.map((z) => `<button type="button" class="chip ${!wiz.newZone && wiz.zone === z ? "on" : ""}" data-action="wiz-zone" data-zone="${esc(z)}">${esc(z)}</button>`).join("")}
-      <button type="button" class="chip ${wiz.newZone ? "on" : ""}" data-action="wiz-new-zone">+ Nueva zona</button>
+      <button type="button" class="chip ${wiz.newZone ? "on" : ""}" data-action="wiz-new-zone">${tr`+ Nueva zona`}</button>
     </div>
-    ${wiz.newZone ? `<input id="wizZone" class="big-input" placeholder="Terraza sur, jardín delantero…" autocomplete="off" value="${esc(wiz.zone)}" />` : ""}
-    ${segmented("indoor", "¿Dónde vive?", [[false, "sun", "Fuera"], [true, "home", "Dentro de casa"]], wiz.indoor ? "Dentro de casa no le avisamos de heladas, calor, viento ni lluvia." : "")}
-    ${segmented("inPot", "Plantada en", [[true, "pot", "Maceta"], [false, "ground", "Suelo"]])}
-    ${wiz.indoor ? "" : segmented("rainReaches", "La lluvia", [[true, "rain", "Le llega"], [false, "umbrella", "A cubierto"]])}
-    ${segmented("sun", "Sol que recibe", SUN_CHOICES, "El sol que le da el sitio donde está.")}
+    ${wiz.newZone ? `<input id="wizZone" class="big-input" placeholder="${tr`Terraza sur, jardín delantero…`}" autocomplete="off" value="${esc(wiz.zone)}" />` : ""}
+    ${segmented("indoor", tr`¿Dónde vive?`, [[false, "sun", tr`Fuera`], [true, "home", tr`Dentro de casa`]], wiz.indoor ? tr`Dentro de casa no le avisamos de heladas, calor, viento ni lluvia.` : "")}
+    ${segmented("inPot", tr`Plantada en`, [[true, "pot", tr`Maceta`], [false, "ground", tr`Suelo`]])}
+    ${wiz.indoor ? "" : segmented("rainReaches", tr`La lluvia`, [[true, "rain", tr`Le llega`], [false, "umbrella", tr`A cubierto`]])}
+    ${segmented("sun", tr`Sol que recibe`, SUN_CHOICES, tr`El sol que le da el sitio donde está.`)}
     </section>
-    <details class="card wiz-opt" id="wizOpt" ${wiz.optOpen ? "open" : ""}><summary><span class="pf-t"><span>Más detalles <span class="muted small">· opcional</span></span><span class="chev">${ICONS.chevron}</span></span>
-      <span class="pf-prev">Nombre propio, tamaño, luz y frío que aguanta, riego automático y foto.</span></summary>
+    <details class="card wiz-opt" id="wizOpt" ${wiz.optOpen ? "open" : ""}><summary><span class="pf-t"><span>${tr`Más detalles`} <span class="muted small">${tr`· opcional`}</span></span><span class="chev">${ICONS.chevron}</span></span>
+      <span class="pf-prev">${tr`Nombre propio, tamaño, luz y frío que aguanta, riego automático y foto.`}</span></summary>
     <div class="wiz-opt-in">
-    <h3 class="q">Nombre propio <span class="muted small">(opcional)</span></h3>
-    <input id="wizNick" class="big-input" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Para distinguirla: «${esc(wiz.name)} del patio»…" autocomplete="off" value="${esc(wiz.nick ?? "")}" />
-    ${segmented("size", "Tamaño que tiene ahora", SIZE_CHOICES, SIZE_HINT)}
-    <h3 class="q">Sobre esta planta ${wiz.ai === "done" ? `<span class="ai-pill sp-pill">✦ propuesto por la IA</span>` : ""}</h3>
+    <h3 class="q">${tr`Nombre propio`} <span class="muted small">${tr`(opcional)`}</span></h3>
+    <input id="wizNick" class="big-input" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="${tr`Para distinguirla: «${esc(wiz.name)} del patio»…`}" autocomplete="off" value="${esc(wiz.nick ?? "")}" />
+    ${segmented("size", tr`Tamaño que tiene ahora`, SIZE_CHOICES, SIZE_HINT)}
+    <h3 class="q">${tr`Sobre esta planta ${wiz.ai === "done" ? `<span class="ai-pill sp-pill">${tr`✦ propuesto por la IA`}</span>` : ""}`}</h3>
     <section class="card sp-card">
       ${wiz.spOpen ? `<div class="sp-edit-open">
-        ${segmented("sunNeed", "¿Cuánta luz le gusta?", SUN_NEED_CHOICES, LIGHT_HINT)}
+        ${segmented("sunNeed", tr`¿Cuánta luz le gusta?`, SUN_NEED_CHOICES, LIGHT_HINT)}
         <button type="button" class="switch-row" role="switch" aria-checked="${wiz.sunSensitive && !busy}" data-action="wiz-set" data-key="sunSensitive" ${lock}>
-          <span>${ICONS.sun}<span>Se le queman las hojas con el sol fuerte<small class="sub">${SP_SUN_SUB}</small></span></span><span class="switch" aria-hidden="true"></span>
+          <span>${ICONS.sun}<span>${tr`Se le queman las hojas con el sol fuerte`}<small class="sub">${SP_SUN_SUB}</small></span></span><span class="switch" aria-hidden="true"></span>
         </button>
         <button type="button" class="switch-row" role="switch" aria-checked="${wiz.frostSensitive && !busy}" data-action="wiz-set" data-key="frostSensitive" ${lock}>
-          <span>${ICONS.snow}<span>Sensible a las heladas<small class="sub">${SP_FROST_SUB}</small></span></span><span class="switch" aria-hidden="true"></span>
+          <span>${ICONS.snow}<span>${tr`Sensible a las heladas`}<small class="sub">${SP_FROST_SUB}</small></span></span><span class="switch" aria-hidden="true"></span>
         </button>
-        <button type="button" class="btn small secondary sp-done" data-action="wiz-sp-toggle">Hecho</button>
-      </div>` : busy ? `<p class="muted small" style="margin:0">La IA está mirando qué luz le gusta y si aguanta el frío…</p>`
+        <button type="button" class="btn small secondary sp-done" data-action="wiz-sp-toggle">${tr`Hecho`}</button>
+      </div>` : busy ? `<p class="muted small" style="margin:0">${tr`La IA está mirando qué luz le gusta y si aguanta el frío…`}</p>`
       : wiz.ai === "done" || wiz.sunNeed || wiz.sunSensitive || wiz.frostSensitive ? `${speciesFacts(wiz)}
-        <p class="muted small">No hace falta tocarlo. Si no lo sabes, déjalo así.</p>
-        <button type="button" class="btn small secondary" data-action="wiz-sp-toggle">Cambiar</button>`
-      : `<b>Aún no tenemos estos datos.</b>
-        <p class="muted small">Ponlos tú si los sabes, o déjalos así: la IA los propondrá cuando pueda.</p>
-        <button type="button" class="btn small secondary" data-action="wiz-sp-toggle">Rellenar a mano</button>`}
+        <p class="muted small">${tr`No hace falta tocarlo. Si no lo sabes, déjalo así.`}</p>
+        <button type="button" class="btn small secondary" data-action="wiz-sp-toggle">${tr`Cambiar`}</button>`
+      : `<b>${tr`Aún no tenemos estos datos.`}</b>
+        <p class="muted small">${tr`Ponlos tú si los sabes, o déjalos así: la IA los propondrá cuando pueda.`}</p>
+        <button type="button" class="btn small secondary" data-action="wiz-sp-toggle">${tr`Rellenar a mano`}</button>`}
     </section>
     <button type="button" class="switch-row" role="switch" aria-checked="${wiz.autoWater}" data-action="wiz-set" data-key="autoWater">
-      <span>${ICONS.drip}Riego automático</span><span class="switch" aria-hidden="true"></span>
+      <span>${ICONS.drip}${tr`Riego automático`}</span><span class="switch" aria-hidden="true"></span>
     </button>
-    <h3 class="q">Foto de tu planta <span class="muted small">(opcional)</span></h3>
+    <h3 class="q">${tr`Foto de tu planta`} <span class="muted small">${tr`(opcional)`}</span></h3>
     <div class="photo-pick"><span id="photoPreview">${draftPhoto ? `<img class="thumb" src="${draftPhoto}" alt="" />` : `<span class="thumb placeholder">${ICONS.camera}</span>`}</span>
       <div style="display:grid;gap:8px;min-width:0">
-        <span class="muted small">${draftPhoto && wiz.photoFromId ? "Es la foto con la que la reconociste." : "Para encontrarla de un vistazo en tu lista."}</span>
-        <div class="row" style="gap:8px"><label class="btn small secondary">${draftPhoto ? "Cambiar foto" : "Añadir foto"}<input type="file" id="photoInput" accept="image/*" hidden /></label>${draftPhoto ? `<button type="button" class="btn small secondary" data-action="wiz-photo-remove">Quitar</button>` : ""}</div>
+        <span class="muted small">${draftPhoto && wiz.photoFromId ? tr`Es la foto con la que la reconociste.` : tr`Para encontrarla de un vistazo en tu lista.`}</span>
+        <div class="row" style="gap:8px"><label class="btn small secondary">${draftPhoto ? tr`Cambiar foto` : tr`Añadir foto`}<input type="file" id="photoInput" accept="image/*" hidden /></label>${draftPhoto ? `<button type="button" class="btn small secondary" data-action="wiz-photo-remove">${tr`Quitar`}</button>` : ""}</div>
       </div></div>
     </div></details>
     ${wiz.ai === "done" && wiz.care ? ratingCard({ kind: "care", name: wiz.name, input: { name: wiz.name, place: here().name }, output: wiz.care, caseId: wiz.care.caseId, rerender: renderWizard }) : ""}
     <div class="sheet-actions">${busy
-      ? `<button class="btn block" data-action="wiz-save" disabled aria-busy="true"><span class="spinner" aria-hidden="true"></span> ${wiz.autoAdd ? "Preparando su ficha para añadirla…" : "Esperando a la IA…"}</button>`
-      : `<button class="btn block" data-action="wiz-save">${ICONS.plus}Añadir a mi jardín</button>`}</div>`);
+      ? `<button class="btn block" data-action="wiz-save" disabled aria-busy="true"><span class="spinner" aria-hidden="true"></span> ${wiz.autoAdd ? tr`Preparando su ficha para añadirla…` : tr`Esperando a la IA…`}</button>`
+      : `<button class="btn block" data-action="wiz-save">${ICONS.plus}${tr`Añadir a mi jardín`}</button>`}</div>`);
   if (wiz.newZone) setTimeout(() => $("wizZone")?.focus(), 50);
 }
 
 // What the AI card says while waiting: it advances every couple of seconds.
-const AI_STEPS = ["Identificando la planta", "Calculando el riego por estación", "Revisando el abonado", "Escribiendo consejos"];
+const AI_STEPS = [tr`Identificando la planta`, tr`Calculando el riego por estación`, tr`Revisando el abonado`, tr`Escribiendo consejos`];
 
 // Fills the alta from a care sheet (the AI's, or one that came with a shared plant), keeping what the user touched.
 function applyCareToWizard(current, care) {
@@ -3535,16 +3550,16 @@ function wizSave(auto = false) {
 let codeStatus = null;
 async function saveCode(code) {
   store.set("mj_ai_code", code);
-  if (!code) { codeStatus = { kind: "warn", text: "Escribe o pega el código antes de guardar." }; return render(); }
-  codeStatus = { kind: "", text: "Comprobando…" };
+  if (!code) { codeStatus = { kind: "warn", text: tr`Escribe o pega el código antes de guardar.` }; return render(); }
+  codeStatus = { kind: "", text: tr`Comprobando…` };
   render();
   try {
     const res = await fetch(`${API}/check`, { headers: { "X-Access-Code": code } });
     codeStatus = res.ok
-      ? { kind: "ok", text: "Código correcto. La IA ya puede proponer los cuidados de tus plantas." }
-      : { kind: "warn", text: "Código incorrecto. Revisa que esté completo, sin espacios." };
+      ? { kind: "ok", text: tr`Código correcto. La IA ya puede proponer los cuidados de tus plantas.` }
+      : { kind: "warn", text: tr`Código incorrecto. Revisa que esté completo, sin espacios.` };
   } catch {
-    codeStatus = { kind: "warn", text: "Guardado, pero no se ha podido comprobar: sin conexión." };
+    codeStatus = { kind: "warn", text: tr`Guardado, pero no se ha podido comprobar: sin conexión.` };
   }
   render();
 }
@@ -3633,7 +3648,7 @@ const actions = {
   "dg-save": () => {
     const r = diag?.res;
     if (!r?.causes?.length || diag.saved) return;
-    addLog(diag.id, "note", `Diagnóstico IA: ${r.causes[0].title}${r.causes[0].action ? ` — ${r.causes[0].action}` : ""}`.slice(0, 280));
+    addLog(diag.id, "note", tr`Diagnóstico IA: ${r.causes[0].title}${r.causes[0].action ? ` — ${r.causes[0].action}` : ""}`.slice(0, 280));
     diag.saved = true;
     diagSheet();
   },
@@ -3652,7 +3667,7 @@ const actions = {
   "keep-madrid": (d) => { placeFrom = d.from ?? ""; setLoc({ ...DEFAULT_LOC }); },
   "coords-save": () => {
     const c = parseCoords($("placeCoords").value);
-    if (!c) { const e = $("placeCoordsErr"); e.textContent = "No entiendo esas coordenadas. Escribe latitud y longitud, por ejemplo 36.7213, -4.4214."; e.hidden = false; return; }
+    if (!c) { const e = $("placeCoordsErr"); e.textContent = tr`No entiendo esas coordenadas. Escribe latitud y longitud, por ejemplo 36.7213, -4.4214.`; e.hidden = false; return; }
     setLoc({ name: $("placeCoordName").value.trim().slice(0, 40) || `${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}`, ...c });
   },
   "open-light": (d) => {
@@ -3661,7 +3676,7 @@ const actions = {
       const draft = form ? Object.fromEntries(new FormData(form)) : null;
       sessionStorage.setItem("mj_light", JSON.stringify({ zone: d.zone, draft, loc: state.loc, from: state.tab, plant: d.plantId }));
     } catch {
-      if (form) return toast("Guarda la zona y pulsa Terraza en la barra inferior.");
+      if (form) return toast(tr`Guarda la zona y pulsa Terraza en la barra inferior.`);
     }
     openTerrace();
   },
@@ -3700,9 +3715,17 @@ const actions = {
     installAskFor = null;
     track("add_undo");
     save(); closeSheet(); render();
-    toast(`${plantLabel(p)} quitada`);
+    toast(tr`${plantLabel(p)} quitada`);
   },
   "open-ai": () => aiSheet(),
+  "open-lang": () => langSheet(),
+  "lang-set": async (d) => {
+    if (d.lang === lang()) return closeSheet();
+    localStorage.setItem("mj_lang", d.lang);
+    // The daily reminder is written by the server: it has to know too.
+    if (store.get("mj_push", false)) await withLang(d.lang, () => (isNative ? subscribeApns() : subscribePush())).catch(() => {});
+    location.reload();
+  },
   "ai-accept": () => { store.set("mj_ai_ok", true); store.set("mj_ai_off", false); store.set("mj_ai_asked", true); closeSheet(); render(); },
   "ai-decline": () => { store.set("mj_ai_asked", true); closeSheet(); render(); },
   "ai-toggle": () => { if (aiNeedsOk()) return aiConsentSheet(); store.set("mj_ai_off", !aiOff()); render(); },
@@ -3719,7 +3742,7 @@ const actions = {
   "chat-unfocus": () => { chat.focus = ""; render(); },
   "chat-example": (d, el) => chatSend(el.dataset.q),
   "chat-retry": () => chatSend(null),
-  "chat-new": () => { if (!confirm("¿Empezar un chat nuevo? Este se borra.")) return; chat.messages = []; chat.run += 1; chat.busy = false; chat.error = ""; chat.focus = ""; chatSave(); render(); },
+  "chat-new": () => { if (!confirm(tr`¿Empezar un chat nuevo? Este se borra.`)) return; chat.messages = []; chat.run += 1; chat.busy = false; chat.error = ""; chat.focus = ""; chatSave(); render(); },
   "chat-nophoto": () => { chat.photo = null; chatBar(); },
   "chat-accept": () => { store.set("mj_chat_ok", true); if (isNative) store.set("mj_ai_ok", true); store.set("mj_ai_asked", true); closeSheet(); render(); const next = chat.after; chat.after = null; next?.(); },
   "chat-do": (d) => chatDo(+d.m, +d.i),
@@ -3727,7 +3750,7 @@ const actions = {
   log: (d) => {
     let note = "";
     if (d.type === "note" || d.type === "treat") {
-      note = prompt(d.type === "note" ? "Nota" : "¿Qué tratamiento? (opcional)") ?? null;
+      note = prompt(d.type === "note" ? tr`Nota` : tr`¿Qué tratamiento? (opcional)`) ?? null;
       if (note === null || (d.type === "note" && !note.trim())) return;
     }
     addLog(d.id, d.type, note.trim());
@@ -3773,7 +3796,7 @@ const actions = {
   "task-skip": (d) => {
     const p = plantById(d.id);
     const task = p?.yearTasks?.[+d.i];
-    if (!task || !confirm(`¿Quitar «${task.title}» de ${plantLabel(p)}? No volverá a aparecer (puedes recuperarla en su ficha, en el calendario del año).`)) return;
+    if (!task || !confirm(tr`¿Quitar «${task.title}» de ${plantLabel(p)}? No volverá a aparecer (puedes recuperarla en su ficha, en el calendario del año).`)) return;
     task.off = true;
     p.skippedTasks = [...(p.skippedTasks ?? []), task.title];
     save();
@@ -3799,19 +3822,19 @@ const actions = {
   "email-skip": () => { const m = mail; if (!m) return; store.set("mj_email_skip", true); mail = null; m.resume?.(); },
   "email-join": (d) => joinSheet(d.key),
   "email-link": async (d) => {
-    openSheet(`<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Abriendo tu jardín…</div>`, "email");
+    openSheet(`<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Abriendo tu jardín…`}</div>`, "email");
     try { await emailProven(await mailPost("/email/verify", { token: d.token, key: syncKey() ?? newKey() }), { why: "back" }); }
     catch (err) {
       if (!err.message.startsWith("api:")) { linkSheet(d.token); return toast(NO_NET); }
       openEmail("back");
-      mail.error = "Ese enlace ya no vale: dura 10 minutos y sirve una vez. Pide un código nuevo.";
+      mail.error = tr`Ese enlace ya no vale: dura 10 minutos y sirve una vez. Pide un código nuevo.`;
       mailSheet();
     }
   },
   "open-push": () => pushSheet(),
   "push-on": async () => {
     if (!state.loc) return pushSheet();
-    pushSheet("Activando…");
+    pushSheet(tr`Activando…`);
     try {
       if (isNative) {
         const err = await nativePushOn();
@@ -3825,7 +3848,7 @@ const actions = {
         await subscribeApns();
         store.set("mj_push", true);
         render();
-        pushSheet("Aviso diario activado.");
+        pushSheet(tr`Aviso diario activado.`);
         return;
       }
       if (!syncKey()) {
@@ -3834,25 +3857,25 @@ const actions = {
         await refreshUsageId();
         await pushNow();
       }
-      if ((await Notification.requestPermission()) !== "granted") return pushSheet("Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del móvil, en Notificaciones.");
+      if ((await Notification.requestPermission()) !== "granted") return pushSheet(tr`Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del móvil, en Notificaciones.`);
       await subscribePush();
       store.set("mj_push", true);
       render();
-      pushSheet("Aviso diario activado.");
-    } catch (err) { pushSheet(`No se ha podido activar (${err.message}).`); }
+      pushSheet(tr`Aviso diario activado.`);
+    } catch (err) { pushSheet(tr`No se ha podido activar (${err.message}).`); }
   },
   "push-test": async () => {
-    pushSheet("Enviando…");
+    pushSheet(tr`Enviando…`);
     try {
       if (isNative) {
         const r = await fetch(`${API}/push/apns/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: nativeToken() }) }).then((x) => x.json());
-        pushSheet(r.sent ? "Enviado: debería llegarte en unos segundos." : `No se ha podido enviar${r.error ? ` (${r.error})` : ""}.`);
+        pushSheet(r.sent ? tr`Enviado: debería llegarte en unos segundos.` : tr`No se ha podido enviar${r.error ? ` (${r.error})` : ""}.`);
         return;
       }
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       const r = await fetch(`${API}/push/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub?.endpoint }) }).then((x) => x.json());
-      pushSheet(r.sent ? "Enviado: debería llegarte en unos segundos." : "No se ha podido enviar. Prueba a desactivar y activar el aviso.");
-    } catch { pushSheet("No se ha podido enviar."); }
+      pushSheet(r.sent ? tr`Enviado: debería llegarte en unos segundos.` : tr`No se ha podido enviar. Prueba a desactivar y activar el aviso.`);
+    } catch { pushSheet(tr`No se ha podido enviar.`); }
   },
   "push-off": async () => {
     try {
@@ -3877,25 +3900,25 @@ const actions = {
   "sync-on": async () => {
     activateSync(newKey());
     await refreshUsageId();
-    syncSheet("Activando…");
+    syncSheet(tr`Activando…`);
     await pushNow();
     syncSheet();
   },
   "sync-have-key": () => { mail = null; syncSheet(null, true); },
   "sync-enter-key": () => {
     const key = parseKey($("syncKeyInput")?.value);
-    if (!key) return syncSheet("Esa clave no es válida: son 16 letras y números.", true);
+    if (!key) return syncSheet(tr`Esa clave no es válida: son 16 letras y números.`, true);
     joinVia = "key";
     joinSheet(key);
   },
-  "sync-copy": async () => { await navigator.clipboard?.writeText(formatKey(syncKey())).catch(() => {}); syncSheet("Clave copiada."); },
+  "sync-copy": async () => { await navigator.clipboard?.writeText(formatKey(syncKey())).catch(() => {}); syncSheet(tr`Clave copiada.`); },
   "sync-share": async () => {
     const url = gardenLink(syncKey());
-    if (isNative || navigator.share) await shareAny({ title: "Florvia", text: "Únete a mi jardín en Florvia:", url });
-    else { await navigator.clipboard?.writeText(url).catch(() => {}); syncSheet("Enlace copiado."); }
+    if (isNative || navigator.share) await shareAny({ title: "Florvia", text: tr`Únete a mi jardín en Florvia:`, url });
+    else { await navigator.clipboard?.writeText(url).catch(() => {}); syncSheet(tr`Enlace copiado.`); }
   },
   "sync-off": async () => {
-    if (!confirm("¿Dejar de sincronizar en este móvil? Tus plantas se quedan aquí, pero los cambios ya no llegarán a los otros móviles.")) return;
+    if (!confirm(tr`¿Dejar de sincronizar en este móvil? Tus plantas se quedan aquí, pero los cambios ya no llegarán a los otros móviles.`)) return;
     await detachTerrace();
     localStorage.removeItem("mj_sync");
     refreshUsageId();
@@ -3929,12 +3952,12 @@ const actions = {
     if (!byEmail?.resume) closeSheet(); // with a plant waiting, its sheet opens next
     render();
     pushNow();
-    if (byEmail) { const n = state.data.plants.length; emailDone(byEmail, n ? `Aquí tienes tu jardín: ${n === 1 ? "1 planta" : `${n} plantas`}` : "Email guardado"); }
+    if (byEmail) { const n = state.data.plants.length; emailDone(byEmail, n ? tr`Aquí tienes tu jardín: ${n === 1 ? tr`1 planta` : tr`${n} plantas`}` : tr`Email guardado`); }
   },
-  "add-menu": () => openSheet(`<div class="sheet-head"><h2>Añadir</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>
-    <button type="button" class="menu-row" data-action="new-plant"><span class="menu-ic add">${ICONS.plus}</span><span><b>Añadir planta</b><small>Guardarla en tu jardín</small></span></button>
-    <button type="button" class="menu-row" data-action="explore-open"><span class="menu-ic explore">${ICONS.search}</span><span><b>Explorar una planta</b><small>Ver si encaja, sin añadirla</small></span></button>
-    <button type="button" class="menu-row" data-action="suggest-open"><span class="menu-ic suggest">${ICONS.sparkle}</span><span><b>Qué planto aquí</b><small>Ideas de plantas para un sitio</small></span></button>`),
+  "add-menu": () => openSheet(`<div class="sheet-head"><h2>${tr`Añadir`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
+    <button type="button" class="menu-row" data-action="new-plant"><span class="menu-ic add">${ICONS.plus}</span><span><b>${tr`Añadir planta`}</b><small>${tr`Guardarla en tu jardín`}</small></span></button>
+    <button type="button" class="menu-row" data-action="explore-open"><span class="menu-ic explore">${ICONS.search}</span><span><b>${tr`Explorar una planta`}</b><small>${tr`Ver si encaja, sin añadirla`}</small></span></button>
+    <button type="button" class="menu-row" data-action="suggest-open"><span class="menu-ic suggest">${ICONS.sparkle}</span><span><b>${tr`Qué planto aquí`}</b><small>${tr`Ideas de plantas para un sitio`}</small></span></button>`),
   "explore-open": () => { explore = { state: "idle" }; exploreSheet(); },
   "explore-again": () => { explore = { state: "idle" }; exploreSheet(); },
   "explore-recent": (d) => { const r = d.w !== undefined ? wishlist()[+d.w] : recentExplore()[+d.i]; if (r) exploreLookup(r.query, r.name); },
@@ -3951,10 +3974,10 @@ const actions = {
   "explore-pick": (d) => { const c = explore?.candidates?.[+d.i]; if (c) exploreLookup(altQuery(c), c.commonName, explore.photo); },
   "delete-server": async () => {
     // What was paid for is kept on purpose (Privacidad): it isn't lost, but it is tied to the garden key, which this phone forgets.
-    const paid = !me?.paid ? "" : isNative && me.paid.source === "apple" ? "\n\nTu plan Premium no se cancela ni se borra. Para volver a usarlo en este iPhone: Ajustes → Florvia Premium → Restaurar compras."
-      : `\n\nTu plan Premium no se cancela ni se borra, pero va unido a la clave de tu jardín. Apúntala antes para poder recuperarlo: ${formatKey(syncKey() ?? "")}`;
-    if (!confirm(`Se borrará de nuestro servidor tu email, tu jardín y terraza sincronizados, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
-    toast("Borrando…");
+    const paid = !me?.paid ? "" : isNative && me.paid.source === "apple" ? `\n\n${tr`Tu plan Premium no se cancela ni se borra. Para volver a usarlo en este iPhone: Ajustes → Florvia Premium → Restaurar compras.`}`
+      : `\n\n${tr`Tu plan Premium no se cancela ni se borra, pero va unido a la clave de tu jardín. Apúntala antes para poder recuperarlo: ${formatKey(syncKey() ?? "")}`}`;
+    if (!confirm(tr`Se borrará de nuestro servidor tu email, tu jardín y terraza sincronizados, el aviso diario y los enlaces que has compartido. Tus plantas siguen en este móvil. Otros móviles que usen la misma clave dejarán de sincronizar.${paid}\n\n¿Borrar?`)) return;
+    toast(tr`Borrando…`);
     const calls = [fetch(`${API}/usage/delete`, { method: "POST", headers: aiHeaders() })]; // the usage counts tied to this phone and garden
     const key = syncKey();
     if (key) calls.push(fetch(`${API}/garden/${key}`, { method: "DELETE" }));
@@ -3967,7 +3990,7 @@ const actions = {
     } catch {}
     for (const sh of store.get("mj_shares", [])) calls.push(fetch(`${API}/share/${sh.id}`, { method: "DELETE" }));
     const results = await Promise.allSettled(calls);
-    if (results.some((r) => r.status === "rejected" || !r.value.ok)) return toast("No se ha podido borrar todo. Prueba otra vez.");
+    if (results.some((r) => r.status === "rejected" || !r.value.ok)) return toast(tr`No se ha podido borrar todo. Prueba otra vez.`);
     await detachTerrace();
     for (const k of ["mj_sync", "mj_shares", "mj_buy_key", "mj_email", "mj_email_later", "mj_email_skip", "mj_move"]) localStorage.removeItem(k);
     store.set("mj_device", crypto.randomUUID()); // a new anonymous id from the next time the app opens
@@ -3976,7 +3999,7 @@ const actions = {
     clearTimeout(pushTimer);
     refreshUsageId();
     render();
-    toast("Datos borrados del servidor");
+    toast(tr`Datos borrados del servidor`);
   },
   "open-share": () => { gardenShare = null; shareGardenSheet(); },
   "share-garden-create": async () => {
@@ -3988,14 +4011,14 @@ const actions = {
       shareGardenSheet();
     } catch (err) { shareGardenSheet(shareErrorText(err)); }
   },
-  "share-garden-copy": async () => { await navigator.clipboard?.writeText(gardenShare.link).catch(() => {}); toast("Enlace copiado"); },
-  "share-garden-send": () => shareOut(gardenShare.link, "Mira mi jardín en Florvia"),
+  "share-garden-copy": async () => { await navigator.clipboard?.writeText(gardenShare.link).catch(() => {}); toast(tr`Enlace copiado`); },
+  "share-garden-send": () => shareOut(gardenShare.link, tr`Mira mi jardín en Florvia`),
   "view-plant": (d) => viewPlantSheet(+d.i),
   "view-back": () => viewGardenSheet(),
   "plant-share": async (d) => {
     const p = plantById(d.id);
     if (!p) return;
-    toast("Preparando el enlace…");
+    toast(tr`Preparando el enlace…`);
     try {
       // The care sheet of this plant, as a fixed copy. Notes only if they are the AI's; history, nickname and exact location stay on the phone.
       const care = {
@@ -4007,16 +4030,16 @@ const actions = {
       };
       const calendar = (p.yearTasks ?? []).length ? { tasks: p.yearTasks.filter((t) => !t.off), risks: p.risks ?? [] } : null;
       const { id } = await createShare({ kind: "plant", care, calendar, refPhoto: p.refPhoto ?? null, photo: p.photo ?? null, place: here().name });
-      await shareOut(shareLink("planta", id), `Mira mi ${p.name} en Florvia`);
+      await shareOut(shareLink(tr`planta`, id), tr`Mira mi ${p.name} en Florvia`);
     } catch (err) { toast(shareErrorText(err)); }
   },
   "explore-share": async () => {
     const e = explore;
     if (!e?.care) return;
-    toast("Preparando el enlace…");
+    toast(tr`Preparando el enlace…`);
     try {
       const { id } = await createShare({ kind: "plant", care: e.care, calendar: e.calendar ?? null, refPhoto: e.refPhoto ?? null, photo: e.photo ?? null, place: e.shared?.place ?? here().name });
-      await shareOut(shareLink("planta", id), `Mira esta planta: ${e.care.commonName || e.name}`);
+      await shareOut(shareLink(tr`planta`, id), tr`Mira esta planta: ${e.care.commonName || e.name}`);
     } catch (err) { toast(shareErrorText(err)); }
   },
   "explore-add": () => {
@@ -4054,7 +4077,7 @@ const actions = {
   },
   "del-plant": (d) => {
     const p = plantById(d.id);
-    if (!confirm(`¿Eliminar «${plantLabel(p)}» y todo su historial?`)) return;
+    if (!confirm(tr`¿Eliminar «${plantLabel(p)}» y todo su historial?`)) return;
     formDirty = false;
     state.data.plants = state.data.plants.filter((x) => x.id !== d.id);
     state.data.log = state.data.log.filter((e) => e.plantId !== d.id);
@@ -4062,10 +4085,10 @@ const actions = {
   },
   locate: (d) => {
     if (d.from !== undefined) placeFrom = d.from; // the button inside «Ubicación» keeps where it came from
-    if (!navigator.geolocation) return alert("Este navegador no permite obtener la ubicación.");
+    if (!navigator.geolocation) return alert(tr`Este navegador no permite obtener la ubicación.`);
     navigator.geolocation.getCurrentPosition(
-      (pos) => setLoc({ name: "Mi ubicación", lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2) }),
-      () => alert("No se ha podido obtener tu ubicación. Busca tu ciudad."),
+      (pos) => setLoc({ name: tr`Mi ubicación`, lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2) }),
+      () => alert(tr`No se ha podido obtener tu ubicación. Busca tu ciudad.`),
       { timeout: 10000, maximumAge: 3600000 },
     );
   },
@@ -4145,7 +4168,7 @@ document.addEventListener("change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     chat.photo = await shrinkPhoto(file).catch(() => null);
-    if (!chat.photo) toast("No se ha podido abrir esa foto");
+    if (!chat.photo) toast(tr`No se ha podido abrir esa foto`);
     return chatBar();
   }
   if (e.target.id === "firstPhotoInput" && e.target.files[0]) {
@@ -4180,10 +4203,10 @@ document.addEventListener("change", async (e) => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
       if (!Array.isArray(data.plants) || !Array.isArray(data.log)) throw new Error("formato");
-      if (!confirm(`Importar ${data.plants.length} plantas? Sustituye lo que hay ahora en este dispositivo.`)) return;
+      if (!confirm(tr`Importar ${data.plants.length} plantas? Sustituye lo que hay ahora en este dispositivo.`)) return;
       data.plants.forEach(scrubPlant);
       state.data = data; save(); render();
-    } catch { alert("Ese archivo no es una copia de Florvia."); }
+    } catch { alert(tr`Ese archivo no es una copia de Florvia.`); }
     e.target.value = "";
   }
 });
@@ -4308,7 +4331,7 @@ refreshUsageId();
   const hash = new URLSearchParams(location.hash.slice(1));
   const linked = parseKey(hash.get("jardin"));
   const entry = /^[a-f0-9]{48}$/.test(hash.get("entrar") ?? "") ? hash.get("entrar") : ""; // the link in the email with the code
-  const sharedId = hash.get("ver") ?? hash.get("planta");
+  const sharedId = hash.get("ver") ?? hash.get(tr`planta`);
   const caseLink = /^[A-Za-z0-9]{6,20}$/.test(hash.get("caso") ?? "") ? hash.get("caso") : "";
   const demoSlug = /^[a-z0-9-]{2,30}$/.test(hash.get("ejemplo") ?? "") ? hash.get("ejemplo") : "";
   const addName = hash.get("anadir");
@@ -4408,7 +4431,7 @@ function backFromLight() {
       const next = [desc.value.trim(), context.summary].filter(Boolean).join("\n");
       if (!desc.value.includes(context.summary)) {
         if (next.length <= desc.maxLength) desc.value = next;
-        else note.textContent += " No cabe en la descripción. Acórtala para añadir el resultado.";
+        else note.textContent += ` ${tr`No cabe en la descripción. Acórtala para añadir el resultado.`}`;
       }
     }
   }
