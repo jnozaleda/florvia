@@ -143,13 +143,26 @@ await test("tope 0 o sin definir: Claude apagado", async () => {
   delete env.CLAUDE_DAILY_LIMIT; await call("/identify");
   assert.equal(sent.length, 0);
 });
-for (const [why, status, msg] of [["sin saldo", 400, "Your credit balance is too low to access the Anthropic API."], ["límite de gasto", 400, "You have reached your specified API usage limits."], ["clave mala", 401, "invalid x-api-key"]])
-  await test(`${why}: responde Gemini y Noza recibe un solo aviso`, async () => {
+const REASONS = [
+  ["sin saldo", 400, "Your credit balance is too low to access the Anthropic API.", "sin saldo o problema de pago"],
+  ["problema de pago", 402, "billing problem", "sin saldo o problema de pago"],
+  ["límite de gasto", 400, "You have reached your specified API usage limits.", "límite de gasto alcanzado"],
+  ["clave mala", 401, "invalid x-api-key", "clave no válida"],
+  ["petición no permitida", 403, "Request not allowed", "petición no permitida"],
+  ["demasiadas consultas", 429, "rate limit", "demasiadas consultas"],
+];
+for (const [why, status, msg, title] of REASONS)
+  await test(`${why}: responde Gemini y Noza recibe un solo aviso con el motivo`, async () => {
     claude = () => apiError(status, msg);
     assert.equal((await call("/identify")).status, 200);
     assert.equal((await call("/care")).status, 200);
-    assert.deepEqual(subjects(), ["Florvia · Claude no responde: saldo, límite o clave"]);
+    assert.deepEqual(subjects(), [`Florvia · Claude no ha respondido: ${title}`]);
   });
+await test("un rechazo sin explicar no tapa una falta de saldo del mismo día", async () => {
+  claude = () => apiError(403, "Request not allowed"); await call("/identify");
+  claude = () => apiError(400, "Your credit balance is too low"); await call("/identify");
+  assert.deepEqual(subjects(), ["petición no permitida", "sin saldo o problema de pago"].map((t) => `Florvia · Claude no ha respondido: ${t}`));
+});
 await test("un error 400 cualquiera no se confunde con falta de saldo", async () => {
   claude = () => apiError(400, "messages: invalid");
   assert.equal((await call("/identify")).status, 200);

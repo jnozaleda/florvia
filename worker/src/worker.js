@@ -348,7 +348,7 @@ async function askAI(env, messages, schema, name) {
     const usage = {};
     try { return { from: p, out: await providers[kind](env, messages, schema, name, model || undefined, usage), usage, quotaHit }; } catch (err) {
       console.error("provider failed", p, err?.message);
-      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(p);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: p, err });
       last = err;
     }
   }
@@ -936,16 +936,40 @@ async function alertOnce(env, ctx, kind, subject, text) {
   if (ctx) ctx.waitUntil(job); else await job;
 }
 const QUOTA_HELP = "Revisa el saldo y la clave en platform.claude.com (Claude), y la cuota en Google AI Studio (Gemini) y en el panel de Cloudflare (Workers AI).";
+// Why Claude said no, in words for the alert: only what the error itself says. A 403 doesn't give its reason, so the alert says so instead of guessing.
+function claudeReason(err) {
+  const raw = String(err?.message ?? "");
+  const status = Number(raw.match(/^claude (\d{3})\b/)?.[1]) || 0;
+  let said = raw.replace(/^claude \d{3}: /, "");
+  try { said = JSON.parse(said).error?.message ?? said; } catch { /* not JSON: as it came */ }
+  said = String(said).replace(/\s+/g, " ").trim().slice(0, 200);
+  const [id, title, text] = status === 402 || /credit balance/i.test(said) ? ["credit", "sin saldo o problema de pago", "Claude dice que falta saldo o que hay un problema con el pago. Se arregla en platform.claude.com, en la parte de facturación."]
+    : status === 400 && /usage limits/i.test(said) ? ["spend", "límite de gasto alcanzado", "Se ha llegado al límite de gasto puesto en la cuenta de Claude. Se cambia en platform.claude.com."]
+    : status === 401 ? ["key", "clave no válida", "Claude no acepta la clave de Florvia. Revísala en platform.claude.com."]
+    : status === 403 ? ["denied", "petición no permitida", "Claude ha rechazado la consulta y el error no aclara el motivo. Puede ser, por ejemplo, un permiso de la clave o que la persona se conecte desde un país donde Claude no está disponible."]
+    : status === 429 ? ["rate", "demasiadas consultas", "Claude ha recibido más consultas de las que admite ahora mismo. Suele pasarse solo."]
+    : ["other", "error de cuota o de cuenta", "Claude ha rechazado la consulta."];
+  return { id, title, text: `${text}\nRespuesta de Claude: ${status || ""} «${said}».` };
+}
 // Every provider failed: record why, alert if it was the quota, and answer with the right error (503 quota / 502 anything else).
 function aiFail(env, ctx, request, kind, err, headers, quotaHit = err?.quotaHit ?? []) {
   const quota = quotaHit.length > 0 || isQuotaError(err);
   recordAi(env, ctx, quota ? "quota" : "error", 0, request, kind);
-  if (quota) ctx.waitUntil(alertOnce(env, null, "quota-all", "Florvia · La IA no responde: cuota agotada", `Ningún modelo de IA ha podido responder por falta de cuota (última consulta: ${kind}).\nLas personas ven «La IA está saturada o ha llegado a su límite por hoy».\n${QUOTA_HELP}\nAviso único por día.`));
+  const claude = quotaHit.find((h) => h.model.startsWith("claude"));
+  const why = claude && claudeReason(claude.err);
+  if (quota) ctx.waitUntil(alertOnce(env, null, "quota-all", why ? "Florvia · La IA no responde" : "Florvia · La IA no responde: cuota agotada", `Ningún modelo de IA ha podido responder${why ? "" : " por falta de cuota"} (última consulta: ${kind}).\nLas personas ven «La IA está saturada o ha llegado a su límite por hoy».\n${why ? `Claude, ${why.title}: ${why.text}\n` : ""}${QUOTA_HELP}\nAviso único por día.`));
   return quota ? json({ error: "quota" }, 503, headers) : json({ error: "ai" }, 502, headers);
 }
-// A call worked, but only after a model ran out of quota: the next one in the list answered (maybe worse, or without photos).
+// A call worked, but only after a model said no because of its quota or its account: the next one in the list answered (maybe worse, or without photos).
+// Claude's alerts are once per reason and day, so an unexplained rejection doesn't hide a real lack of credit later that day.
 function noteQuota(env, ctx, quotaHit = []) {
-  for (const model of quotaHit) ctx.waitUntil(alertOnce(env, null, `quota-model:${model}`, model.startsWith("claude") ? "Florvia · Claude no responde: saldo, límite o clave" : "Florvia · Un modelo de IA ha agotado su cuota", `El modelo ${model} ha dado error de ${model.startsWith("claude") ? "saldo, límite o clave" : "cuota"}. La app sigue funcionando con el siguiente de la lista, que puede dar peores resultados o no admitir fotos.\n${QUOTA_HELP}\nAviso único por modelo y día.`));
+  const next = "La app sigue funcionando con el siguiente de la lista, que puede dar peores resultados o no admitir fotos.";
+  for (const { model, err } of quotaHit) {
+    const why = model.startsWith("claude") ? claudeReason(err) : null;
+    ctx.waitUntil(why
+      ? alertOnce(env, null, `quota-model:${model}:${why.id}`, `Florvia · Claude no ha respondido: ${why.title}`, `${why.text}\n${next}\nAviso único por motivo y día.`)
+      : alertOnce(env, null, `quota-model:${model}`, "Florvia · Un modelo de IA ha agotado su cuota", `El modelo ${model} ha dado error de cuota. ${next}\n${QUOTA_HELP}\nAviso único por modelo y día.`));
+  }
 }
 // «What is asked for»: anonymous counts of plants, symptoms and preferences (table topics). Called with ctx so it never slows an answer.
 const TOPIC_KINDS = ["web_search", "web_miss", "care", "explore", "identify", "added", "diagnose", "symptom", "place", "suggest_pref", "suggest_pick"];
@@ -2605,7 +2629,7 @@ async function handleIdentify(request, env, headers, ctx) {
     } catch (err) {
       console.error("identify failed", spec, err?.message);
       lastErr = err;
-      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
   }
   return aiFail(env, ctx, request, "identify", lastErr, headers, quotaHit);
@@ -2724,7 +2748,7 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
     } catch (err) {
       console.error("diagnose failed", spec, err?.message);
       lastErr = err;
-      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
   }
   return aiFail(env, ctx, request, "diagnose", lastErr, headers, quotaHit);
@@ -2763,7 +2787,7 @@ async function handleChat(request, env, headers, ctx) {
     } catch (err) {
       console.error("chat failed", spec, err?.message);
       lastErr = err;
-      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push(spec);
+      if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
   }
   await returnMessage(env, access);
