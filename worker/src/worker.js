@@ -9,7 +9,7 @@ import { chatAccess, chatUsed, takeMessage, returnMessage, readChat, chatPrompt,
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
 import { tr, withLang } from "../../app/i18n.js";
-import { langOf, IN_ENGLISH, answerIn, textsOf, putTexts, translateSchema, translateMessages, readTranslation } from "./lang.js";
+import { langOf, IN_ENGLISH, answerIn, textsOf, putTexts, translators, translateSchema, translateMessages, readTranslation } from "./lang.js";
 import { normName, speciesKey, canonicalKey, synonymSources, seedAlias } from "./species.js";
 import { REFERENCE, REFERENCE_VERSION, REFERENCE_META } from "./reference-context.js";
 import { GROUPS, GROUP_BY_SPECIES, GROUP_BY_NAME, KNOWLEDGE_VERSION } from "./knowledge.js";
@@ -851,8 +851,7 @@ async function inLanguage(handler, kind, request, env, headers, ctx) {
   let english = await env.CACHE.get(key, "json");
   if (!english) {
     if (!(await takeQuota(request, env, ctx))) { recordAi(env, ctx, "limit", 0, request, "translate"); return json({ error: "limit" }, 429, headers); }
-    const first = (p) => (p.startsWith("gemini") ? 0 : p.startsWith("claude") ? 1 : 2);
-    const light = Object.create(env, { PROVIDER: { value: chain(env).sort((a, b) => first(a) - first(b)).join(",") } });
+    const light = Object.create(env, { PROVIDER: { value: translators(chain(env)).join(",") } });
     const t0 = Date.now();
     try {
       const { out, usage, quotaHit } = await askAI(light, translateMessages(texts, sheet.species), translateSchema(texts.length), "traduccion");

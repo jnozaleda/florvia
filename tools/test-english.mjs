@@ -24,7 +24,7 @@ const env = {
   DB: { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((s) => s.run())) },
   CACHE: { get: async (k, t) => { const v = kv.get(k) ?? null; return v && t === "json" ? JSON.parse(v) : v; }, put: async (k, v) => void kv.set(k, v), delete: async (k) => void kv.delete(k), list: async () => ({ keys: [], list_complete: true }) },
   AI: { run: async () => { throw new Error("not expected"); } }, MODEL: "test", ACCESS_CODE: "c", REQUIRE_CODE: "off", ALLOWED_ORIGINS: "https://florvia.app",
-  PROVIDER: "claude:claude-sonnet-5-6,gemini:m1", ANTHROPIC_API_KEY: "k", CLAUDE_DAILY_LIMIT: "50", CLAUDE_EFFORT: "low", GEMINI_API_KEY: "k", GEMINI_MODEL: "m1",
+  PROVIDER: "claude:claude-sonnet-5-6,gemini:m1,gemini:m1-lite", ANTHROPIC_API_KEY: "k", CLAUDE_DAILY_LIMIT: "50", CLAUDE_EFFORT: "low", GEMINI_API_KEY: "k", GEMINI_MODEL: "m1",
   DAILY_LIMIT: "1000", IP_DAILY_LIMIT: "1000", RESEND_API_KEY: "re_test", EMAIL_MODE: "required",
 };
 const pending = [];
@@ -61,7 +61,7 @@ globalThis.fetch = async (url, init) => {
     return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 1, output_tokens: 1 } });
   }
   if (u.includes("generativelanguage.googleapis.com")) {
-    const out = answer(`${flat(body.systemInstruction ?? "")}\n${flat(body.contents)}`); asked.at(-1).by = "gemini";
+    const out = answer(`${flat(body.systemInstruction ?? "")}\n${flat(body.contents)}`); asked.at(-1).by = u.includes("m1-lite") ? "lite" : "gemini";
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }], usageMetadata: {} });
   }
   if (u === "https://api.resend.com/emails") { mails.push(body); return Response.json({ id: "x" }); }
@@ -76,11 +76,11 @@ const call = async (p, extra = {}, body = BODIES[p]) => {
 let failed = 0;
 async function test(name, fn) { try { await fn(); console.log("ok   ", name); } catch (e) { failed++; console.log("FAIL ", name, "\n     ", e.message); } }
 
-await test("care sheet: written in Spanish, translated by Gemini, fixed values untouched", async () => {
+await test("care sheet: written in Spanish, translated by Flash-Lite, fixed values untouched", async () => {
   const { status, body } = await call("/care", { lang: "en" });
   assert.equal(status, 200);
   assert.equal(asked.length, 2);
-  assert.deepEqual(asked.map((a) => [a.isTranslation, a.by]), [[false, "claude"], [true, "gemini"]]);
+  assert.deepEqual(asked.map((a) => [a.isTranslation, a.by]), [[false, "claude"], [true, "lite"]]);
   assert.equal(body.commonName, "EN Limonero"); assert.equal(body.species, "Citrus limon"); assert.equal(body.notes, "EN Nota.");
   assert.equal(body.tips.summer, "EN Consejo."); assert.equal(body.feedTypes.spring, "EN Cítricos"); assert.deepEqual(body.buyTips, ["EN Hojas verdes."]);
   assert.deepEqual(body.alternatives, [{ commonName: "EN Naranjo", species: "Citrus sinensis" }]);
