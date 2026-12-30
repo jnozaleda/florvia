@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230t";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230t";
+import { setSky } from "./sky.js?v=20261230u";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230u";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230t";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230t";
-import { buildICS } from "./calendar.js?v=20261230t";
-import { scrubPlant } from "./clean.js?v=20261230t";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230t";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230t";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230t";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230u";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230u";
+import { buildICS } from "./calendar.js?v=20261230u";
+import { scrubPlant } from "./clean.js?v=20261230u";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230u";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230u";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230u";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -1219,7 +1219,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230t";
+      sc.src = "vendor/qrcode.min.js?v=20261230u";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -2364,12 +2364,12 @@ function plantSheet(id) {
       ${now?.button ? `<button type="button" class="btn block now-btn ${now.button}" data-action="log" data-type="water" data-id="${p.id}" data-reopen="1">${now.button === "water" ? ICONS.droplet : ""}${tr`He regado`}</button>` : ""}
       ${now?.kind === "done" ? `<button type="button" class="link-btn" data-action="del-log" data-log="${wateredToday.id}" data-id="${p.id}">${tr`Deshacer`}</button>` : ""}
       ${feedLine}
-      <button type="button" class="btn block secondary now-other" data-action="pf-tab" data-tab="log">${ICONS.notes}${tr`Apuntar otra cosa`}</button>
+      <button type="button" class="link-btn now-other" data-action="pf-tab" data-tab="log">${tr`Apuntar otra cosa`}</button>
     </section>
+    <button type="button" class="card ask-diag" data-action="diag-open" data-id="${p.id}" ${aiOff() ? "disabled" : ""}><span class="ic" aria-hidden="true">${ICONS.camera}</span><span class="body"><b>${tr`¿Le pasa algo?`}</b><span class="muted small">${aiOff() ? tr`La IA está apagada en este móvil (Ajustes → Asistente IA).` : tr`Hazle una foto o cuéntame qué ves`}</span></span>${aiOff() ? "" : `<span class="ask-go">${tr`Consultar`}</span>`}</button>
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
     ${month ? `<section class="card month"><div class="sec">${tr`Este mes · ${month.name}`} <span class="meta">${month.count}</span></div><div class="pf-body ${plantUi.monthAll ? "all" : ""}">${month.rows.slice(0, plantUi.monthAll ? 99 : 2).join("")}${month.rows.length > 2 ? `<button type="button" class="link-btn" data-action="pf-month">${plantUi.monthAll ? tr`Ver menos` : month.rows.length === 3 ? tr`Ver una más` : tr`Ver las ${month.rows.length - 2} restantes`}</button>` : ""}</div></section>` : calendarPending.has(p.id) ? `<section class="card"><div class="sec">${tr`Este mes`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario del año…`}</div></section>` : ""}
-    ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>${tr`Pregunta por ${esc(plantLabel(p))}`}</b><span class="muted small">${tr`Abre el chat con esta planta`}</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
-    <button type="button" class="card ask-diag" data-action="diag-open" data-id="${p.id}" ${aiOff() ? "disabled" : ""}><span class="ic" aria-hidden="true">✦</span><span class="body"><b>${tr`¿Le pasa algo?`}</b><span class="muted small">${aiOff() ? tr`La IA está apagada en este móvil (Ajustes → Asistente IA).` : tr`Cuéntame qué ves, o hazle una foto`}</span></span><span class="chev">${ICONS.chevron}</span></button>`;
+    ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>${tr`Pregunta por ${esc(plantLabel(p))}`}</b><span class="muted small">${tr`Abre el chat con esta planta`}</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}`;
 
   const careTab = () => `
     <section class="card">${p.seasons ? `<div class="sec">${tr`Riego y abono por estación`}</div><div class="season-read"><span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>${seasonReadCells(p.seasons, season, (k) => isAiValue(p, k))}</div>${nextLine}` : `<p class="muted">${tr`Todavía no tiene sus cuidados por estación.`}</p>`}

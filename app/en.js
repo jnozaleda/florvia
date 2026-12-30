@@ -1201,7 +1201,6 @@ export const EN = {
   "Apuntar otra cosa": "Log something else",
   "Este mes · {0}": "This month · {0}",
   "¿Le pasa algo?": "Something wrong?",
-  "Cuéntame qué ves, o hazle una foto": "Tell me what you see, or take a photo",
   "Todavía no tiene sus cuidados por estación.": "It doesn’t have its care by season yet.",
   "Tareas del año": "Jobs through the year",
   "Cambiar los cuidados": "Change its care",
@@ -1253,4 +1252,6 @@ export const EN = {
   "Colócala en el mapa y sabrás el sol que recibe.": "Place it on the map to know the sun it gets.",
   "Colocarla": "Place it",
   "Ver una más": "See one more",
+  "Hazle una foto o cuéntame qué ves": "Take a photo or tell me what you see",
+  "Consultar": "Ask",
 };
