@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230r";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230r";
+import { setSky } from "./sky.js?v=20261230s";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230s";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230r";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230r";
-import { buildICS } from "./calendar.js?v=20261230r";
-import { scrubPlant } from "./clean.js?v=20261230r";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230r";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230r";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230r";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230s";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230s";
+import { buildICS } from "./calendar.js?v=20261230s";
+import { scrubPlant } from "./clean.js?v=20261230s";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230s";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230s";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230s";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -884,10 +884,11 @@ function zoneView(zone) {
   const lat = here().lat, change = nextSeasonStart(today, lat);
   const seasonLine = list.some(hasSeasonalCare)
     ? `<p class="season-line">${ICONS[SEASON_ICON[seasonOf(today, lat)]]}<span>${tr`Riegos de ${SEASON_LABEL[seasonOf(today, lat)].toLowerCase()}. El ${fmtDate(change, { day: "numeric", month: "long" })}, los de ${SEASON_LABEL[seasonOf(change, lat)].toLowerCase()}.`}</span></p>` : "";
-  // Two different questions, one next to the other: the place of a plant you have, and which new one to get.
+  // Three different things, together: save a plant here, say where on the map each one is, and which new one to get.
   const addRow = (action, icon, label, sub) => `<button type="button" class="l-row" data-action="${action}" data-zone="${esc(zone)}"><span class="l-ico soft">${ICONS[icon]}</span><span class="l-label">${label}<small>${sub}</small></span><span class="chev">${ICONS.chevron}</span></button>`;
-  const addRows = (hasMap(zone) ? addRow("place-plants", "pin", tr`Colocar una planta que ya tienes`, placed ? tr`${placed} de ${list.length} tienen su sitio en el mapa` : tr`Elige su sitio y sabrás el sol que recibe`) : "")
-    + addRow("suggest-open", "sprout", tr`Buscar una planta nueva`, zone ? tr`Ideas para el sol y el clima de esta zona` : tr`Ideas para tu clima`);
+  const addRows = addRow("new-plant", "plus", zone ? tr`Añadir una planta aquí` : tr`Añadir una planta`, tr`Guárdala en tu jardín con sus cuidados`)
+    + (hasMap(zone) && list.length ? addRow("place-plants", "pin", tr`Colocar las plantas en el mapa`, placed ? tr`${placed} de ${list.length} tienen ya su sitio` : tr`Elige su sitio y sabrás el sol que recibe`) : "")
+    + addRow("suggest-open", "sprout", tr`Ideas de plantas nuevas`, zone ? tr`Para el sol y el clima de aquí` : tr`Para tu clima`);
   const map = hasMap(zone) ? `<section class="card map-card"><button type="button" class="map-shot" data-action="open-light" aria-label="${tr`Abrir el mapa`}">${mapPicture()}<span class="map-tag">${tr`Mapa`}</span></button>
       ${addRows}
       ${clash ? `<div class="sun-clash"><span class="muted small">${tr`El mapa mide unas ${clash.hours} h de sol al día de media: ${SUN_LABEL[clash.sun].toLowerCase()}. Tú pusiste ${SUN_LABEL[zoneSun()[zone]].toLowerCase()}.`}</span><button type="button" class="btn small secondary" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${clash.sun}">${tr`Usar lo medido`}</button></div>` : ""}</section>` : "";
@@ -1218,7 +1219,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230r";
+      sc.src = "vendor/qrcode.min.js?v=20261230s";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -3212,10 +3213,12 @@ const blankWizard = () => ({
   autoWater: false,
   ...(state.tab === "plants" && state.zone ? { zone: state.zone } : {}),
 });
-function newPlantWizard() {
+// `zone`: opened from that zone, so it says which one instead of asking.
+function newPlantWizard(zone) {
   if (plantLimitHit()) return premiumSheet("plants");
   draftPhoto = null;
   wiz = blankWizard();
+  if (zone) Object.assign(wiz, { zone, zoneFixed: true });
   track("add_start");
   renderWizard();
 }
@@ -3546,6 +3549,7 @@ function renderWizard() {
     openSheet(`
       ${head(`<button class="btn small secondary" data-action="close">${tr`Cancelar`}</button>`)}
       <form id="wizName" class="sheet-in" style="padding:0">
+        ${wiz.zoneFixed ? `<p class="n-tip sg-known">${ICONS.pin}<span><b>${tr`Para ${esc(wiz.zone)}`}</b></span></p>` : ""}
         <h3 class="q">${tr`¿Qué planta es?`}</h3>
         <input name="name" class="big-input" required placeholder="${tr`Olivo, limonero, geranio…`}" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value="${esc(wiz.name)}" />
         <p class="muted">${hasCode ? `<span class="ai-mark">✦</span> ${tr`Con el nombre, la IA propondrá sus cuidados por estación para tu zona.`}` : (aiOff() ? tr`La IA está apagada: rellena los cuidados a mano.` : tr`Activa el asistente IA en Ajustes para que proponga los cuidados.`)}</p>
@@ -3596,12 +3600,12 @@ function renderWizard() {
       </div>` : ""}
     </section>
     <section class="card wiz-place"><div class="sec">${tr`Su sitio`} <span class="meta">${store.get("mj_last_place", null) ? tr`como la última que añadiste` : tr`lo puedes cambiar después`}</span></div>
-    <h3 class="q">${tr`¿Dónde está?`}</h3>
+    ${wiz.zoneFixed ? `<p class="n-tip sg-known">${ICONS.pin}<span><b>${tr`En ${esc(wiz.zone)}`}</b> <button type="button" class="link-btn" data-action="wiz-zone-change">${tr`Cambiar`}</button></span></p>` : `<h3 class="q">${tr`¿Dónde está?`}</h3>
     <div class="chips">
       ${zones.map((z) => `<button type="button" class="chip ${!wiz.newZone && wiz.zone === z ? "on" : ""}" data-action="wiz-zone" data-zone="${esc(z)}">${esc(z)}</button>`).join("")}
       <button type="button" class="chip ${wiz.newZone ? "on" : ""}" data-action="wiz-new-zone">${tr`+ Nueva zona`}</button>
     </div>
-    ${wiz.newZone ? `<input id="wizZone" class="big-input" placeholder="${tr`Terraza sur, jardín delantero…`}" autocomplete="off" value="${esc(wiz.zone)}" />` : ""}
+    ${wiz.newZone ? `<input id="wizZone" class="big-input" placeholder="${tr`Terraza sur, jardín delantero…`}" autocomplete="off" value="${esc(wiz.zone)}" />` : ""}`}
     ${segmented("indoor", tr`¿Dónde vive?`, [[false, "sun", tr`Fuera`], [true, "home", tr`Dentro de casa`]], wiz.indoor ? tr`Dentro de casa no le avisamos de heladas, calor, viento ni lluvia.` : "")}
     ${segmented("inPot", tr`Plantada en`, [[true, "pot", tr`Maceta`], [false, "ground", tr`Suelo`]])}
     ${wiz.indoor ? "" : segmented("rainReaches", tr`La lluvia`, [[true, "rain", tr`Le llega`], [false, "umbrella", tr`A cubierto`]])}
@@ -3782,7 +3786,7 @@ function addLog(plantId, type, note = "") {
 }
 
 const actions = {
-  "new-plant": newPlantWizard,
+  "new-plant": (d) => newPlantWizard(d.zone),
   "wiz-back": () => { wiz.step = 1; renderWizard(); },
   "wiz-photo-remove": () => { wiz.nick = $("wizNick")?.value ?? wiz.nick; if ($("wizZone")) wiz.zone = $("wizZone").value; draftPhoto = null; wiz.photoFromId = false; renderWizard(); },
   "wiz-alt": (d) => { wiz.nick = $("wizNick")?.value ?? wiz.nick; wiz.query = altQuery(wiz.care.alternatives[+d.i]); wiz.showAlts = false; wizLookup(); },
@@ -3823,6 +3827,7 @@ const actions = {
     if (!askEmail(plantLabel(copy), add)) add();
   },
   "wiz-zone": (d) => { wiz.zone = d.zone; wiz.newZone = false; renderWizard(); },
+  "wiz-zone-change": () => { wiz.zoneFixed = false; renderWizard(); },
   "wiz-new-zone": () => { wiz.newZone = true; wiz.zone = ""; renderWizard(); },
   "wiz-set": (d) => {
     wiz[d.key] = ["sun", "size", "sunNeed"].includes(d.key) ? d.value : ["frostSensitive", "autoWater", "sunSensitive"].includes(d.key) ? !wiz[d.key] : d.value === "true";

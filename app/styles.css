@@ -1130,3 +1130,4 @@ button.fit-row b { font-size: 15px; }
 .done-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--info); }
 .done-btn .icon { width: 15px; height: 15px; }
 .sg-known { margin: 0 0 4px; padding-top: 0; border-top: 0; }
+.sg-known .link-btn { min-height: 0; padding: 0 0 0 6px; }
