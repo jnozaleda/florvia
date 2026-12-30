@@ -15,6 +15,13 @@ export function scrubPlant(p) {
     for (const k of SEASONS) p.seasons[k] = { water: Math.min(60, Math.max(1, Math.round(num(p.seasons[k]?.water, 3)))), feed: Math.min(365, Math.max(0, Math.round(num(p.seasons[k]?.feed, 0)))) };
   }
   if (p.placeAdvice !== undefined && !(p.placeAdvice && typeof p.placeAdvice === "object" && Array.isArray(p.placeAdvice.zones))) delete p.placeAdvice;
+  if (p.spot !== undefined) {
+    const { dx, dy, metres, hours, sun, at } = p.spot ?? {};
+    if (Number.isFinite(dx) && Number.isFinite(dy)) {
+      p.spot = { dx, dy, metres: Boolean(metres), hours: Array.isArray(hours) && hours.length === 12 && hours.every((h) => Number.isFinite(h) && h >= 0 && h <= 24) ? hours : null,
+        sun: ["sun", "partial", "shade"].includes(sun) ? sun : "", at: /^\d{4}-\d\d-\d\d$/.test(at) ? at : "" };
+    } else delete p.spot;
+  }
   if (p.size && !["small", "medium", "large"].includes(p.size)) p.size = "";
   if (p.sun && !["sun", "partial", "shade"].includes(p.sun)) p.sun = "";
   if (p.sunNeed && !["sun", "partial", "shade"].includes(p.sunNeed)) p.sunNeed = "sun";

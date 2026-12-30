@@ -187,6 +187,7 @@ async function syncTerrace(explicit = false) {
 // Offline edits stay in IndexedDB and resume on the next visit.
 async function leaveMap(url) {
   // Inside the app this page stays loaded, so the upload goes on by itself.
+  if (inApp) savePicture();
   if (inApp) return inApp.leave(url.slice(url.indexOf('#')));
   if (account && enabled && pending && !conflict && !failed && navigator.onLine) {
     const until = Date.now()+2500;

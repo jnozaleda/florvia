@@ -1,4 +1,5 @@
-// Local, read-only comparison. Never add a plant or its details to the shared plan.
+// Compares places for a plant and says where it is. The place is kept on the plant, in the garden (placePlant in app.js): never add a
+// plant or its details to the shared plan.
 let fitGrid = null, fitRun = 0, fitPlants = [], fitKey = '';
 const fitHome = {angle:.16,pitch:1.17,zoom:1.16,x:0,y:0};
 let priorView=null;
@@ -16,7 +17,7 @@ function setupPlantChoice() {
   const garden=readStore('mj_data',{});
   fitPlants = Array.isArray(garden?.plants) ? garden.plants.filter(p=>p?.name) : [];
   select.replaceChildren();
-  select.add(new Option(fitPlants.length?tr`¿Dónde pongo mi planta?`:tr`Añade una planta a tu jardín`,''));
+  select.add(new Option(fitPlants.length?tr`Elige una de tus plantas`:tr`Añade una planta a tu jardín`,''));
   select.disabled = !fitPlants.length;
   $('plantChoice').hidden = !fitPlants.length;
   fitPlants.forEach((p,i)=>{
@@ -33,6 +34,9 @@ function setupPlantChoice() {
   };
   select.onchange = choose;
   $('lightNeed').onchange = () => refresh(false);
+  $('placeHere').onclick = savePlaceHere;
+  $('unplace').onclick = takeOffMap;
+  $('goBest').onclick = () => { if (fitGrid?.best) describeSpot(fitGrid.best); };
   $('clearPlant').onclick = () => { clearPlantFit(); refresh(false); };
   // On the example the answer would be about a made-up terrace: scan first.
   if (lightContext?.plant && !plan.example) {
@@ -207,9 +211,11 @@ async function calculateSpots(pins,need,token) {
   spotNotice(bare?tr`Simulación sin árboles: así sería el sol si no estuvieran.`:plan.example?tr`Ejemplo · Escanea tu terraza para ver resultados reales.`:
     grid.partial?tr`Resultado aproximado: al escaneo le faltan direcciones por medir.`:
     tr`Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.`);
-  $('promptMap').textContent=tr`Toca el suelo para comparar zonas.`;
+  $('promptMap').textContent=inApp?.place?tr`En verde, los sitios con el sol que pide esta planta al menos 9 meses al año. Toca el suelo donde está o donde la pondrías.`:tr`Toca el suelo para comparar zonas.`;
   if(model && !model.fitLayer) rebuild3();
-  describeSpot(grid.best);
+  // A plant that already has its place opens there.
+  const own=placedPlants().find(s=>s.id===fitPlant()?.id);
+  if(own && own.x>=0 && own.y>=0 && own.x<plan.w && own.y<plan.h) inspectSpot(own); else describeSpot(grid.best);
 }
 
 function addSpot(grid,cell) {
@@ -251,26 +257,41 @@ function inspectSpot(p) {
   const g=fitGrid;
   const cell=g.cells[Math.min(g.rows-1,Math.floor(p.y/plan.h*g.rows))*g.cols+Math.min(g.cols-1,Math.floor(p.x/plan.w*g.cols))];
   if(!cell) {
-    $('spotTitle').textContent=tr`Sin datos suficientes`;
-    $('spotInfo').textContent=tr`Escanea desde aquí para comparar esta zona.`;
+    $('spotFit').className='';
+    $('spotTitle').textContent=tr`Aquí no sé cuánto sol da`;
+    $('spotInfo').textContent=tr`El escaneo no llega a este punto. Puedes colocarla igual, o escanear desde aquí para saberlo.`;
     $('plantResult').querySelector('details').hidden=true;
-    model.fitRing.visible=false;
+    model.fitRing.visible=true;
+    markSpot(p);g.selected=null;
     draw3();
+    offerPlace({x:p.x,y:p.y});
     return;
   }
   describeSpot(cell);
+}
+const wants={sun:tr`6 h o más de sol al día`,partial:tr`entre 3 y 6 h de sol al día`,shade:tr`menos de 3 h de sol al día`,sensitive:tr`1 h de sol al día como mucho`};
+// Over the year: -1 too little sun for the plant, 1 too much, 0 some months each.
+function lightSide(values,need) {
+  const [lo,hi]=need==='sun'?[6,24]:need==='partial'?[3,6]:need==='shade'?[0,3]:[0,1];
+  const less=values.filter(v=>v[0]<lo).length, more=values.filter(v=>v[1]>hi).length;
+  return less>2*more?-1:more>2*less?1:0;
 }
 function describeSpot(cell) {
   const g=fitGrid;
   g.selected=cell;
   if(model?.fitRing)model.fitRing.visible=true;
   markSpot(cell);draw3();
+  offerPlace(cell);
   $('plantResult').hidden=false;
   $('plantResult').querySelector('details').hidden=false;
-  const best=cell===g.best;
-  $('spotTitle').textContent=(best?(cell.matches>=9?tr`Mejor zona`:tr`Mejor alternativa`):tr`Zona seleccionada`)+' · '+cell.near;
-  $('spotInfo').textContent=needText[g.need]+(' '+tr`de sol directo al día. Coincide en`+' ')+(g.partial?(tr`al menos`+' '):'')+cell.matches+(' '+tr`de 12 meses.`)+
-    (g.best.matches<9?(' '+tr`Ninguna zona llega a 9 meses.`):'');
+  const best=cell===g.best, good=cell.matches>=9, name=fitPlantName();
+  const h=v=>String(Math.round(v*10)/10).replace('.',DEC), avg=k=>cell.values.reduce((n,v)=>n+v[k],0)/12;
+  const got=h(avg(0))===h(avg(1))?h(avg(0)):h(avg(0))+'–'+h(avg(1));
+  const side=lightSide(cell.values,g.need);
+  $('spotFit').className=good?'good':'bad';
+  $('spotTitle').textContent=good?best?tr`El mejor sitio`:tr`Buen sitio`:side<0?tr`Aquí le falta sol`:side>0?tr`Aquí le da demasiado sol`:tr`Aquí el sol cambia mucho durante el año`;
+  $('spotInfo').textContent=tr`${name} pide ${wants[g.need]}. Aquí recibe ${got} h de media y tiene lo que pide ${(g.partial?tr`al menos`+' ':'')+cell.matches} de los 12 meses.`+
+    (g.best.matches<9&&best?' '+tr`Es lo mejor de lo que has escaneado.`:'');
   const hours=v=>v.toFixed(1).replace('.',DEC);
   $('monthlyLight').replaceChildren(...cell.values.map(([lo,hi],i)=>{
     const row=document.createElement('span');
@@ -278,4 +299,96 @@ function describeSpot(cell) {
     return row;
   }));
   $('spotBasis').textContent=(tr`Estimación a`+' ')+hours(cell.eye)+(' '+tr`m del suelo, a la altura del escaneo. Verde si cumple al menos 9 meses. Se simulan 3 días al mes cada 30 min, con cielo despejado. La luz filtrada no cuenta como sol directo. Los intervalos reflejan direcciones sin medir.`+' ')+(plan.example?tr`Modelo de ejemplo.`:plan.provisional||!plan.metres?tr`Solo se estima cerca de cada punto.`:tr`Se estima hasta 1,5 m de cada punto.`)+(' '+tr`Criterios orientativos. No se valoran temperatura, viento ni riego.`);
+}
+
+// ---------- The place of each plant ----------
+// Measured from plan.home, where the first scan was when the first plant was placed, in metres when the scale is known.
+// It is not the scan itself: that one can be moved, repeated or deleted, and the plants stay where they are.
+function fitPlantName(){return fitPlant()?.nick||fitPlant()?.name||'';}
+const fitPlantPlaced=()=>placedPlants().some(p=>p.id===fitPlant()?.id);
+const fitPlant=()=>$('findPlant').value===''?null:fitPlants[Number($('findPlant').value)];
+const plantHome=()=>plan.home||scans()[0];
+const spotUnit=metres=>metres?factor():plan.w;
+function placedPlants(){
+  const base=plantHome();
+  if(!scans().length || !inApp?.spots || !base || plan.example)return [];
+  return inApp.spots().map((p,i)=>({id:p.id,name:p.name,n:i+1,x:base.x+p.spot.dx*spotUnit(p.spot.metres),y:base.y+p.spot.dy*spotUnit(p.spot.metres)}));
+}
+let offered=null;
+function offerPlace(cell){
+  const plant=fitPlant();
+  offered=cell;
+  // Without the trees, or on the example, the sun hours are not the ones of this place.
+  $('placeRow').hidden=!inApp?.place || !plant || plan.example || !scans().length || compareBare&&trees().length>0;
+  if($('placeRow').hidden)return;
+  const own=placedPlants().find(s=>s.id===plant.id);
+  const step=Math.max(plan.w,plan.h)/34, here=own && Math.abs(own.x-cell.x)<=step*.6 && Math.abs(own.y-cell.y)<=step*.6;
+  // In a poor spot the first button takes to the best one; placing it here is still possible.
+  const poor=cell.matches<9 && fitGrid?.best && cell!==fitGrid.best && fitGrid.best.score>cell.score;
+  $('goBest').hidden=!poor;
+  $('placeHere').classList.toggle('primary',!poor);
+  $('placeHere').textContent=here?tr`Está aquí`+' ✓':poor?own?tr`Mover aquí de todos modos`:tr`Colocar aquí de todos modos`:own?tr`Mover ${fitPlantName()} aquí`:tr`Colocar ${fitPlantName()} aquí`;
+  $('placeHere').disabled=!!here;
+  $('unplace').hidden=!own;
+}
+// Hours of direct sun a day, for each month. Only when what is left to measure hardly changes them.
+function spotHours(cell){
+  if(!cell.values)return null;
+  return cell.values.some(([lo,hi])=>hi-lo>2) ? null : cell.values.map(([lo,hi])=>Math.round((lo+hi)*5)/10);
+}
+function savePlaceHere(){
+  const plant=fitPlant(), base=plantHome();
+  if(!plant || !base || !offered)return;
+  const metres=!!plan.metres && !plan.provisional, unit=spotUnit(metres), near=v=>Math.round(v*1000)/1000;
+  if(!inApp.place(plant.id,{dx:near((offered.x-base.x)/unit),dy:near((offered.y-base.y)/unit),metres,hours:spotHours(offered)}))return;
+  if(!plan.home){plan.home={x:base.x,y:base.y};persist();}
+  offerPlace(offered);draw3();nameMap();showPlaced();
+}
+function takeOffMap(){
+  const plant=fitPlant();
+  if(plant)inApp.place(plant.id,null);
+  offerPlace(offered);draw3();nameMap();showPlaced();
+}
+function plantDots(g){
+  const box=$(g?'pins3':'pins2').parentNode;
+  let layer=box.querySelector('.plant-dots');
+  if(!layer){layer=document.createElement('div');layer.className='plant-dots';box.append(layer);}
+  const list=placedPlants(), r=layer.getBoundingClientRect();
+  while(layer.children.length>list.length)layer.lastChild.remove();
+  if(!r.width || g&&!model)return;
+  const f=$('floor').getBoundingClientRect(), chosen=fitPlant()?.id;
+  list.forEach((p,i)=>{
+    const el=layer.children[i]||layer.appendChild(document.createElement('i'));
+    const a=p.x/plan.w,b=p.y/plan.h;
+    let x=f.left-r.left+a*f.width,y=f.top-r.top+b*f.height;
+    if(g){const t=new engine.Vector3((a-.5)*model.W,0,(b-.5)*model.D).project(camera3);x=(1+t.x)*r.width/2;y=(1-t.y)*r.height/2;}
+    el.textContent=p.n;el.className=p.id===chosen?'on':'';
+    el.style.left=x+'px';el.style.top=y+'px';
+  });
+}
+// Under the map: which number is each plant. A tap opens its place.
+function showPlaced(){
+  const list=placedPlants(), box=$('placedList');
+  box.hidden=!list.length || !!placement || $('board').classList.contains('fitting') || view==='heat';
+  box.replaceChildren(...list.map(p=>{
+    const b=document.createElement('button'),n=document.createElement('i');
+    n.textContent=p.n;b.append(n,p.name);
+    b.onclick=()=>{const i=fitPlants.findIndex(q=>q.id===p.id);if(i>=0){$('findPlant').value=String(i);$('findPlant').onchange();}};
+    return b;
+  }));
+}
+// The sun measured by the scans, for the zone they belong to: hours a day, month by month (the 15th), averaged over the points.
+let sunKey='';
+function saveSun(){
+  const pins=scans().filter(p=>!p.unplaced);
+  const key=JSON.stringify([plan.lat,plan.lon,plan.north,geom,trees(),pins.map(p=>[p.x,p.y,p.eye,p.scan.low,p.scan.high,p.cover,p.roof])]);
+  if(key===sunKey)return;
+  sunKey=key;
+  const months=Array.from({length:12},(_,m)=>{
+    const days=pins.map(p=>solar(idx(new Date(Y,m,15)),pointProfile(p)));
+    const mean=v=>days.reduce((n,d)=>n+count(d,v),0)/12/(days.length||1);
+    const lo=mean(2);
+    return [lo,lo+mean(3)].map(v=>Math.round(v*10)/10);
+  });
+  try{localStorage.setItem('mj_map_sun',JSON.stringify(pins.length?months:null));}catch{}
 }

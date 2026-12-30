@@ -199,7 +199,7 @@ export function fitReport(care, plants, zoneSun, season, place) {
   const order = { ok: 0, warn: 1, no: 2, info: 3 };
   const zones = zoneNames.map((z) => {
     const level = sunFit(care.sunNeed, care.sunSensitive, zoneSun[z]) ?? "info";
-    return { zone: z || tr`Sin zona`, level, text: zoneSun[z] ? zoneReason(care.sunNeed, care.sunSensitive, zoneSun[z]) : tr`Sin dato de sol: indícalo en Ajustes.` };
+    return { zone: z || tr`Sin zona`, level, text: zoneSun[z] ? zoneReason(care.sunNeed, care.sunSensitive, zoneSun[z]) : tr`Sin dato de sol: indícalo en Jardín.` };
   }).sort((a, b) => order[a.level] - order[b.level] || a.zone.localeCompare(b.zone, "es"));
   const known = zones.filter((z) => z.level !== "info");
   rows.push({
@@ -574,7 +574,7 @@ export function whenLabel(today, date) {
   return `${tr`el`} ` + new Date(date + "T12:00:00Z").toLocaleDateString(locale(), { weekday: "long" });
 }
 
-// Irrigation programmed by the user for a zone («cada N días», Ajustes → zona) against what each
+// Irrigation programmed by the user for a zone («cada N días», Jardín → zona) against what each
 // irrigated plant of that zone asks for in this season. A gap of 2× or more either way is flagged:
 // less than that is noise (rain, pot size, drip flow). Returns one entry per zone and direction.
 export function irrigationChecks(plants, zoneInfo = {}, season) {

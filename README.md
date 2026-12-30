@@ -17,7 +17,7 @@ Abre http://localhost:8767/app/ (o la configuración `mijardin` del panel de pre
 
 | Archivo | Qué hace |
 |---|---|
-| `app/app.js` | Pantallas (Hoy, Plantas, Ajustes), fichas, formulario y guardado en `localStorage` |
+| `app/app.js` | Pantallas (Hoy, Jardín, Ajustes), fichas, formulario y guardado en `localStorage` |
 | `app/rules.js` | Reglas puras: estación actual (meteorológica, invertida en el hemisferio sur), próximo riego/abonado con el intervalo de esa estación y cómo lo cambia el tiempo (lluvia, calor, helada, viento). Umbrales en `LIMITS` |
 | `app/weather.js` | Previsión de Open-Meteo (sin clave), con los 7 días anteriores para saber lo que ha llovido |
 | `app/sky.js` | Cabecera de «Hoy»: dibuja el tiempo de este momento (lluvia, nieve, niebla, nubes, sol, luna) sobre la imagen de la estación |
@@ -42,7 +42,7 @@ Vale para las plantas a las que les llega la lluvia y no tienen riego automátic
 
 ## Publicar una versión
 
-El sello `?v=` también es la **versión que se ve en Ajustes → Versión de la app** (fecha de la última actualización y letra del día). El botón de esa fila descarga el `index.html` actual del servidor, compara su sello más reciente con el cargado en el móvil y avisa si hay uno nuevo (y lo recarga). No hay nada más que mantener: si se publica un cambio sin subir el sello, ese cambio tampoco llegaría a los navegadores que ya tienen la app, ni se vería como versión nueva.
+El sello `?v=` también es la **versión que se ve al pie de Ajustes** (fecha de la última actualización y letra del día). Al tocarla, descarga el `index.html` actual del servidor, compara su sello más reciente con el cargado en el móvil y avisa si hay uno nuevo (y lo recarga). No hay nada más que mantener: si se publica un cambio sin subir el sello, ese cambio tampoco llegaría a los navegadores que ya tienen la app, ni se vería como versión nueva.
 
 Los archivos llevan `?v=AAAAMMDDx` (en `index.html`, en los `import` de `app.js` y en `calendar.js`). Al publicar cambios en `app/`, sube ese número en todos a la vez: así el navegador no mezcla un archivo nuevo con otro viejo de su caché.
 
@@ -78,7 +78,7 @@ Cloudflare Worker en https://api.florvia.app (la dirección antigua `my-garden-a
 | `POST /hit` · `GET /stats/web` | Visitas a la landing y al blog (`track.js`). `/hit` recibe `{ path, ref }` (texto plano; `ref` es solo el host de origen), solo si viene de florvia.app, y cuenta **una persona por día y página** con una huella diaria no reversible (salada con `ACCESS_CODE`, se borra a los 2 días). Cada visita se clasifica por su User-Agent (`person`, `search`, `ai`, `preview`, `bot`): los robots no se descartan, se muestran aparte. `/stats/web?days=30` (código de acceso) alimenta la tarjeta «Visitas a la web» de «Uso de la app». Tablas `pv_*` en `schema.sql` |
 | `POST /ci-alert` | `{ subject, text }` → manda un correo a la dirección de avisos (`NOTIFY_EMAIL`, por Email Routing, igual que los comentarios). Lo usa la acción de GitHub `.github/workflows/blog-check.yml` cuando falla la comprobación del blog. Exige la cabecera `X-CI-Token` igual al secreto `CI_ALERT_TOKEN` del Worker |
 | `GET /check` | Dice si el código de acceso enviado (`X-Access-Code`) vale: 200 o 401. La app lo usa en Ajustes → Asistente IA |
-| `POST /suggest` | «Qué planto aquí»: `{ site: {name, sun, every, mins, desc}, prefs: [...], note, owned: [...], place, lat, lon }` → `{ picks: [{commonName, species, why, fit, sunNeed, waterDays, size}], provider }`. Cadena de IA como `/care`; memoria propia (`suggest:v1:`, no gasta si se repite la misma búsqueda); cuenta en el límite mensual `suggest` |
+| `POST /suggest` | «Ideas de plantas nuevas»: `{ site: {name, sun, every, mins, desc}, prefs: [...], note, owned: [...], place, lat, lon }` → `{ picks: [{commonName, species, why, fit, sunNeed, waterDays, size}], provider }`. Cadena de IA como `/care`; memoria propia (`suggest:v1:`, no gasta si se repite la misma búsqueda); cuenta en el límite mensual `suggest` |
 | `POST /place` | «¿Dónde está mejor?»: `{ name, species, needs: {sunNeed, sunSensitive, minTemp, frostSensitive, windSensitive, waterDays, inPot}, current, zones: [{name, sun, every, mins, desc}], place, lat, lon }` → `{ zones: [{name, fit, note}], best, bestWhy, seasonal: [{season, zone, why}], summary }`. Memoria propia (`place:v1:`) |
 | `GET /me` | El plan de quien pregunta, según `X-Key` (jardín sincronizado, comprobado en el servidor) o `X-Device`: `{ plan (free, trial, premium o lifetime; `trial` = el mes gratis de Premium, 30 días desde el más tardío de su primer uso y `meta.paywall_start`), premium, enforced, start, trialEnds, freeLimits, limits, used: {suggest, identify, diagnose}, synced, lifetimeLeft }`. Los límites (`PLAN_LIMITS` en `worker.js`) solo se aplican desde `meta.paywall_start` (2026-10-19); antes todo es gratis y quien ya usaba la app es «founder» |
 | `POST /premium/intent` | «Quiero Premium»: `{ choice: monthly\|yearly\|lifetime, contact? }` → apunta el interés (tabla `premium_intent`; aún no hay pagos) y avisa por correo y push. 10 al día por móvil |
@@ -125,11 +125,17 @@ El backlog vive en GitHub Issues, en el repositorio privado [jnozaleda/mygarden-
 
 ### Terraza
 
-La pestaña Terraza es una página aparte (`app/luz/`) con la misma barra inferior que la app: si cambias la barra en `app/index.html`, cámbiala también en `app/luz/index.html`. La terraza se guarda en IndexedDB. Al activar la sincronización de la terraza, los dispositivos usan la misma clave del jardín en la cabecera X-Key. GET y PUT /terrace?revision= gestionan una copia completa de hasta 12 MB. La revisión evita sobrescribir cambios simultáneos. Cada dispositivo comprueba los cambios al abrir el mapa, al recuperar la conexión o el foco y cada minuto con el mapa visible. El enlace de solo lectura del jardín no la incluye. Al borrar los datos del servidor también se borra la terraza.
+Terraza (en la app, «Mapa»; con una planta elegida, «Mejores sitios») es una página aparte (`app/luz/`), que se abre desde su zona en Jardín, con la misma barra inferior que la app: si cambias la barra en `app/index.html`, cámbiala también en `app/luz/index.html`. La terraza se guarda en IndexedDB. Al activar la sincronización de la terraza, los dispositivos usan la misma clave del jardín en la cabecera X-Key. GET y PUT /terrace?revision= gestionan una copia completa de hasta 12 MB. La revisión evita sobrescribir cambios simultáneos. Cada dispositivo comprueba los cambios al abrir el mapa, al recuperar la conexión o el foco y cada minuto con el mapa visible. El enlace de solo lectura del jardín no la incluye. Al borrar los datos del servidor también se borra la terraza.
 
 El escaneo da tres vueltas (de frente, arriba y abajo). `app/luz/vision/segment.js` dice qué hay en cada foto, sin guardarla, y `app/luz/dome.js` saca de ahí el cielo, los techos y la distancia y altura de los muros. La distancia sale del ángulo al pie del muro y de la altura del móvil. Con el escaneo se guarda qué se vio en cada dirección (números, no fotos), así que «Recalcular modelo 3D» puede volver a sacar los muros sin escanear. Una pared blanca lisa y cercana suele salir como cielo: `wallsNotSky` lo corrige, porque el cielo nunca baja del horizonte. Prueba: `node tools/test-dome.mjs`.
 
 «Medir muros con foto o vídeo» (`app/luz/photo.js`) calcula solo la altura de los muros: la persona marca en el plano dónde estaba y qué muros se ven, y en cada uno ajusta dos líneas sobre la imagen. Con la distancia que ya midió el escaneo sale la altura. La imagen no sale del móvil ni se guarda. Se prueba con `node tools/test-photo.mjs`.
+
+El escaneo es uno por jardín y no dice de qué zona es. Con una sola zona exterior con nombre, es de esa; con varias, la persona lo elige (`mj_map_zones`). La página guarda además una imagen pequeña del mapa (`mj_map_shot`, `savePicture`) que Jardín enseña en la zona. Las dos cosas se quedan en cada móvil, no se sincronizan.
+
+La ficha de la planta (pestaña Ahora, «Su sitio», `placeCard`) enseña el dibujo del mapa con su punto (`mj_map_dots`), si el sitio le va bien y el botón para cambiarlo. Cada planta puede tener su sitio en el mapa: se elige en «Elige una de tus plantas», se toca el suelo y «Colocar … aquí» (o «Mover … aquí» si ya tenía sitio). Se guarda en la propia planta (`spot`: distancia al primer punto escaneado, horas de sol de cada mes) y viaja con el jardín. Su sol pasa a ser el de ese sitio. Si la planta cambia de zona, pierde el sitio. El sol de la zona sale de la media de los escaneos (`mj_map_sun`): se pone solo si la zona no tenía ninguno; si no coincide con el que puso la persona, se ofrece «Usar lo medido».
+
+La invitación al aviso diario (`pushCard`) sale en Hoy después de apuntar un riego. Tras un «Ahora no» vuelve una sola vez, al mes (`mj_push_no`).
 
 La app enseña Terraza en un marco a pantalla completa que se queda cargado al cambiar de pestaña (`openTerrace` en `app/app.js`). Lo que obliga a volver a cargarla está en `terraceShown` (`app/luz/bar.js`). La página también funciona sola, en `/app/luz/`.
 

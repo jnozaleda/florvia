@@ -264,3 +264,33 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 #addPhoto input {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #addPhoto:focus-within {outline:2px solid var(--accent);border-radius:10px}
 .photoSource {position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+
+/* The place of each plant on the map */
+.plant-dots {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.plant-dots i,#placedList i {display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:50%;background:#2f9e58;color:#fff;border:2px solid #fff;font:700 12px system-ui}
+.plant-dots i {position:absolute;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0007}
+.plant-dots i.on {width:30px;height:30px;z-index:1}
+#placeRow {display:flex;gap:8px;margin:10px 0}
+#placeRow[hidden] {display:none}
+#placeRow .primary {flex:1}
+#placeRow .primary:disabled {opacity:.6}
+#placedList {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#placedList[hidden] {display:none}
+#placedList button {min-height:40px;padding:5px 12px 5px 6px;gap:7px;border-radius:999px;font-size:14px}
+#board #placeRow .primary {color:#fff!important}
+#board #placeRow button:not(.primary),#board #placedList button {color:var(--text)!important;background:var(--track);border:0}
+@media (prefers-color-scheme:dark) {#board #placeRow .primary {color:#101b12!important}}
+#placeRow {scroll-margin-bottom:calc(90px + var(--safe-bottom,env(safe-area-inset-bottom)))}
+/* With a plant chosen, the button that counts is «Colocar … aquí». */
+#board.fitting #scanDock {display:none!important}
+/* Whether the point chosen suits the plant */
+#spotFit {padding:12px 14px;border-radius:14px;background:var(--bg)}
+#spotFit.good {background:rgba(36,180,104,.14)}
+#spotFit.bad {background:rgba(237,166,78,.22)}
+#spotFit strong {font-size:17px}
+#spotFit strong:before {display:inline-block;content:"";width:11px;height:11px;border-radius:50%;margin-right:8px;background:#84909c}
+#spotFit.good strong:before {background:#24b468}
+#spotFit.bad strong:before {background:#eda64e}
+#placeRow {flex-wrap:wrap}
+#placeRow #goBest {flex:1 0 100%}
+#placeRow #goBest:not([hidden]) ~ #placeHere {flex:1}
