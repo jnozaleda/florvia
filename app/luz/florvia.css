@@ -281,3 +281,5 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 #board #placeRow button:not(.primary),#board #placedList button {color:var(--text)!important;background:var(--track);border:0}
 @media (prefers-color-scheme:dark) {#board #placeRow .primary {color:#101b12!important}}
 #placeRow {scroll-margin-bottom:calc(90px + var(--safe-bottom,env(safe-area-inset-bottom)))}
+/* With a plant chosen, the button that counts is «Colocar … aquí». */
+#board.fitting #scanDock {display:none!important}

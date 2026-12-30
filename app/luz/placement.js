@@ -17,7 +17,7 @@ function setupPlantChoice() {
   const garden=readStore('mj_data',{});
   fitPlants = Array.isArray(garden?.plants) ? garden.plants.filter(p=>p?.name) : [];
   select.replaceChildren();
-  select.add(new Option(fitPlants.length?tr`¿Dónde pongo mi planta?`:tr`Añade una planta a tu jardín`,''));
+  select.add(new Option(fitPlants.length?tr`Elige una de tus plantas`:tr`Añade una planta a tu jardín`,''));
   select.disabled = !fitPlants.length;
   $('plantChoice').hidden = !fitPlants.length;
   fitPlants.forEach((p,i)=>{
@@ -291,7 +291,8 @@ function describeSpot(cell) {
 // ---------- The place of each plant ----------
 // Measured from plan.home, where the first scan was when the first plant was placed, in metres when the scale is known.
 // It is not the scan itself: that one can be moved, repeated or deleted, and the plants stay where they are.
-function fitPlantName(){return fitPlant()?.name||'';}
+function fitPlantName(){return fitPlant()?.nick||fitPlant()?.name||'';}
+const fitPlantPlaced=()=>placedPlants().some(p=>p.id===fitPlant()?.id);
 const fitPlant=()=>$('findPlant').value===''?null:fitPlants[Number($('findPlant').value)];
 const plantHome=()=>plan.home||scans()[0];
 const spotUnit=metres=>metres?factor():plan.w;
@@ -309,7 +310,7 @@ function offerPlace(cell){
   if($('placeRow').hidden)return;
   const own=placedPlants().find(s=>s.id===plant.id);
   const step=Math.max(plan.w,plan.h)/34, here=own && Math.abs(own.x-cell.x)<=step*.6 && Math.abs(own.y-cell.y)<=step*.6;
-  $('placeHere').textContent=here?tr`Está aquí`+' ✓':own?tr`Moverla aquí`:tr`Está aquí`;
+  $('placeHere').textContent=here?tr`Está aquí`+' ✓':own?tr`Mover ${fitPlantName()} aquí`:tr`Colocar ${fitPlantName()} aquí`;
   $('placeHere').disabled=!!here;
   $('unplace').hidden=!own;
 }
@@ -324,12 +325,12 @@ function savePlaceHere(){
   const metres=!!plan.metres && !plan.provisional, unit=spotUnit(metres), near=v=>Math.round(v*1000)/1000;
   if(!inApp.place(plant.id,{dx:near((offered.x-base.x)/unit),dy:near((offered.y-base.y)/unit),metres,hours:spotHours(offered)}))return;
   if(!plan.home){plan.home={x:base.x,y:base.y};persist();}
-  offerPlace(offered);draw3();showPlaced();
+  offerPlace(offered);draw3();nameMap();showPlaced();
 }
 function takeOffMap(){
   const plant=fitPlant();
   if(plant)inApp.place(plant.id,null);
-  offerPlace(offered);draw3();showPlaced();
+  offerPlace(offered);draw3();nameMap();showPlaced();
 }
 function plantDots(g){
   const box=$(g?'pins3':'pins2').parentNode;

@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230s";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230s";
+import { setSky } from "./sky.js?v=20261230t";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230t";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230s";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230s";
-import { buildICS } from "./calendar.js?v=20261230s";
-import { scrubPlant } from "./clean.js?v=20261230s";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230s";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230s";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230s";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230t";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230t";
+import { buildICS } from "./calendar.js?v=20261230t";
+import { scrubPlant } from "./clean.js?v=20261230t";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230t";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230t";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230t";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra5";
+  terrace.src = "./luz/index.html?v=barra6";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -1219,7 +1219,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230s";
+      sc.src = "vendor/qrcode.min.js?v=20261230t";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -1529,7 +1529,7 @@ function premiumSheet(reason = "", keep = false) {
   const row = (t, v) => `<div class="u-row"><span>${t}</span><b>${v}</b></div>`;
   const REASON = {
     plants: tr`Con el plan gratuito puedes tener ${me.limits?.plants ?? 8} plantas.`,
-    suggest: tr`Has usado tus ${me.limits?.suggest ?? 5} búsquedas de «Qué planto aquí» de este mes.`,
+    suggest: tr`Has usado tus ${me.limits?.suggest ?? 5} búsquedas de «Ideas de plantas nuevas» de este mes.`,
     identify: tr`Has usado tus ${me.limits?.identify ?? 5} identificaciones por foto de este mes.`,
     diagnose: tr`Has usado tus ${me.limits?.diagnose ?? 5} diagnósticos de este mes.`,
   };
@@ -1537,7 +1537,7 @@ function premiumSheet(reason = "", keep = false) {
     return openSheet(`${head}
       <section class="card"><b>${tr`Tienes Premium${me.plan === "lifetime" ? ` ${tr`· de por vida`}` : ""}`}</b>
         <p class="muted">${tr`Gracias por apoyar Florvia.${me.source === "gift" && me.accessUntil ? ` ${tr`Lo tienes hasta el ${fmtDate(new Date(me.accessUntil).toISOString().slice(0, 10))}.`}` : ""}`}</p></section>
-      <section class="card"><div class="sec">${tr`Este mes`}</div>${row(tr`Qué planto aquí`, tr`${used.suggest ?? 0} de ${L.suggest}`)}${row(tr`Identificar por foto`, tr`${used.identify ?? 0} de ${L.identify}`)}${row(tr`¿Qué le pasa?`, tr`${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row(tr`Plantas`, tr`ilimitadas`)}</section>
+      <section class="card"><div class="sec">${tr`Este mes`}</div>${row(tr`Ideas de plantas nuevas`, tr`${used.suggest ?? 0} de ${L.suggest}`)}${row(tr`Identificar por foto`, tr`${used.identify ?? 0} de ${L.identify}`)}${row(tr`¿Qué le pasa?`, tr`${used.diagnose ?? 0} de ${L.diagnose}`)}${L.plants ? "" : row(tr`Plantas`, tr`ilimitadas`)}</section>
       <p class="muted small">${tr`Las consultas guardadas en memoria no cuentan. El contador se reinicia el día 1.`}</p>
       ${me.paid ? `<section class="card"><div class="sec">${tr`Tu suscripción`}</div><p class="muted small">${me.paid.plan === "lifetime" ? tr`Pago único «de por vida».` : me.paid.until ? tr`Cancelada: sigue activa hasta el ${fmtDate(new Date(me.paid.until).toISOString().slice(0, 10))}.` : tr`Activa.`}</p>
         ${manageHtml()}${premiumUi.error ? `<p class="ai-status warn">${esc(premiumUi.error)}</p>` : ""}</section>` : ""}
@@ -1559,14 +1559,14 @@ function premiumSheet(reason = "", keep = false) {
   openSheet(`${head}
     ${trial ? `<section class="card"><b>${tr`Tienes Premium gratis · ${trialDaysLeft()} ${trialDaysLeft() === 1 ? tr`día` : tr`días`}`}</b>
       <p class="muted small">${tr`Todo Florvia sin límites hasta el ${fmtDate(me.trialEnds)}. Después pasas al plan gratuito, salvo que elijas un plan.`}</p>
-      ${row(tr`Qué planto aquí este mes`, `${me.used?.suggest ?? 0}`)}${row(tr`Identificaciones este mes`, `${me.used?.identify ?? 0}`)}${row(tr`Diagnósticos este mes`, `${me.used?.diagnose ?? 0}`)}</section>` : ""}
+      ${row(tr`Ideas de plantas este mes`, `${me.used?.suggest ?? 0}`)}${row(tr`Identificaciones este mes`, `${me.used?.identify ?? 0}`)}${row(tr`Diagnósticos este mes`, `${me.used?.diagnose ?? 0}`)}</section>` : ""}
     ${trialOver ? `<section class="card"><b>${tr`Tu mes de Premium gratis terminó`}</b><p class="muted small">${tr`Ahora tienes el plan gratuito. Si quieres seguir con Premium, elige un plan.`}</p></section>` : ""}
     ${premiumUi.reason && me.enforced ? `<p class="ai-status warn">${esc(REASON[premiumUi.reason] ?? "")}</p>` : ""}
     ${premiumUi.thanks ? `<p class="ai-status ok">${tr`¡Gracias! Estamos activando tu plan: puede tardar unos segundos.`}</p>` : ""}
     <section class="card"><div class="sec">${trial ? tr`Después de la prueba` : me.enforced ? tr`Gratis y Premium` : tr`Cómo será`}</div>
       ${me.enforced || trial ? "" : `<p class="muted small">${tr`A partir del ${fmtDate(me.start)} habrá un plan gratuito y un plan Premium. Todas las personas tienen un mes de Premium gratis al empezar.`}</p>`}
       <table class="pm-table"><thead><tr><td></td><th scope="col">${tr`Gratis`}</th><th scope="col">Premium</th></tr></thead><tbody>
-        ${versus(tr`Plantas`, F.plants, tr`Sin límite`)}${versus(tr`Qué planto aquí`, F.suggest, PLAN_PREMIUM.suggest, true)}${versus(tr`Identificar por foto`, F.identify, PLAN_PREMIUM.identify, true)}${versus(tr`¿Qué le pasa?`, F.diagnose, PLAN_PREMIUM.diagnose, true)}
+        ${versus(tr`Plantas`, F.plants, tr`Sin límite`)}${versus(tr`Ideas de plantas nuevas`, F.suggest, PLAN_PREMIUM.suggest, true)}${versus(tr`Identificar por foto`, F.identify, PLAN_PREMIUM.identify, true)}${versus(tr`¿Qué le pasa?`, F.diagnose, PLAN_PREMIUM.diagnose, true)}
       </tbody></table>
       <p class="muted small">${tr`Siempre gratis: ficha de cada planta, Explorar, «¿Dónde está mejor?», compartir, sincronizar y el aviso diario.`}</p></section>
     <section class="card"><div class="sec">Premium</div>
@@ -2356,6 +2356,7 @@ function plantSheet(id) {
 
   const nowTab = () => `
     ${justAdded?.id === p.id && Date.now() - justAdded.at < 10 * 60000 ? `<section class="card added-banner">${ICONS.circleCheck}<div class="body"><b>${tr`Añadida a tu jardín`}</b><span class="muted small">${tr`${esc([p.zone || tr`Sin zona`, isIndoor(p) ? tr`dentro de casa` : tr`fuera`, p.inPot ? tr`en maceta` : tr`en el suelo`, isIndoor(p) ? "" : p.rainReaches ? tr`le llega la lluvia` : tr`a cubierto`].filter(Boolean).join(" · "))}. Cámbialo en Editar si no es así.`}</span></div><button type="button" class="btn small secondary" data-action="added-undo" data-id="${p.id}">${tr`Deshacer`}</button></section>` : ""}
+    ${p.created === localToday() && !p.spot && !isIndoor(p) && hasMap(p.zone || "") ? `<section class="card added-banner">${ICONS.pin}<div class="body"><b>${tr`¿Dónde la has puesto?`}</b><span class="muted small">${tr`Colócala en el mapa y sabrás el sol que recibe.`}</span></div><button type="button" class="btn small" data-action="open-light" data-plant-id="${p.id}">${tr`Colocarla`}</button></section>` : ""}
     ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>${tr`La tratamos como planta de interior`}</b><span class="muted small">${tr`Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?`}</span>
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">${tr`Sí, dentro`}</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">${tr`No, está fuera`}</button></div></div></section>` : ""}
     <section class="card now-card ${now?.kind ?? ""}">
@@ -2363,10 +2364,10 @@ function plantSheet(id) {
       ${now?.button ? `<button type="button" class="btn block now-btn ${now.button}" data-action="log" data-type="water" data-id="${p.id}" data-reopen="1">${now.button === "water" ? ICONS.droplet : ""}${tr`He regado`}</button>` : ""}
       ${now?.kind === "done" ? `<button type="button" class="link-btn" data-action="del-log" data-log="${wateredToday.id}" data-id="${p.id}">${tr`Deshacer`}</button>` : ""}
       ${feedLine}
-      <button type="button" class="link-btn now-other" data-action="pf-tab" data-tab="log">${tr`Apuntar otra cosa`}</button>
+      <button type="button" class="btn block secondary now-other" data-action="pf-tab" data-tab="log">${ICONS.notes}${tr`Apuntar otra cosa`}</button>
     </section>
     ${sunWarn ? `<p class="sun-warn ${sunWarn.level}">${ICONS.sun}${esc(sunWarn.text)}</p>` : ""}
-    ${month ? `<section class="card month"><div class="sec">${tr`Este mes · ${month.name}`} <span class="meta">${month.count}</span></div><div class="pf-body ${plantUi.monthAll ? "all" : ""}">${month.rows.slice(0, plantUi.monthAll ? 99 : 2).join("")}${month.rows.length > 2 ? `<button type="button" class="link-btn" data-action="pf-month">${plantUi.monthAll ? tr`Ver menos` : tr`Ver las ${month.rows.length - 2} restantes`}</button>` : ""}</div></section>` : calendarPending.has(p.id) ? `<section class="card"><div class="sec">${tr`Este mes`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario del año…`}</div></section>` : ""}
+    ${month ? `<section class="card month"><div class="sec">${tr`Este mes · ${month.name}`} <span class="meta">${month.count}</span></div><div class="pf-body ${plantUi.monthAll ? "all" : ""}">${month.rows.slice(0, plantUi.monthAll ? 99 : 2).join("")}${month.rows.length > 2 ? `<button type="button" class="link-btn" data-action="pf-month">${plantUi.monthAll ? tr`Ver menos` : month.rows.length === 3 ? tr`Ver una más` : tr`Ver las ${month.rows.length - 2} restantes`}</button>` : ""}</div></section>` : calendarPending.has(p.id) ? `<section class="card"><div class="sec">${tr`Este mes`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario del año…`}</div></section>` : ""}
     ${chatOn() ? `<button type="button" class="card chat-ask" data-action="chat-plant" data-id="${p.id}"><span class="ic">${CHAT_ICON}</span><span class="body"><b>${tr`Pregunta por ${esc(plantLabel(p))}`}</b><span class="muted small">${tr`Abre el chat con esta planta`}</span></span><span class="chev">${ICONS.chevron}</span></button>` : ""}
     <button type="button" class="card ask-diag" data-action="diag-open" data-id="${p.id}" ${aiOff() ? "disabled" : ""}><span class="ic" aria-hidden="true">✦</span><span class="body"><b>${tr`¿Le pasa algo?`}</b><span class="muted small">${aiOff() ? tr`La IA está apagada en este móvil (Ajustes → Asistente IA).` : tr`Cuéntame qué ves, o hazle una foto`}</span></span><span class="chev">${ICONS.chevron}</span></button>`;
 
@@ -2582,7 +2583,7 @@ async function diagGo() {
   }
 }
 
-// «Qué planto aquí»: the AI proposes plants for one of the user's zones or for a site they describe
+// «Ideas de plantas nuevas»: the AI proposes plants for one of the user's zones or for a site they describe
 // (Worker /suggest). Each pick opens in Explorar, which already knows how to judge and add it.
 let suggest = null; // { zone: name | null (= otro sitio), siteSun, siteDesc, prefs: [], note, state: "idle" | "loading" | "done" | "error", res, error }
 // From a zone it is for that zone and doesn't ask where; from «+» it does.
@@ -2601,7 +2602,7 @@ function suggestRead() { // keep what is typed before the sheet redraws
 function suggestSiteName() { return suggest.zone ?? tr`Otro sitio`; }
 function suggestSheet() {
   const sg = suggest;
-  const head = `<div class="sheet-head"><h2>${sg?.fixed ? tr`Planta nueva` : tr`Qué planto aquí`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
+  const head = `<div class="sheet-head"><h2>${tr`Ideas de plantas nuevas`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!sg) return;
   if (sg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Buscando plantas para ${esc(suggestSiteName())}…`}</div>`, "suggest");
   if (sg.state === "done") {
@@ -4206,7 +4207,7 @@ const actions = {
   "add-menu": () => openSheet(`<div class="sheet-head"><h2>${tr`Añadir`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>
     <button type="button" class="menu-row" data-action="new-plant"><span class="menu-ic add">${ICONS.plus}</span><span><b>${tr`Añadir planta`}</b><small>${tr`Guardarla en tu jardín`}</small></span></button>
     <button type="button" class="menu-row" data-action="explore-open"><span class="menu-ic explore">${ICONS.search}</span><span><b>${tr`Explorar una planta`}</b><small>${tr`Ver si encaja, sin añadirla`}</small></span></button>
-    <button type="button" class="menu-row" data-action="suggest-open"><span class="menu-ic suggest">${ICONS.sparkle}</span><span><b>${tr`Qué planto aquí`}</b><small>${tr`Ideas de plantas para un sitio`}</small></span></button>`),
+    <button type="button" class="menu-row" data-action="suggest-open"><span class="menu-ic suggest">${ICONS.sparkle}</span><span><b>${tr`Ideas de plantas nuevas`}</b><small>${tr`Si aún no sabes cuál quieres`}</small></span></button>`),
   "explore-open": () => { explore = { state: "idle" }; exploreSheet(); },
   "explore-again": () => { explore = { state: "idle" }; exploreSheet(); },
   "explore-recent": (d) => { const r = d.w !== undefined ? wishlist()[+d.w] : recentExplore()[+d.i]; if (r) exploreLookup(r.query, r.name); },

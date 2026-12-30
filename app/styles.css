@@ -681,7 +681,7 @@ label.link-btn { cursor: pointer; }
 .u-person b { text-align: right; font-weight: 600; }
 .u-person small { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); }
 
-/* Qué planto aquí */
+/* Ideas de plantas nuevas */
 .menu-ic.suggest { background: #7a56d633; color: #a58bf0; }
 .sub-line { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 0; }
 .sg-zone { display: block; width: 100%; text-align: left; border: 1.5px solid var(--hairline); border-radius: 12px; padding: 10px 12px; background: var(--card); margin: 0; }
@@ -1131,3 +1131,5 @@ button.fit-row b { font-size: 15px; }
 .done-btn .icon { width: 15px; height: 15px; }
 .sg-known { margin: 0 0 4px; padding-top: 0; border-top: 0; }
 .sg-known .link-btn { margin-top: 0; font-size: inherit; min-height: 0; padding: 0 0 0 6px; }
+.now-other { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.now-other .icon { width: 18px; height: 18px; }

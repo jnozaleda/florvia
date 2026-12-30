@@ -1,7 +1,7 @@
 // What the app and the private panel (panel/) show the same way: icons, labels and the AI answers as people saw them.
 // No state here: everything comes in as arguments.
 import { tr, locale } from "./i18n.js";
-import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230s";
+import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230t";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const localToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -11,7 +11,7 @@ export function fmtDate(iso, opts = { day: "numeric", month: "short" }) {
 export const DIAG_SYMPTOMS = [["amarillas", tr`Hojas amarillas`], ["marrones", tr`Puntas o hojas marrones`], ["mustia", tr`Hojas caídas o mustias`], ["manchas", tr`Manchas en las hojas`], ["bichos", tr`Bichos o plagas`], ["moho", tr`Moho o polvillo blanco`], ["enrolladas", tr`Hojas enrolladas`], ["sin_crecer", tr`No crece`], ["tallo_blando", tr`Tallo blando o con mal olor`], ["caen", tr`Se le caen hojas o flores`], ["sin_flor", tr`No florece`]];
 export const SG_PREFS = [["facil", tr`Fácil de cuidar`], ["flores", tr`Con flores`], ["poca_agua", tr`Poca agua`], ["comestible", tr`Comestible`], ["mascotas", tr`Segura para mascotas`], ["perenne", tr`Hoja perenne`]];
 export const RATE_REASONS = [["planta_equivocada", tr`Planta equivocada`], ["cuidados_no_encajan", tr`Cuidados que no encajan`], ["consejo_dudoso", tr`Consejo dudoso o peligroso`], ["generico", tr`Demasiado genérico`], ["otro", tr`Otro`]];
-export const CASE_KIND = { place: tr`¿Dónde está mejor?`, care: tr`Ficha de cuidados`, identify: tr`Identificar por foto`, diagnose: tr`Diagnóstico`, suggest: tr`Qué planto aquí`, explore: tr`Explorar`, calendar: tr`Calendario del año` };
+export const CASE_KIND = { place: tr`¿Dónde está mejor?`, care: tr`Ficha de cuidados`, identify: tr`Identificar por foto`, diagnose: tr`Diagnóstico`, suggest: tr`Ideas de plantas nuevas`, explore: tr`Explorar`, calendar: tr`Calendario del año` };
 // Line icons for controls: they take the text colour, so the selected state can tint them.
 // (Emoji stay for content: forecast, task rows, plant placeholders.)
 const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;

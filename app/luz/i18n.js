@@ -616,7 +616,6 @@ const EN = {
   "Media sombra · de 3 a menos de 6 h": "Partial shade · 3 to under 6 h",
   "Sombra · menos de 3 h": "Shade · under 3 h",
   "Sensible al sol · hasta 1 h": "Sun-sensitive · up to 1 h",
-  "¿Dónde pongo mi planta?": "Where do I put my plant?",
   "Añade una planta a tu jardín": "Add a plant to your garden",
   "Pulsa «Ver en 3D» para ver dónde colocarla.": "Tap “See in 3D” to see where to put it.",
   "Todavía no hay ningún escaneo con medidas, así que no se puede calcular el sol.": "There are no scans with measurements yet, so the sun can’t be worked out.",
@@ -688,7 +687,6 @@ const EN = {
   "Mejores sitios": "Best spots",
   "Para {0}": "For {0}",
   "Está aquí": "It’s here",
-  "Moverla aquí": "Move it here",
   "Quitar del mapa": "Take off the map",
   "En verde, los sitios con el sol que pide esta planta al menos 9 meses al año. Toca el suelo donde está o donde la pondrías.": "In green, the spots with the sun this plant needs at least 9 months a year. Tap the floor where it is, or where you would put it.",
   "Jardín": "Garden",
@@ -797,6 +795,11 @@ const EN = {
   "muro {0}": "{0} wall",
   "Continuar con el muro {0}": "Continue with the {0} wall",
   "Guardar y seguir con el muro {0}": "Save and go on to the {0} wall",
+  "Elige una de tus plantas": "Choose one of your plants",
+  "Mover {0} aquí": "Move {0} here",
+  "Colocar {0} aquí": "Place {0} here",
+  "{0} ya está en el mapa": "{0} is already on the map",
+  "{0} aún no está en el mapa": "{0} isn’t on the map yet",
 };
 function tr(strings, ...values) {
   let key = strings[0];
