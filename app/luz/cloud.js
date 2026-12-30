@@ -5,6 +5,8 @@ const gardenAccount = () => readStore('mj_sync', null)?.key || '';
 const account = gardenAccount();
 let localId = 2, revision = '', enabled = false, pending = false;
 let failed = false, syncing = false, cloudTimer, conflict = false, generation = 0;
+// The example, with nothing of the person's. One left by deleting the terrace does count: the garden must lose it too.
+const blank = () => plan.example && !plan.erased;
 const cloudButton = $('cloudAction');
 function statusCloud(text, label = tr`Actualizar`) {
   $('cloudText').textContent = text;
@@ -68,7 +70,7 @@ function startCloud() {
     return;
   }
   cloudButton.onclick = () => syncTerrace(true);
-  if (enabled || plan.example) syncTerrace();
+  if (enabled || blank()) syncTerrace();
   else statusCloud(tr`Solo en este dispositivo`,tr`Sincronizar`);
   window.addEventListener('online', () => syncTerrace());
   document.addEventListener('visibilitychange', () => {
@@ -112,7 +114,7 @@ function resolveCopies() {
 async function syncTerrace(explicit = false) {
   clearTimeout(cloudTimer);
   if (!account || !storeDB || syncing || account !== gardenAccount() || (conflict && !explicit)) return;
-  if (!enabled && !plan.example && !explicit) return;
+  if (!enabled && !blank() && !explicit) return;
   if (explicit && !enabled && !confirm(tr`¿Sincronizar la terraza? Quien tenga la clave del jardín podrá ver y editar el plano, las coordenadas, los escaneos y el modelo 3D.`)) return;
   const start = generation;
   syncing = true; failed = false;
@@ -125,7 +127,7 @@ async function syncTerrace(explicit = false) {
       if (remote.plan.image) await decode(remote.plan.image);
       if (start !== generation || account !== gardenAccount()) return;
       let choice = 'remote';
-      if (pending || (!enabled && !plan.example)) {
+      if (pending || (!enabled && !blank())) {
         conflict = true;
         statusCloud(tr`Hay dos versiones`,tr`Revisar`);
         if (!explicit || modal.open) return;
@@ -155,10 +157,10 @@ async function syncTerrace(explicit = false) {
     if (account !== gardenAccount() || generation !== start) return;
     conflict = false;
     if (!enabled) {
-      enabled = true; pending = !plan.example;
+      enabled = true; pending = !blank();
       await storeVersion(plan);
     }
-    if (pending && !plan.example) {
+    if (pending && !blank()) {
       if (account !== gardenAccount() || start !== generation) return;
       validatePlan(plan);
       const saved = await requestPlan('PUT',remote.revision,JSON.stringify(plan));
@@ -166,7 +168,7 @@ async function syncTerrace(explicit = false) {
       pending = generation !== start;
       await storeVersion(plan);
     }
-    statusCloud(plan.example ? tr`Se sincronizará tu primer escaneo` : tr`Sincronizado con tu jardín`);
+    statusCloud(blank() ? tr`Se sincronizará tu primer escaneo` : tr`Sincronizado con tu jardín`);
   } catch (error) {
     failed = true;
     document.querySelector('main').inert = false;
@@ -181,6 +183,41 @@ async function syncTerrace(explicit = false) {
     cloudButton.disabled = false;
     if (generation !== start) scheduleSync();
   }
+}
+
+// The whole scanned terrace goes: scans, walls, trees and history. What stays is the example, as before the first scan.
+function eraseTerrace() {
+  pausePlan();
+  const placed = inApp?.spots?.().length || 0;
+  show(tr`¿Eliminar la terraza escaneada?`, '<p>' + (enabled ? tr`Se borran los escaneos, los muros, los árboles y el mapa, también en tus otros dispositivos.` : tr`Se borran los escaneos, los muros, los árboles y el mapa.`) + '</p>' +
+    (placed ? '<p>' + tr`Tus plantas siguen en el jardín, pero pierden su punto en el mapa.` + '</p>' : '') +
+    '<p>' + tr`No se puede deshacer. Si quieres conservarla, descarga antes una copia.` + '</p>' +
+    '<button class="full" id="eraseCopy">' + tr`Descargar copia` + '</button>' +
+    '<div class="row"><button onclick="closeModal()">' + tr`Cancelar` + '</button><button id="confirmTrash">' + tr`Eliminar terraza` + '</button></div>');
+  $('eraseCopy').onclick = backup;
+  $('confirmTrash').onclick = async () => {
+    if (account !== gardenAccount()) return location.reload();
+    $('confirmTrash').disabled = true;
+    clearTimeout(cloudTimer);
+    const before = plan, city = appCity(), fresh = example();
+    fresh.points = [basePin(structuredClone(demo), fresh.points[0])];
+    plan = {...fresh, lat: city.lat, lon: city.lon, heading: 0, manual: [], autoFit: true, archive: [], trees: [], erased: true};
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = storeDB.transaction('plans', 'readwrite');
+        saveLocal(tx, plan);
+        tx.oncomplete = resolve;
+        tx.onabort = reject;
+      });
+    } catch {
+      plan = before;
+      closeModal();
+      return alert(tr`No se pudo eliminar. La terraza sigue como estaba.`);
+    }
+    for (const k of ['mj_map_shot', 'mj_map_dots', 'mj_map_sun']) localStorage.removeItem(k);
+    inApp?.erased?.();
+    location.reload();
+  };
 }
 
 // Give a just-finished scan time to upload when returning to the garden.
