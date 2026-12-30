@@ -1263,4 +1263,6 @@ export const EN = {
   "Aún no me has dicho en qué punto está. Colócala y sabrás el sol que recibe justo ahí.": "You haven’t told me where it is yet. Place it and you’ll know the sun it gets right there.",
   "Cómo la tienes": "How you keep it",
   "Decir cuánto sol da en {0}": "Say how much sun {0} gets",
+  "Esta es su ficha. Solo falta decir en qué punto está.": "This is its page. All that’s left is to say where it is.",
+  "Esta es su ficha.": "This is its page.",
 };

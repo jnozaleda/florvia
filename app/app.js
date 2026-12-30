@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230v";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230v";
+import { setSky } from "./sky.js?v=20261230w";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230w";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230v";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230v";
-import { buildICS } from "./calendar.js?v=20261230v";
-import { scrubPlant } from "./clean.js?v=20261230v";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230v";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230v";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230v";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230w";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230w";
+import { buildICS } from "./calendar.js?v=20261230w";
+import { scrubPlant } from "./clean.js?v=20261230w";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230w";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230w";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230w";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -1246,7 +1246,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230v";
+      sc.src = "vendor/qrcode.min.js?v=20261230w";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -2383,7 +2383,7 @@ function plantSheet(id) {
   // Just added and without its place on the map: that is the next thing to do.
   const placeFirst = p.created === today && !p.spot && !isIndoor(p) && hasMap(p.zone || "");
   const nowTab = () => `
-    ${justAdded?.id === p.id && Date.now() - justAdded.at < 10 * 60000 ? `<section class="card added-banner">${ICONS.circleCheck}<div class="body"><b>${tr`Añadida a tu jardín`}</b><span class="muted small">${tr`${esc([p.zone || tr`Sin zona`, isIndoor(p) ? tr`dentro de casa` : tr`fuera`, p.inPot ? tr`en maceta` : tr`en el suelo`, isIndoor(p) ? "" : p.rainReaches ? tr`le llega la lluvia` : tr`a cubierto`].filter(Boolean).join(" · "))}. Cámbialo en Editar si no es así.`}</span></div><button type="button" class="btn small secondary" data-action="added-undo" data-id="${p.id}">${tr`Deshacer`}</button></section>` : ""}
+    ${justAdded?.id === p.id && Date.now() - justAdded.at < 10 * 60000 ? `<section class="card added-banner">${ICONS.circleCheck}<div class="body"><b>${tr`Añadida a tu jardín`}</b>${justAdded.auto ? `<span class="muted small">${tr`${esc([p.zone || tr`Sin zona`, isIndoor(p) ? tr`dentro de casa` : tr`fuera`, p.inPot ? tr`en maceta` : tr`en el suelo`, isIndoor(p) ? "" : p.rainReaches ? tr`le llega la lluvia` : tr`a cubierto`].filter(Boolean).join(" · "))}. Cámbialo en Editar si no es así.`}</span>` : `<span class="muted small">${placeFirst ? tr`Esta es su ficha. Solo falta decir en qué punto está.` : tr`Esta es su ficha.`}</span>`}</div>${justAdded.auto ? `<button type="button" class="btn small secondary" data-action="added-undo" data-id="${p.id}">${tr`Deshacer`}</button>` : ""}</section>` : ""}
     ${placeFirst ? placeCard(p) : ""}
     ${p.indoor === undefined && indoorGuess(p) ? `<section class="card indoor-ask">${ICONS.home}<div class="body"><b>${tr`La tratamos como planta de interior`}</b><span class="muted small">${tr`Así no le llegan avisos de heladas, calor, viento ni lluvia. ¿Vive dentro de casa?`}</span>
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">${tr`Sí, dentro`}</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">${tr`No, está fuera`}</button></div></div></section>` : ""}
@@ -3778,7 +3778,7 @@ function wizSave(auto = false) {
   render();
   const askCalendar = wiz.ai === "done" && !sharedCal;
   wiz = null;
-  justAdded = auto ? { id: plant.id, at: Date.now() } : null;
+  justAdded = { id: plant.id, at: Date.now(), auto };
   if (auto) track("add_auto");
   // First plant on this phone, in a browser tab: when its sheet closes, ask to install (once).
   if (state.data.plants.length === 1 && !isStandalone() && osName() !== "other" && !store.get("mj_install_asked", false)) {
