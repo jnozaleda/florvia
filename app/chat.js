@@ -1,7 +1,7 @@
 // «Chat»: what the conversation about your plants sends and how it is shown. The screen and what each action saves are in app.js.
 import { tr } from "./i18n.js";
-import { esc, fmtDate } from "./shared.js?v=20261230n";
-import { CARE, addDays, daysBetween, exposureOf, intervalFor, irrigated, isIndoor, lastDone, nextDue, plantLabel, seasonOf } from "./rules.js?v=20261230n";
+import { esc, fmtDate } from "./shared.js?v=20261230o";
+import { CARE, addDays, daysBetween, exposureOf, intervalFor, irrigated, isIndoor, lastDone, nextDue, plantLabel, seasonOf } from "./rules.js?v=20261230o";
 
 // The summary of the garden that goes with each message: what the answer needs to be about YOUR plants. `isAi(p, "notes")` = notes written by the
 // AI (it doesn't need to read them back).
