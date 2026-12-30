@@ -1123,3 +1123,5 @@ dialog#sheet[data-plant] { min-height: 92vh; }
 .sr-cell .ai-mark { font-size: 10px; vertical-align: 3px; }
 button.fit-row { text-align: left; }
 button.fit-row b { font-size: 15px; }
+.season-line { display: flex; align-items: center; gap: 6px; margin: -4px 4px 0; font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.season-line .icon { width: 16px; height: 16px; flex: none; color: var(--accent); }

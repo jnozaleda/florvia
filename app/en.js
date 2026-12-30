@@ -1225,7 +1225,6 @@ export const EN = {
   "Coloca tus plantas y sabrás el sol que recibe cada una": "Place your plants and you’ll know the sun each one gets",
   "El mapa mide unas {0} h de sol al día de media: {1}. Tú pusiste {2}.": "The map measures about {0} h of sun a day on average: {1}. You had set {2}.",
   "Usar lo medido": "Use the measured one",
-  "{0} · {1} h al día": "{0} · {1} h a day",
   "En su sitio del mapa recibe {0} h de sol al día este mes, y {1} h de media en el año.": "In its place on the map it gets {0} h of sun a day this month, and {1} h on average over the year.",
   "Tiene su sitio en el mapa, pero ahí el escaneo no llega a medir el sol.": "It has its place on the map, but the scan doesn’t reach far enough to measure the sun there.",
   "Ver su sitio en el mapa": "See its place on the map",
@@ -1235,4 +1234,8 @@ export const EN = {
   "Un aviso a las 8:00 los días que haya algo que hacer. Los demás, nada.": "A reminder at 8:00 on days when there is something to do. Nothing on the others.",
   "Avísame a las 8:00": "Remind me at 8:00",
   "Activar": "Turn on",
+  "Ahora, {0}": "Now, {0}",
+  "Media del año: {0} h al día": "Year average: {0} h a day",
+  "{0} h al día": "{0} h a day",
+  "Riegos de {0}. El {1}, los de {2}.": "Watering for {0}. From {1}, for {2}.",
 };
