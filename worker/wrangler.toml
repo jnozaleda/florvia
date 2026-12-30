@@ -41,7 +41,7 @@ CLAUDE_DAILY_LIMIT = "50"  # Claude calls per day, everybody together; past it G
 CLAUDE_EFFORT = "low"      # how much Claude thinks before answering: low, medium or high (more = slower and dearer)
 # The chat about your plants (src/chat.js). "off" = nobody sees it; "internal" = only the phones and gardens marked as Noza's; "on" = everybody
 # (5 messages to try it; the 5 € plan can't be bought yet). Its Claude calls have a cap of their own, everybody together; past it Gemini answers.
-CHAT_MODE = "internal"
+CHAT_MODE = "off"
 CHAT_DAILY_LIMIT = "60"
 PROVIDER = "claude:claude-sonnet-5-6,gemini:gemini-flash-latest,gemini:gemini-flash-lite-latest,workers-ai"
 GEMINI_MODEL = "gemini-flash-latest"
