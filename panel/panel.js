@@ -23,7 +23,7 @@ const headers = () => ({ "Content-Type": "application/json", "X-Access-Code": co
 const post = (path, body) => fetch(`${API}${path}`, { method: "POST", headers: headers(), body: JSON.stringify(body) }).catch(() => null);
 
 function loginView(error = "") {
-  $("jump").hidden = $("reload").hidden = true;
+  $("reload").hidden = true;
   $("main").innerHTML = `<section class="card"><div class="sec">Entrar</div>
     <p class="muted">Escribe tu código de acceso. Se queda guardado en este dispositivo.</p>
     <form id="login" class="row" style="margin-top:12px"><input type="password" name="code" class="code-input" aria-label="Código de acceso" autocomplete="current-password" autocapitalize="off" spellcheck="false" required />
@@ -41,6 +41,8 @@ async function login(value) {
 }
 
 // ---------- Página ----------
+// One folded section: `hint` is what can be read without opening it.
+const group = (title, hint, html) => `<details class="grp"><summary>${title}<span class="meta">${hint}</span></summary><div class="grp-in">${html}</div></details>`;
 // Redraws keep the scroll and the folded lists that were open.
 function show(html) {
   const main = $("main");
@@ -48,10 +50,6 @@ function show(html) {
   const open = new Map([...main.querySelectorAll("details")].map((d) => [name(d), d.open]));
   main.innerHTML = html;
   for (const d of main.querySelectorAll("details")) if (open.has(name(d))) d.open = open.get(name(d));
-  const titles = [...main.querySelectorAll(".group-title")];
-  titles.forEach((t, i) => { t.id = `g${i}`; });
-  $("jump").innerHTML = titles.map((t, i) => `<button type="button" class="chip" data-action="jump" data-id="g${i}">${t.textContent}</button>`).join("");
-  $("jump").hidden = !titles.length;
   $("reload").hidden = false;
 }
 const sheet = $("sheet");
@@ -92,7 +90,7 @@ function feedbackAdminCards() {
   return `<section class="card"><div class="sec">Comentarios <span class="meta">${d.newCount ? `${d.newCount} nuevos` : "al día"}</span></div>${items || `<p class="muted small">Todavía no hay comentarios.</p>`}</section>
     <section class="card"><div class="sec">Errores de la app <span class="meta">14 días</span></div>${errs || `<p class="muted small">Ninguno registrado.</p>`}</section>`;
 }
-const KIND_LABEL = { chat: "Chat", care: "Ficha (alta)", care_explore: "Explorar", care_edit: "Editar con IA", care_upgrade: "Actualizar fichas", care_refresh: "Fichas puestas al día", calendar_refresh: "Calendarios puestos al día", calendar: "Calendario del año", place: "¿Dónde está mejor?", suggest: "Qué planto aquí", identify: "Identificar por foto", diagnose: "¿Qué le pasa?" };
+const KIND_LABEL = { chat: "Chat", care: "Ficha (alta)", care_explore: "Explorar", care_edit: "Editar con IA", care_upgrade: "Actualizar fichas", care_refresh: "Fichas puestas al día", calendar_refresh: "Calendarios puestos al día", calendar: "Calendario del año", place: "¿Dónde está mejor?", suggest: "Qué planto aquí", identify: "Identificar por foto", diagnose: "¿Qué le pasa?", translate: "Traducir al inglés" };
 // «Qué se pide»: the plants, symptoms and preferences people asked for in the last 30 days (anonymous counts from /stats2).
 let topicsMine = false;
 const TOPIC_LABEL = { web_search: "Explorador web: buscadas", web_miss: "Explorador web: sin ficha", care: "Fichas pedidas al añadir", explore: "Explorar", identify: "Identificadas por foto", added: "Añadidas al jardín", diagnose: "Diagnósticos: planta", symptom: "Diagnósticos: síntomas", place: "«¿Dónde está mejor?»", suggest_pref: "«Qué planto aquí»: preferencias", suggest_pick: "«Qué planto aquí»: sugeridas" };
@@ -184,12 +182,11 @@ function analysesCard() {
   const a = analyses;
   const chip = (label, on, action, data) => `<button type="button" class="chip ${on ? "on" : ""}" data-action="${action}" ${data} aria-pressed="${on}">${label}</button>`;
   const kinds = [["", "Todos"], ["care", "Fichas"], ["identify", "Fotos"], ["diagnose", "Diagnósticos"], ["place", "Dónde"], ["suggest", "Qué planto"], ["explore", "Explorar"]];
-  const state = (c) => (c.rating === 1 ? "👍" : c.rating === 0 ? "👎" : "○");
   return `<section class="card"><div class="sec">Análisis de la IA <span class="meta">lo que respondió a cada persona</span></div>
     <div class="chips">${kinds.map(([k, l]) => chip(l, a.kind === k, "analyses-kind", `data-kind="${k}"`)).join("")}</div>
     <div class="chips" style="margin-top:6px">${chip("Solo 👎", a.bad, "analyses-bad", "")}${chip("Mis pruebas", a.mine, "analyses-mine", "")}</div>
     ${a.loaded || a.list.length ? "" : `<button type="button" class="btn small" style="margin-top:10px" data-action="analyses-load">Cargar los últimos análisis</button>`}
-    ${a.list.map((c) => `<button type="button" class="u-person" data-action="case-open" data-id="${esc(c.id)}"><span class="u-garden">${state(c)} ${esc(CASE_KIND[c.kind] ?? c.kind)}${c.name ? ` · ${esc(c.name)}` : ""}${c.photo ? " 📷" : ""}</span><b><small>${esc(c.person)} · ${esc(new Date(c.ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></b></button>`).join("")}
+    ${a.list.map((c) => `<button type="button" class="u-person" data-action="case-open" data-id="${esc(c.id)}"><span class="u-garden">${caseState(c)} ${esc(CASE_KIND[c.kind] ?? c.kind)}${c.name ? ` · ${esc(c.name)}` : ""}${c.photo ? " 📷" : ""}</span><b><small>${esc(c.person)} · ${esc(new Date(c.ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</small></b></button>`).join("")}
     ${a.loading ? `<p class="muted small"><span class="spinner" aria-hidden="true"></span> Cargando…</p>` : a.loaded && !a.list.length ? `<p class="muted small">Todavía no hay análisis guardados con estos filtros. Se guardan desde que se activó esta función.</p>` : ""}
     ${a.more && !a.loading ? `<button type="button" class="btn small secondary" style="margin-top:8px" data-action="analyses-more">Ver más</button>` : ""}</section>`;
 }
@@ -315,7 +312,7 @@ function accountsCard() {
     ${c.gift ? row("Premium regalado", c.gift) : ""}
     ${c.test ? row("Compras de prueba", c.test, "no cuentan como de pago") : ""}
     <div class="sec" style="margin-top:14px">Quién tiene Premium</div>
-    ${list.length ? list.map((p) => `<div class="u-person"><span class="u-garden">${esc(personName(p))}<small>${esc([STORE[p.from], p.renews ? "se renueva sola" : p.until ? `termina el ${dayOf(p.until)}` : ""].filter(Boolean).join(" · "))}</small></span><b>${esc(planText(p))}</b></div>`).join("") : `<p class="muted small">Todavía nadie.</p>`}
+    ${list.length ? list.map((p) => `<button type="button" class="u-person" data-action="person-open" data-id="${esc(p.id)}"><span class="u-garden">${esc(personName(p))}<small>${esc([STORE[p.from], p.renews ? "se renueva sola" : p.until ? `termina el ${dayOf(p.until)}` : ""].filter(Boolean).join(" · "))}</small></span><b>${esc(planText(p))}</b></button>`).join("") : `<p class="muted small">Todavía nadie.</p>`}
     <p class="muted small">Son precios de lista, antes de impuestos y comisiones. En los ingresos, un plan anual cuenta como la doceava parte, y no entran los planes de por vida ni las suscripciones canceladas. Lo cobrado de verdad está en Polar y en App Store Connect.</p></section>`;
 }
 function intentCard() {
@@ -325,6 +322,134 @@ function intentCard() {
     <div class="u-row"><span>Han pulsado «Quiero»</span><b>${i.total}<small>${i.yearly} anual · ${i.monthly} mensual · ${i.lifetime} de por vida</small></b></div>
     ${i.recent.map((r) => `<div class="u-row"><span>${esc(r.contact || `Persona ${r.code}`)}</span><b>${esc({ monthly: "mensual", yearly: "anual", lifetime: "de por vida" }[r.choice])}<small>${fmtDate(new Date(r.ts).toISOString().slice(0, 10))}</small></b></div>`).join("")}</section>`;
 }
+// ---------- «Desde tu última visita» ----------
+// A visit ends after half an hour without loading the panel. The start of the previous one is kept in this browser; the first time, the last 24 hours.
+const VISIT_GAP = 30 * 60000;
+let news = null; // the /news reply · null = not loaded (or the Worker doesn't have it yet)
+let visit = null; // { since, first }
+function startVisit() {
+  const v = store.get("mj_panel_visit", null);
+  const now = Date.now();
+  const fresh = !v || now - v.last > VISIT_GAP;
+  visit = fresh ? { since: v?.last ?? now - 86400000, first: !v } : { since: v.since, first: Boolean(v.first) };
+  store.set("mj_panel_visit", { ...visit, last: now });
+}
+const whenOf = (ts) => new Date(ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function newsCard() {
+  if (!news || !visit) return "";
+  const known = (id) => usage.people.find((p) => p.id === id);
+  const real = news.people.filter((p) => !known(p.id)?.idle), idle = news.people.length - real.length;
+  const row = (icon, label, n, small = "", warn = false) => `<div class="u-row${warn ? " warn" : ""}">${ICONS[icon]}<span>${label}</span><b>${n}${small ? `<small>${small}</small>` : ""}</b></div>`;
+  const fails = news.aiFails.reduce((a, f) => a + f.n, 0);
+  const rows = [
+    news.people.length ? row("plus", "Personas nuevas", news.people.length, idle ? `${idle} sin actividad` : "") : "",
+    news.active ? row("home", "Personas que la han usado", news.active) : "",
+    news.plants ? row("sprout", "Plantas añadidas", news.plants) : "",
+    news.sales ? row("check", "Compras nuevas", news.sales) : "",
+    news.comments ? row("notes", "Comentarios", news.comments) : "",
+    news.down ? row("alert", "Respuestas con 👎", news.down, "", true) : "",
+    fails ? row("alert", "Veces que una IA no ha respondido", fails, [...new Set(news.aiFails.map((f) => `${modelName(f.model)}: ${WHY[f.why]?.[0] ?? f.why}`))].slice(0, 3).map(esc).join(" · "), true) : "",
+    news.errors ? row("bug", "Errores de la app", news.errors, "", true) : "",
+  ].join("");
+  return `<section class="card"><div class="sec">${visit.first ? "Últimas 24 horas" : "Desde tu última visita"} <span class="meta">${esc(whenOf(news.since))}</span></div>
+    ${rows || `<p class="muted small">Nada nuevo.</p>`}
+    ${real.length ? `<div class="sec" style="margin-top:14px">Quién ha llegado</div>${real.slice(0, 5).map((p) => personRow(known(p.id) ?? { id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: p.id.length === 16 ? "garden" : "device" }, `desde ${esc(whenOf(p.ts))}`)).join("")}` : ""}</section>`;
+}
+
+// ---------- Qué IA responde ----------
+const MODEL = { claude: "Claude", gemini: "Gemini", "workers-ai": "IA de Cloudflare" };
+const modelName = (spec) => { const [kind, model = ""] = spec.split(":"); return `${MODEL[kind] ?? kind}${kind === "gemini" && /lite/.test(model) ? " Lite" : ""}`; };
+// Reason → [short, what it means]. The reasons come from tryResult in the Worker.
+const WHY = {
+  credit: ["sin saldo", "Falta saldo o hay un problema de pago en la cuenta de Claude."], spend: ["límite de gasto", "Se ha llegado al límite de gasto puesto en la cuenta de Claude."],
+  key: ["clave no válida", "Claude no acepta la clave de Florvia."], denied: ["petición no permitida", "Claude ha rechazado la consulta sin aclarar por qué. No indica falta de saldo. Puede ser que la persona esté en un país donde Claude no funciona."],
+  rate: ["demasiadas consultas", "Más consultas a la vez de las que admite. Suele pasarse solo."], quota: ["cuota gratis agotada", "Se han acabado sus consultas gratis por ahora."],
+  cap: ["tope tuyo alcanzado", "Ese día ya se habían hecho todas las consultas a Claude que permites."], slow: ["tardó demasiado", "No contestó a tiempo."],
+  other: ["error de cuenta", "Un error de cuota o de cuenta sin más detalle."], fail: ["otro fallo", "Un error del modelo o de la conexión, o una respuesta que no se podía usar."],
+};
+function healthCard() {
+  const h = usage?.health;
+  if (!h) return "";
+  const failed = h.models.filter((m) => m.fails.length);
+  return `<section class="card"><div class="sec">Qué IA responde <span class="meta">30 días</span></div>
+    <div class="u-row"><span>Consultas a Claude hoy<small>sin contar el chat</small></span><b>${h.claude.used}<small>de ${h.claude.limit} permitidas</small></b></div>
+    ${h.models.map((m) => `<div class="u-row"><span>${esc(modelName(m.model))}</span><b>${plural(m.ok, "respuesta", "respuestas")}<small>${m.fails.length ? `${m.fails.reduce((a, f) => a + f.n, 0)} sin responder` : "ningún fallo"}</small></b></div>`).join("")}
+    ${failed.length ? `<div class="sec" style="margin-top:14px">Por qué no respondieron</div>${failed.flatMap((m) => m.fails.map((f) => `<div class="u-row"><span>${esc(modelName(m.model))}: ${esc(WHY[f.why]?.[0] ?? f.why)}<small>${esc(WHY[f.why]?.[1] ?? "")}</small></span><b>${f.n}<small>última: ${esc(whenOf(f.last))}</small></b></div>`)).join("")}` : ""}
+    <p class="muted small">${h.since ? `Se cuenta desde el ${esc(whenOf(h.since))}.` : "Aún no hay datos: se cuenta desde la próxima consulta."} Se pregunta en este orden, y si una no responde pasa a la siguiente. Por eso un fallo aquí no significa que la persona se quedara sin respuesta. Incluye tus pruebas.</p></section>`;
+}
+// Today's rejections by Claude, for the warning at the top of the AI card.
+function claudeWarn() {
+  const today = (usage?.health?.models ?? []).filter((m) => m.model.startsWith("claude")).flatMap((m) => m.fails).filter((f) => f.today && f.why !== "cap");
+  return today.length ? `Hoy Claude no ha respondido ${plural(today.reduce((a, f) => a + f.today, 0), "vez", "veces")}: ${today.map((f) => WHY[f.why]?.[0] ?? f.why).join(", ")}. La app pasa entonces a la siguiente IA.` : "";
+}
+
+// ---------- Personas ----------
+const OS = { ios: "iPhone o iPad", android: "Android", other: "ordenador u otro" };
+const personRow = (p, small) => `<button type="button" class="u-person" data-action="person-open" data-id="${esc(p.id)}"><span class="u-garden">${esc(personName(p))}${p.account ? `<small>${esc(planText(p.account))}</small>` : ""}</span><b><small>${small}</small></b></button>`;
+function peopleCard() {
+  const line = (p) => personRow(p, `${plural(p.activeDays, "día", "días")} · última ${fmtDate(p.last)}<br>${plural(p.opens, "apertura", "aperturas")} · ${p.aiCalls} de IA`);
+  const real = usage.people.filter((p) => !p.idle && p.id !== "anon"), idle = usage.people.filter((p) => p.idle && p.id !== "anon");
+  return `<section class="card"><div class="sec">Quién la usa <span class="meta">${real.length}</span></div>
+    ${real.length ? real.map(line).join("") : `<p class="muted small">Todavía no hay uso real desde la fecha limpia.</p>`}
+    ${idle.length ? `<details class="pf-plain"><summary>Sin actividad <span class="meta">${idle.length}</span></summary><p class="muted small">Abrieron Florvia una vez y no hicieron nada. Puede ser alguien que se fue enseguida o una prueba automática. También cuentan en «Personas activas».</p>${idle.map(line).join("")}</details>` : ""}
+    <p class="muted small">Toca una persona para ver qué ha hecho y ponerle nombre. Cada persona ve su «Código de uso» al final de Ajustes: así sabes quién es quién.</p></section>`;
+}
+// What each thing they did is called. The chat is left out on purpose (Noza, 30 Dec 2026).
+const DID = {
+  plant_add_ai: ["planta añadida con IA", "plantas añadidas con IA"], plant_add_manual: ["planta añadida a mano", "plantas añadidas a mano"], water_done: ["riego marcado", "riegos marcados"], water_skip_rain: ["riego saltado por lluvia", "riegos saltados por lluvia"],
+  feed_done: ["abono marcado", "abonos marcados"], task_done: ["tarea hecha", "tareas hechas"], premium_intent: ["vez que pulsó «Quiero Premium»", "veces que pulsó «Quiero Premium»"], paywall_view: ["vez que vio Premium", "veces que vio Premium"],
+  add_start: ["vez que empezó a añadir una planta", "veces que empezó a añadir una planta"], add_draft: ["planta a medio añadir", "plantas a medio añadir"], email_ok: ["email confirmado", "emails confirmados"], email_later: ["vez que dejó el email para otro día", "veces que dejó el email para otro día"],
+  plant_duplicate: ["planta duplicada", "plantas duplicadas"], install_view: ["vez que vio la invitación a instalar", "veces que vio la invitación a instalar"],
+};
+const ASKED = { care: ["ficha pedida", "fichas pedidas"], care_explore: ["planta explorada", "plantas exploradas"], care_edit: ["ficha rellenada con IA", "fichas rellenadas con IA"], care_upgrade: ["ficha actualizada", "fichas actualizadas"], calendar: ["calendario del año", "calendarios del año"], place: ["consulta de «¿Dónde está mejor?»", "consultas de «¿Dónde está mejor?»"], suggest: ["consulta de «Qué planto aquí»", "consultas de «Qué planto aquí»"], identify: ["foto para reconocer", "fotos para reconocer"], diagnose: ["diagnóstico", "diagnósticos"], error: ["fallo de la IA", "fallos de la IA"], quota: ["fallo de la IA por cuota", "fallos de la IA por cuota"], limit: ["vez que topó con el límite de IA", "veces que topó con el límite de IA"], not_plant: ["foto o nombre que no era la planta", "fotos o nombres que no eran la planta"] };
+function dayText(d) {
+  const sum = {};
+  for (const x of d.did) { const k = x.kind === "ai" ? `ai:${x.name.replace(/_hit$/, "")}` : x.name; sum[k] = (sum[k] ?? 0) + x.n; }
+  const parts = Object.entries(sum).map(([k, n]) => { const t = k.startsWith("ai:") ? ASKED[k.slice(3)] : DID[k]; return t ? plural(n, t[0], t[1]) : ""; }).filter(Boolean);
+  return { opens: sum.app_open ?? 0, text: parts.join(" · ") || "Solo abrió la app" };
+}
+let personView = null; // { id, data } · data: null = loading, { error } or the /person reply
+async function openPerson(id) {
+  personView = { id, data: null };
+  personSheet();
+  let data;
+  try {
+    const res = await fetch(`${API}/person?id=${id}`, { headers: headers() });
+    data = res.ok ? await res.json() : { error: res.status === 401 ? "code" : (await res.json().catch(() => ({}))).error === "notfound" ? "notfound" : "ai" };
+  } catch { data = { error: "network" }; }
+  if (personView?.id !== id) return; // closed or another one opened meanwhile
+  personView.data = data;
+  if (!caseOpen) personSheet();
+}
+function personSheet() {
+  if (!personView) return;
+  caseOpen = false;
+  const { id, data: d } = personView;
+  const p = usage?.people?.find((x) => x.id === id) ?? usage?.accounts?.list.find((x) => x.id === id) ?? { id, code: id.slice(0, 4).toUpperCase(), kind: id.length === 16 ? "garden" : "device" };
+  const head = `<div class="sheet-head"><h2>${esc(personName(p))}</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const rename = `<button type="button" class="btn block secondary" data-action="usage-label" data-id="${esc(id)}" data-name="${esc(p.label ?? "")}">${p.label ? "Cambiar el nombre" : "Ponerle nombre"}</button>`;
+  if (!d) return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`);
+  if (d.error) return openSheet(`${head}<p class="ai-status warn">${{ code: "El código guardado ya no vale.", notfound: "No hay uso registrado de esta persona.", network: "Sin conexión." }[d.error] ?? "No se ha podido cargar. Quizá falta publicar el servidor."}</p>${rename}`);
+  const row = (label, value) => `<div class="u-row"><span>${label}</span><b>${value}</b></div>`;
+  const plan = p.account ?? (p.plan ? p : null);
+  openSheet(`${head}
+    ${p.idle ? `<p class="ai-status">Abrió Florvia una vez y no hizo nada. Puede ser alguien que se fue enseguida o una prueba automática.</p>` : ""}
+    <section class="card">${p.label && p.email ? row("Email", esc(p.email)) : ""}
+      ${row("Código", esc(p.code))}
+      ${row("Primera vez", esc(whenOf(d.first)))}
+      ${row("La abre", d.installed ? `Instalada en ${OS[d.installed.os] ?? "otro"}<small>desde ${esc(whenOf(d.installed.ts))}</small>` : d.browser ? `En el navegador<small>${OS[d.browser.os] ?? "otro"}</small>` : "Sin datos")}
+      ${plan ? row("Plan", esc(planText(plan))) : ""}
+      ${d.devices > 1 ? row("Móviles o navegadores", d.devices) : ""}</section>
+    <section class="card"><div class="sec">Qué ha hecho <span class="meta">${plural(d.days.length, "día", "días")}</span></div>
+      ${d.days.slice(0, 60).map((x) => { const t = dayText(x); return `<div class="p-day"><b>${fmtDate(x.day, { weekday: "short", day: "numeric", month: "short" })}<small>${plural(t.opens, "apertura", "aperturas")}</small></b><p>${esc(t.text)}</p></div>`; }).join("")}
+      ${d.days.length > 60 ? `<p class="muted small">Se ven los últimos 60 días de uso.</p>` : ""}</section>
+    <section class="card"><div class="sec">Qué le respondió la IA <span class="meta">${d.cases.length || ""}</span></div>
+      ${d.cases.length ? d.cases.map((c) => `<button type="button" class="u-person" data-action="case-open" data-id="${esc(c.id)}" data-from="person"><span class="u-garden">${caseState(c)} ${esc(CASE_KIND[c.kind] ?? c.kind)}${c.name ? ` · ${esc(c.name)}` : ""}${c.photo ? " 📷" : ""}</span><b><small>${esc(whenOf(c.ts))}</small></b></button>`).join("") : `<p class="muted small">Nada guardado. Las respuestas sin valorar se borran a los 60 días.</p>`}</section>
+    ${rename}`);
+}
+const caseState = (c) => (c.rating === 1 ? "👍" : c.rating === 0 ? "👎" : "○");
+
 // The whole report (needs the access code): real use only, from the Worker's D1 log (/stats2).
 // «Real» = opened from florvia.app (or the old address), not from a device marked as Noza's, and since the
 // clean start date. Tests and your own devices are listed apart and never added to the real numbers.
@@ -337,8 +462,19 @@ async function loadUsage() {
     usageWeb = webRes?.ok ? await webRes.json() : { error: webRes?.status === 404 ? "missing" : "ai" };
   } catch { usage = { error: "network" }; }
   usageView();
+  if (usage.error) return;
   loadAnalyses(true);
   loadFeedback();
+  loadNews();
+}
+async function loadNews() {
+  if (!visit) startVisit();
+  try {
+    const res = await fetch(`${API}/news?since=${visit.since}`, { headers: headers() });
+    if (!res.ok) return; // an older Worker: the card just isn't shown
+    news = await res.json();
+    usageView();
+  } catch { /* the rest of the panel goes on without it */ }
 }
 const BUCKET_LABEL = { dev: "desde localhost (desarrollo)", none: "sin origen (scripts, curl)", internal: "de dispositivos marcados como tuyos", old: "de la dirección antigua", prod: "de producción", before: "anteriores a la fecha limpia" };
 function usageView() {
@@ -353,7 +489,7 @@ function usageView() {
   // Last day with a given kind of problem, and whether something went wrong today (shown as a warning at the top of the AI card).
   const lastAiDay = (key) => { const d = [...days].reverse().find((x) => (x.ai[key] ?? 0) > 0); return d ? `última vez: ${fmtDate(d.date)}` : "ninguna vez"; };
   const todayAi = days[days.length - 1]?.ai ?? {};
-  const todayWarn = (todayAi.quota ?? 0) > 0 ? "Hoy la IA ha agotado su cuota: las personas ven «La IA está saturada»." : (todayAi.limits ?? 0) > 0 ? "Hoy se ha llegado al tope diario de consultas de IA." : (todayAi.errors ?? 0) > 0 ? `Hoy la IA ha fallado ${todayAi.errors} ${todayAi.errors === 1 ? "vez" : "veces"}.` : "";
+  const todayWarn = (todayAi.quota ?? 0) > 0 ? "Hoy la IA ha agotado su cuota: las personas ven «La IA está saturada»." : (todayAi.limits ?? 0) > 0 ? "Hoy se ha llegado al tope diario de consultas de IA." : (todayAi.errors ?? 0) > 0 ? `Hoy la IA ha fallado ${todayAi.errors} ${todayAi.errors === 1 ? "vez" : "veces"}.` : claudeWarn();
   const opens = days.map((d) => d.opens);
   const max = Math.max(4, ...opens);
   const bars = days.map((d, i) => {
@@ -368,16 +504,22 @@ function usageView() {
   const row = (icon, label, n, small = "") => `<div class="u-row">${ICONS[icon]}<span>${label}</span><b>${n}${small ? `<small>${small}</small>` : ""}</b></div>`;
   const t = usage.tests;
   const buckets = Object.entries(t.byBucket).map(([k, n]) => `${n} ${BUCKET_LABEL[k] ?? k}`).join(" · ");
-  show(`<p class="ai-status ok">Solo uso real desde el ${fmtDate(usage.cleanStart)}. Tus pruebas y tus dispositivos se cuentan aparte.</p>
-    <div class="group-title">Cómo llega la gente</div>
-    ${webCard()}
-    ${refsCard()}
-    <div class="group-title">Qué hacen</div>
-    <section class="card"><div class="sec">Personas activas</div>
+  const idle = people.filter((p) => p.idle).length;
+  const visits = usageWeb?.days ? usageWeb.days.slice(-7).reduce((a, d) => a + d.person, 0) : null;
+  const c = usage.accounts?.counts;
+  show(`${newsCard()}
+    ${todayWarn ? `<p class="ai-status warn">${esc(todayWarn)}</p>` : ""}
+    ${group("Personas", `${activeSince(7)} esta semana`, `<section class="card"><div class="sec">Personas activas</div>
       <div class="u-tiles"><div><span>Hoy</span><b>${activeSince(1)}</b></div><div><span>7 días</span><b>${activeSince(7)}</b></div><div><span>30 días</span><b>${activeSince(30)}</b></div></div>
       ${row("sprout", "Personas en total", people.length, `${synced} con sincronización · ${people.length - synced} sin sincronizar`)}
       ${row("check", "Nuevas esta semana", newWeek)}
-      ${row("refresh", "Han vuelto (2 o más días)", returning)}</section>
+      ${row("refresh", "Han vuelto (2 o más días)", returning)}
+      ${idle ? row("clock", "Sin actividad", idle, "una apertura y nada más") : ""}</section>
+    ${peopleCard()}
+    ${retentionCard()}`)}
+    ${group("Cómo llega la gente", visits == null ? "" : `${plural(visits, "visita", "visitas")} esta semana`, `${webCard()}
+    ${refsCard()}`)}
+    ${group("Qué hacen", `${plural(sum("plant_add_ai") + sum("plant_add_manual"), "planta", "plantas")} en 30 días`, `
     <section class="card"><div class="sec">${chartRange === "24h" ? "Aperturas por hora" : "Aperturas por día"} <span class="meta">${chartRange === "24h" ? `24 horas · ${(usage.hours ?? []).reduce((a, h) => a + h.opens, 0)}` : `30 días · ${opens.reduce((a, b) => a + b, 0)}`}</span></div>
       ${rangeToggle()}
       ${chartRange === "24h" && usage.hours
@@ -385,7 +527,6 @@ function usageView() {
         : `<div class="u-chart" role="img" aria-label="Aperturas por día en los últimos 30 días">${bars}</div>
       <div class="u-axis"><span>${fmtDate(days[0].date)}</span><span>hoy</span></div>
       <div class="u-tip" id="usageTip" aria-live="polite"></div>`}</section>
-    ${retentionCard()}
     ${funnelCard()}
     <section class="card"><div class="sec">Qué se hace <span class="meta">30 días</span></div>
       ${row("sprout", "Plantas añadidas", sum("plant_add_ai") + sum("plant_add_manual"), `${sum("plant_add_ai")} con IA · ${sum("plant_add_manual")} a mano`)}
@@ -393,55 +534,54 @@ function usageView() {
       ${row("flask", "Abonos marcados", sum("feed_done"))}
       ${row("check", "Tareas del checklist", sum("task_done"))}
       ${row("refresh", "Fichas actualizadas", sum("upgrade_done"))}</section>
-    <div class="group-title">Qué piden</div>
-    ${topicsCard()}
-    <div class="group-title">Premium y acceso</div>
-    ${accountsCard()}
-    ${intentCard()}
-    <div class="group-title">Inteligencia artificial</div>
+    ${topicsCard()}`)}
+    ${group("Premium", c ? `${c.paid} de pago` : "", `${accountsCard()}
+    ${intentCard()}`)}
+    ${group("Inteligencia artificial", plural(total, "consulta", "consultas"), `${healthCard()}
     <section class="card"><div class="sec">Inteligencia artificial <span class="meta ai-mark">✦ 30 días</span></div>
-      ${todayWarn ? `<p class="ai-status warn">${esc(todayWarn)}</p>` : ""}
       ${usage.cap?.limit ? row("sparkle", "Consultas de hoy", usage.cap.used, `de ${usage.cap.limit} permitidas`) : ""}
       ${row("sparkle", "Consultas", total)}
       ${row("database", "Desde la memoria (gratis)", ai.hits, total ? `${Math.round((ai.hits / total) * 100)} %` : "")}
       ${row("clock", "Tiempo medio de respuesta", ai.calls ? `${Math.round(ai.ms / ai.calls / 1000)} s` : "—")}
       ${row("alert", "Tope diario alcanzado", ai.limits, lastAiDay("limits"))}
-      ${row("alert", "Cuota de la IA agotada", ai.quota, lastAiDay("quota"))}
-      ${row("alert", "Otros fallos de la IA", ai.errors, lastAiDay("errors"))}
+      ${row("alert", "Sin respuesta: ninguna IA tenía cuota", ai.quota, lastAiDay("quota"))}
+      ${row("alert", "Sin respuesta: otros fallos", ai.errors, lastAiDay("errors"))}
       ${row("check", "No era una planta", ai.notPlant, "no cuenta como consulta")}
-      <p class="muted small">«Tope diario» es el límite propio de la app (se avisa por correo al 80 % y al 100 %). «Cuota» es que ninguna IA ha podido responder por falta de saldo o de consultas gratis. «Otros fallos» son errores del modelo o de la conexión.</p></section>
+      <p class="muted small">«Tope diario» es el límite propio de la app (se avisa por correo al 80 % y al 100 %). «Sin respuesta» es que fallaron todas las IA, una detrás de otra, y la persona se quedó sin ella.</p></section>
     ${analysesCard()}
     ${qualityCard()}
-    ${tokensCard()}
-    <div class="group-title">Comentarios y avisos</div>
+    ${tokensCard()}`)}
+    ${group("Comentarios y avisos", feedbackData?.newCount ? plural(feedbackData.newCount, "nuevo", "nuevos") : "al día", `
     ${feedbackAdminCards()}
     ${notifyCard()}
     <section class="card"><div class="sec">Avisos de comentarios nuevos</div>
       <p class="muted small">Te llega un correo cada vez que alguien manda un comentario. Aquí puedes recibir también un aviso en este dispositivo (en el iPhone, con este panel añadido a la pantalla de inicio).</p>
       <button type="button" class="btn block secondary" data-action="admin-push" data-on="${store.get("mj_panel_push", false) ? "0" : "1"}">${store.get("mj_panel_push", false) ? "Avisos en este dispositivo activados · desactivar" : "Avisarme en este dispositivo"}</button>
       ${adminPushMsg ? `<p class="ai-status ${/No |Sin /.test(adminPushMsg) ? "warn" : "ok"}">${esc(adminPushMsg)}</p>` : ""}</section>
-    <div class="group-title">Detalle y ajustes</div>
-    <section class="card"><div class="sec">Personas</div>
-      ${people.length ? people.map((p) => `<button type="button" class="u-person" data-action="usage-label" data-id="${esc(p.id)}" data-name="${esc(p.label)}"><span class="u-garden">${esc(personName(p))}${p.account ? `<small>${esc(planText(p.account))}</small>` : ""}</span><b>${p.activeDays} ${p.activeDays === 1 ? "día" : "días"}<small>desde ${fmtDate(p.first)} · última ${fmtDate(p.last)} · ${p.opens} aperturas · ${p.aiCalls} consultas IA</small></b></button>`).join("") : `<p class="muted small">Todavía no hay uso real desde la fecha limpia.</p>`}
-      <p class="muted small">Toca una persona para ponerle nombre. Cada persona ve su «Código de uso» al final de Ajustes: así sabes quién es quién.</p></section>
+`)}
+    ${group("Ajustes y cómo se cuenta", "", `
+    <p class="ai-status ok">Solo uso real desde el ${fmtDate(usage.cleanStart)}. Tus pruebas y tus dispositivos se cuentan aparte.</p>
     <section class="card"><div class="sec">Pruebas y dispositivos tuyos</div>
       <p class="muted small">${buckets ? `Fuera de las cifras: ${esc(buckets)}.` : "Nada fuera de las cifras por ahora."}</p>
       ${deviceId ? `<button type="button" class="btn block secondary" data-action="usage-mine" data-on="${usage.me.internal ? "0" : "1"}">${usage.me.internal ? "Este dispositivo está marcado como tuyo · quitar la marca" : "Marcar este dispositivo como mío"}</button>` : `<p class="muted small">Para marcar un dispositivo como tuyo, abre el panel en el mismo navegador donde usas Florvia.</p>`}</section>
     <section class="card"><div class="sec">Cómo se cuenta</div>
       <p class="muted small">Una <b>persona</b> es un jardín sincronizado (con email o clave, aunque tenga varios móviles) o, si no sincroniza, un móvil: si cambia de móvil o reinstala sin sincronizar, cuenta como otra. Las <b>aperturas</b> son veces que se abre la app. Solo se cuenta lo que llega de florvia.app (y de la dirección antigua), no de localhost ni de scripts, y tampoco lo de dispositivos marcados como tuyos.</p></section>
     <p class="group-foot">Los recuentos no llevan notas ni ubicación. Si alguien ha puesto su email en Florvia, aparece en «Personas». Los avisos por correo de actividad sí llevan el nombre de la planta y un código de la persona (nunca fotos ni correos). Los nombres que pones a las personas solo los ves tú.</p>
-    <button type="button" class="btn block secondary" data-action="logout">Salir y olvidar el código en este dispositivo</button>`);
+    <button type="button" class="btn block secondary" data-action="logout">Salir y olvidar el código en este dispositivo</button>`)}`);
 }
 // Noza's view of a saved case (link #caso=ID in the email, or «Casos para revisar»): what was asked and what the AI answered.
 let caseView = null; // the /case/ID reply, or { error }
+let caseOpen = false; // the sheet shows a case (it may have been opened from a person: then it can go back)
+const caseHead = () => `<div class="sheet-head"><h2>Caso</h2><div class="row">${personView ? `<button class="btn small secondary" data-action="person-back">Volver</button>` : ""}<button class="btn small secondary" data-action="close">Cerrar</button></div></div>`;
 async function openCase(id) {
   caseView = null;
-  openSheet(`<div class="sheet-head"><h2>Caso</h2><button class="btn small secondary" data-action="close">Cerrar</button></div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "case");
+  caseOpen = true;
+  openSheet(`${caseHead()}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "case");
   try {
     const res = await fetch(`${API}/case/${id}`, { headers: headers() });
     caseView = res.ok ? await res.json() : { error: res.status === 401 ? "code" : res.status === 404 ? "notfound" : "ai" };
   } catch { caseView = { error: "network" }; }
-  caseSheet();
+  if (caseOpen) caseSheet();
 }
 // What «Malo» did to the sheet of that species (POST /case/status → retired.why).
 const RETIRED_MSG = { malo: "Ficha retirada: se escribirá de nuevo la próxima vez que alguien la pida.", bloqueada: "La ficha está bloqueada: no se retira. Te llega un correo para revisarla.", hoy_ya: "Esta ficha ya se retiró hoy: no se vuelve a retirar hasta mañana.", ya_regenerada: "La ficha ya se escribió de nuevo después de este caso: no se toca.", sin_ficha: "No hay ficha guardada de esta especie (quizá ya se retiró).", sin_especie: "Este caso no dice la especie: no se puede retirar su ficha." };
@@ -457,7 +597,7 @@ function careCaseHtml(c) {
     ${c.alternatives?.length ? `<section class="card"><div class="sec">Alternativas</div>${c.alternatives.map((x) => `<div class="u-row"><span>${esc(x.commonName ?? x.species ?? "")}</span><b><small>${esc(x.species ?? "")}</small></b></div>`).join("")}</section>` : ""}`;
 }
 function caseSheet() {
-  const head = `<div class="sheet-head"><h2>Caso</h2><button class="btn small secondary" data-action="close">Cerrar</button></div>`;
+  const head = caseHead();
   const c = caseView;
   if (!c) return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>Cargando…</div>`, "case");
   if (c.error) return openSheet(`${head}<p class="ai-status warn">${{ code: "Ese código no vale para ver los casos.", notfound: "Ese caso no existe o ya ha caducado (se guardan 180 días).", network: "Sin conexión." }[c.error] ?? "No se ha podido cargar el caso."}</p>`, "case");
@@ -497,9 +637,10 @@ function caseSheet() {
 const swReady = () => navigator.serviceWorker.register("/panel/sw.js", { scope: "/panel/" }).then(() => navigator.serviceWorker.ready);
 const actions = {
   reload: () => { usage = null; usageView(); loadUsage(); },
-  logout: () => { store.set("mj_ai_code", ""); usage = usageWeb = feedbackData = caseView = null; analyses.list = []; loginView(); },
+  logout: () => { store.set("mj_ai_code", ""); usage = usageWeb = feedbackData = caseView = news = null; analyses.list = []; loginView(); },
   close: () => sheet.close(),
-  jump: (d) => $(d.id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
+  "person-open": (d) => openPerson(d.id),
+  "person-back": () => personSheet(),
   "admin-push": async (d) => {
     const on = d.on === "1";
     adminPushMsg = "";
@@ -527,12 +668,13 @@ const actions = {
     const name = prompt("Nombre para esta persona (vacío para quitarlo):", d.name ?? "");
     if (name === null) return;
     await post("/usage/label", { id: d.id, label: name });
-    loadUsage();
+    await loadUsage();
+    if (sheet.open && personView?.id === d.id && !caseOpen) personSheet();
   },
   "topics-mine": () => { topicsMine = !topicsMine; usageView(); },
   "topics-range": (d) => { topicsAll = d.all === "true"; usageView(); },
   "topics-csv": () => download(`florvia-plantas-pedidas-${localToday()}.csv`, `\uFEFF${topicsCsv()}`, "text/csv"),
-  "case-open": (d) => openCase(d.id),
+  "case-open": (d) => { if (d.from !== "person") personView = null; openCase(d.id); },
   "analyses-load": () => loadAnalyses(true),
   "analyses-more": () => loadAnalyses(false),
   "analyses-kind": (d) => { analyses.kind = d.kind; loadAnalyses(true); },
@@ -566,6 +708,7 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   login(e.target.elements.code.value.trim());
 });
+sheet.addEventListener("close", () => { personView = null; caseOpen = false; });
 // Tap or hover a bar to read its day.
 for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, (e) => {
   const b = e.target.closest?.(".u-bar");
@@ -579,9 +722,10 @@ function start() {
   usage = null;
   usageView();
   if (!code()) return;
+  startVisit();
   loadUsage();
   const id = new URLSearchParams(location.hash.slice(1)).get("caso") ?? "";
-  if (/^[A-Za-z0-9]{6,20}$/.test(id)) { history.replaceState(null, "", location.pathname); openCase(id); }
+  if (/^[A-Za-z0-9]{6,20}$/.test(id)) { personView = null; history.replaceState(null, "", location.pathname); openCase(id); }
 }
 window.addEventListener("hashchange", start);
 start();

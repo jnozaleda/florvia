@@ -4,6 +4,7 @@ import { appleOpen, appleSync, appleNotice, appleRenews, appleMove } from "./app
 import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGardens, unlinkMove, hasEmail, emailsByGarden, forgetEmails, cleanEmails } from "./email.js";
 import { polarSale, tellSale } from "./purchase.js";
 import { accountsReport } from "./accounts.js";
+import { noteTry, cleanTries, aiHealth, personHistory, newsSince, isPassive } from "./panel.js";
 import { chatAccess, chatUsed, takeMessage, returnMessage, readChat, chatPrompt, cleanAnswer, CHAT_SCHEMA, CHAT_MAX_BODY } from "./chat.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
@@ -348,8 +349,13 @@ async function askAI(env, messages, schema, name) {
   for (const p of chain(env)) {
     const [kind, model] = p.split(":");
     const usage = {};
-    try { return { from: p, out: await providers[kind](env, messages, schema, name, model || undefined, usage), usage, quotaHit }; } catch (err) {
+    try {
+      const out = await providers[kind](env, messages, schema, name, model || undefined, usage);
+      await noteTry(env, p, "ok");
+      return { from: p, out, usage, quotaHit };
+    } catch (err) {
       console.error("provider failed", p, err?.message);
+      await noteTry(env, p, tryResult(err));
       if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: p, err });
       last = err;
     }
@@ -986,6 +992,15 @@ function claudeReason(err) {
     : ["other", "error de cuota o de cuenta", "Claude ha rechazado la consulta."];
   return { id, title, text: `${text}\nRespuesta de Claude: ${status || ""} «${said}».` };
 }
+// The reason kept for the panel (panel.js, table ai_tries), or "" when there was no attempt: a model without a key is just skipped.
+function tryResult(err) {
+  const raw = String(err?.message ?? "");
+  if (/^no \w+_API_KEY$/.test(raw)) return "";
+  if (raw === "claude: tope diario propio") return "cap";
+  if (isClaudeAccountError(err) || /^claude 429\b/.test(raw)) return claudeReason(err).id;
+  if (isQuotaError(err)) return "quota";
+  return err?.name === "TimeoutError" ? "slow" : "fail";
+}
 // Every provider failed: record why, alert if it was the quota, and answer with the right error (503 quota / 502 anything else).
 function aiFail(env, ctx, request, kind, err, headers, quotaHit = err?.quotaHit ?? []) {
   const quota = quotaHit.length > 0 || isQuotaError(err);
@@ -1423,10 +1438,13 @@ async function handleStats2(request, env, headers) {
       if (bucket !== "before") tests.people.add(`${bucket}:${r.person}`);
       continue;
     }
-    const p = (people[r.person] ??= { id: r.person, first: r.day, last: r.day, days: new Set(), opens: 0, aiCalls: 0, srcs: new Set() });
+    const p = (people[r.person] ??= { id: r.person, first: r.day, last: r.day, days: new Set(), opens: 0, aiCalls: 0, srcs: new Set(), active: false, os: "" });
     p.first = r.day < p.first ? r.day : p.first; p.last = r.day > p.last ? r.day : p.last; p.days.add(r.day); p.srcs.add(r.src);
     if (r.kind === "event" && r.name === "app_open") p.opens += r.n;
     if (isCall(r)) p.aiCalls += r.n;
+    if (!isPassive(r.kind, r.name)) p.active = true;
+    const how = r.name.match(/^open_(installed|browser)_(\w+)$/);
+    if (how && (how[1] === "installed" || !p.os)) p.os = how[2];
     const d = days[r.day];
     if (!d) continue;
     if (r.kind === "event") (p.ev ??= {})[r.name] = (p.ev[r.name] ?? 0) + r.n;
@@ -1472,7 +1490,9 @@ async function handleStats2(request, env, headers) {
   // The accounts with a plan, also those without recent use, so each can be named.
   const payers = Object.entries(accounts?.plans ?? {}).filter(([, a]) => ["paid", "gift", "test"].includes(a.plan))
     .map(([id, a]) => ({ id, code: id.slice(0, 4).toUpperCase(), kind: kindOf(id), label: labels[id] ?? "", email: emails[id] ?? "", ...a }));
-  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls, account: accounts?.plans[p.id] ?? null }))
+  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls, os: p.os,
+    // Opened the app once and did nothing in it: someone who left at once, or an automatic test.
+    idle: !p.active && p.opens <= 1 && p.days.size === 1 && !emails[p.id] && !labels[p.id] && !["paid", "gift", "test"].includes(accounts?.plans[p.id]?.plan), account: accounts?.plans[p.id] ?? null }))
     .sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : b.activeDays - a.activeDays));
   // The last 24 hours (UTC hour starts, the app shows them in local time): opens and distinct people, real use only.
   const hourStart = Math.floor(Date.now() / 3600000) * 3600000 - 23 * 3600000;
@@ -1497,7 +1517,7 @@ async function handleStats2(request, env, headers) {
   }
   const refRows = (await env.DB.prepare("SELECT r.ref AS ref, COUNT(*) AS people, SUM(EXISTS (SELECT 1 FROM events e WHERE e.device = r.device AND e.kind = 'event' AND e.name IN ('plant_add_ai', 'plant_add_manual'))) AS planted FROM referrals r WHERE r.src IN ('prod', 'old') AND r.device NOT IN (SELECT id FROM internal) GROUP BY r.ref ORDER BY people DESC LIMIT 30").all()).results ?? [];
   return json({
-    cleanStart, today, aiKinds, intent, funnel: funnelReport(people), refs: refRows, retention, hours, notify: await notifySettings(env), quality: await qualityReport(env),
+    cleanStart, today, aiKinds, intent, funnel: funnelReport(people), refs: refRows, retention, hours, notify: await notifySettings(env), quality: await qualityReport(env), health: await aiHealth(env, dayList[0], today),
     cap: { used: env.CACHE ? Number(await env.CACHE.get(`count:${today}`)) || 0 : 0, limit: Number(env.DAILY_LIMIT) || 0 },
     me: { internal: (mine.results ?? []).length > 0, code: (who.garden || who.device || "").slice(0, 4).toUpperCase() },
     days: dayList.map((d) => ({ ...days[d], people: days[d].people.size })),
@@ -1570,6 +1590,22 @@ async function handleUsageDelete(request, env, headers) {
     } catch { /* nothing saved */ }
   }
   return json({ ok: true }, 200, headers);
+}
+// «Personas» → one of them, and «Desde tu última visita» (panel.js).
+async function handlePerson(request, env, headers) {
+  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
+  if (!env.DB) return json({ error: "db" }, 500, headers);
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  if (!/^(?:[a-f0-9]{12}|[a-f0-9]{16})$/.test(id)) return json({ error: "input" }, 400, headers);
+  const person = await personHistory(env, id);
+  return person ? json(person, 200, headers) : json({ error: "notfound" }, 404, headers);
+}
+async function handleNews(request, env, headers) {
+  if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
+  if (!env.DB) return json({ error: "db" }, 500, headers);
+  const since = Number(new URL(request.url).searchParams.get("since"));
+  if (!Number.isFinite(since) || since <= 0) return json({ error: "input" }, 400, headers);
+  return json(await newsSince(env, since), 200, headers);
 }
 async function handleUsageLabel(request, env, headers) {
   if (!needCode(request, env)) return json({ error: "code" }, 401, headers);
@@ -2652,6 +2688,7 @@ async function handleIdentify(request, env, headers, ctx) {
   for (const spec of photoChain(env)) {
     try {
       const { parsed, usage } = await askPhoto(env, spec, { image, prompt, schema: IDENTIFY_SCHEMA, temperature: 0.1, maxTokens: 800, claudeTimeout: 25000, geminiTimeout: 40000 });
+      await noteTry(env, spec, "ok");
       const candidates = (parsed.candidates ?? []).slice(0, 3).map((c) => ({
         commonName: String(c.commonName ?? "").slice(0, 60),
         species: String(c.species ?? "").slice(0, 80),
@@ -2666,6 +2703,7 @@ async function handleIdentify(request, env, headers, ctx) {
       return json({ ...idOut, caseId: saveCase(env, ctx, request, { kind: "identify", name: candidates[0]?.commonName ?? "", input: { place: String(body.place ?? "").slice(0, 60) }, output: { ...idOut, provider: spec }, photo: image ? `data:image/jpeg;base64,${image}` : "" }) }, 200, headers);
     } catch (err) {
       console.error("identify failed", spec, err?.message);
+      await noteTry(env, spec, tryResult(err));
       lastErr = err;
       if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
@@ -2760,6 +2798,7 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
   for (const spec of photoChain(env)) {
     try {
       const { parsed, usage: tokens } = await askPhoto(env, spec, { image, prompt, schema: DIAGNOSE_SCHEMA, temperature: 0.3, maxTokens: 1800, claudeTimeout: 35000, geminiTimeout: 45000 });
+      await noteTry(env, spec, "ok");
       const causes = (Array.isArray(parsed.causes) ? parsed.causes : []).slice(0, 3).map((c) => ({
         title: clip(c.title, 80), likelihood: ["alta", "media", "baja"].includes(c.likelihood) ? c.likelihood : "media",
         why: clip(c.why, 400), check: clip(c.check, 300), action: clip(c.action, 500),
@@ -2785,6 +2824,7 @@ ${image ? `La persona dice que su planta es «${plant.name.replace(/[«»]/g, ""
       return json({ ...diagOut, caseId: diagCase({ ...diagOut, provider: spec }) }, 200, headers);
     } catch (err) {
       console.error("diagnose failed", spec, err?.message);
+      await noteTry(env, spec, tryResult(err));
       lastErr = err;
       if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
@@ -2818,12 +2858,14 @@ async function handleChat(request, env, headers, ctx) {
         ? await askClaude(env, { system, turns, schema: CHAT_SCHEMA, model: model || undefined, maxTokens: 4000, timeout: 40000, cap: "chat" }, usage)
         : await providers.gemini(env, [{ role: "system", content: system }, ...turns], CHAT_SCHEMA, "chat", model || undefined, usage);
       const answer = cleanAnswer(out, input);
+      await noteTry(env, spec, "ok");
       recordAi(env, ctx, "call", Date.now() - t0, request, "chat", usage);
       noteQuota(env, ctx, quotaHit);
       console.log("chat ok", spec, Date.now() - t0, "ms", usage.tin, "in", usage.cached ?? 0, "cached", usage.tout, "out");
       return json({ ...answer, used: await chatUsed(env, access), limit: access.limit }, 200, headers);
     } catch (err) {
       console.error("chat failed", spec, err?.message);
+      await noteTry(env, spec, tryResult(err));
       lastErr = err;
       if (isQuotaError(err) || isClaudeAccountError(err)) quotaHit.push({ model: spec, err });
     }
@@ -2964,6 +3006,7 @@ export default {
     if (env.DB) ctx.waitUntil(ensureCases(env).then(() => env.DB.prepare("DELETE FROM ai_cases WHERE day < date('now', CASE WHEN rating >= 0 THEN '-180 days' ELSE '-60 days' END)").run()).catch(() => {}));
     if (env.DB) ctx.waitUntil(ensureSpecies(env).then(() => env.DB.batch([env.DB.prepare("DELETE FROM species_child WHERE created_at < ? AND json_extract(data, '$.curatedZone') IS NULL").bind(Date.now() - CACHE_TTL * 1000), env.DB.prepare("DELETE FROM species_parent WHERE locked = 0 AND created_at < ?").bind(Date.now() - PARENT_TTL * 1000), env.DB.prepare("DELETE FROM species_alias WHERE ts < ?").bind(Date.now() - CACHE_TTL * 1000)])).catch(() => {}));
     if (env.DB) ctx.waitUntil(cleanEmails(env).catch(() => {}));
+    if (env.DB) ctx.waitUntil(cleanTries(env).catch(() => {}));
     if (env.DB) ctx.waitUntil(env.DB.prepare("DELETE FROM code_tries WHERE hour < strftime('%Y-%m-%dT%H', 'now', '-1 day')").run().catch(() => {}));
     ctx.waitUntil(sendRatingSummary(env).catch((err) => console.error("rating summary", err?.message)));
     console.log("daily push sent:", await sendDaily(env));
@@ -2984,7 +3027,9 @@ export default {
     if (pathname === "/handoff/claim" && request.method === "POST") return handleHandoffClaim(request, env, headers);
     if (pathname === "/stats") return handleStats(request, env, headers);
     if (pathname === "/stats2") return handleStats2(request, env, headers);
-    if (pathname === "/stats/web") return handleWebStats(request, env, headers);
+    if (pathname === "/person" && request.method === "GET") return handlePerson(request, env, headers);
+    if (pathname === "/news" && request.method === "GET") return handleNews(request, env, headers);
+    if (pathname === "/stats/web")return handleWebStats(request, env, headers);
     if (pathname === "/hit" && request.method === "POST") return handleHit(request, env, headers, ctx);
     if (pathname === "/feedback" && request.method === "POST") return handleFeedback(request, env, headers, ctx);
     if (pathname === "/push/admin" && request.method === "POST") return handleAdminPush(request, env, headers);

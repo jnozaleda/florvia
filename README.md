@@ -34,6 +34,12 @@ Vale para las plantas a las que les llega la lluvia y no tienen riego automátic
 - **Esperar:** si toca regar y viene lluvia suficiente hoy, mañana o pasado, sin llegar a 32° antes, no se pide regar y se dice por qué. El día de la lluvia el riego puede llevar como mucho 3 días de retraso (2 en maceta) y nunca más de un turno.
 - **Si falla:** cuando la lluvia no llega, se queda corta o se retrasa demasiado, se pide regar y se explica. Lo que se esperaba se guarda en `mj_waits` (en el móvil) y junto a la suscripción del aviso (en el Worker).
 
+## Dos idiomas
+- El español es el original. En el código cada texto va en tr`…` y su versión inglesa en `app/en.js` (la Terraza, en `app/luz/i18n.js`). `node tools/test-i18n.mjs` avisa si falta alguno.
+- La app usa el idioma del móvil; se cambia en Ajustes → Idioma. Quien ya tenía un jardín guardado sigue en español hasta que lo cambie.
+- La app manda `lang` en cada petición. Las fichas y los calendarios se guardan solo en español y se traducen al servirlos (la traducción se guarda 180 días); el resto de respuestas de la IA se piden directamente en inglés (`worker/src/lang.js`). El aviso de las 8:00 y el email con el código van en el idioma de la persona. Los correos para Noza y el panel, siempre en español.
+- Lo que ya está guardado en un jardín (fichas, notas) no se traduce.
+
 ## Publicar una versión
 
 El sello `?v=` también es la **versión que se ve en Ajustes → Versión de la app** (fecha de la última actualización y letra del día). El botón de esa fila descarga el `index.html` actual del servidor, compara su sello más reciente con el cargado en el móvil y avisa si hay uno nuevo (y lo recarga). No hay nada más que mantener: si se publica un cambio sin subir el sello, ese cambio tampoco llegaría a los navegadores que ya tienen la app, ni se vería como versión nueva.
@@ -80,6 +86,7 @@ Cloudflare Worker en https://api.florvia.app (la dirección antigua `my-garden-a
 | `POST /feedback` · `GET /feedback` · `POST /feedback/status` | Comentarios (Ajustes → Enviar un comentario y formulario de la web). `POST`: `{ type, text, contact?, tech?, website }` (`website` es una trampa para robots; las preguntas exigen correo; 5 al día por conexión o móvil); se guarda en D1 y avisa por correo y push. `GET` (código de acceso): comentarios, cuántos son nuevos y los errores de 14 días agrupados. `POST /feedback/status`: `{ id, status: new\|read\|done }` |
 | `POST /error` | Errores técnicos del navegador de la app: `{ msg, device, garden, version, at }`; 10 al día por móvil; se borran a los 90 días |
 | `GET /stats2?days=30` | El informe del panel privado (`panel/`) desde D1 (código de acceso): real contra pruebas, personas, IA por función con tokens, interés en Premium, cuentas por plan (`accounts`) y procedencia del blog (`refs`). Es la que lee el panel; `/stats` (KV) es la versión antigua |
+| `GET /person?id=` · `GET /news?since=` | Para el panel (código de acceso): lo que ha hecho una persona, día a día, con las respuestas de la IA guardadas; y qué hay de nuevo desde una fecha (ms). Solo uso real. |
 | `POST /internal` · `POST /usage/label` · `POST /usage/delete` | Marcar este móvil como tuyo (`{ on }`, no cuenta como uso real), poner un nombre a una persona del uso (`{ id, label }`), y «Borrar mis datos del servidor» (quita sus filas de uso, comentarios, errores, nombres y marcas). Los dos primeros exigen el código de acceso |
 | `POST /push/admin` | Activa o desactiva el aviso de comentarios nuevos en este dispositivo (`{ sub, on }`, código de acceso) |
 | `POST /email/start` · `POST /email/verify` | Email de la persona (`worker/src/email.js`). `start`: `{ email }` → envía un código de 6 cifras (Resend); `{ error: later }` si hoy no se puede enviar y `wait` si esa dirección ya ha pedido varios. `verify`: `{ email, code, key }` o `{ token, key }` (el enlace del correo) → `{ key, existing, email }`: la clave del jardín de ese email, o la enviada si no tenía. Vale 10 minutos, una vez y 5 intentos |
