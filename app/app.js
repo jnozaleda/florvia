@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230o";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230o";
+import { setSky } from "./sky.js?v=20261230p";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230p";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230o";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230o";
-import { buildICS } from "./calendar.js?v=20261230o";
-import { scrubPlant } from "./clean.js?v=20261230o";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230o";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230o";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230o";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230p";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230p";
+import { buildICS } from "./calendar.js?v=20261230p";
+import { scrubPlant } from "./clean.js?v=20261230p";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230p";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230p";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230p";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra3";
+  terrace.src = "./luz/index.html?v=barra4";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -1218,7 +1218,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230o";
+      sc.src = "vendor/qrcode.min.js?v=20261230p";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });

@@ -180,7 +180,7 @@
   </nav>
 
 <div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
-<script src="i18n.js?v=3"></script>
+<script src="i18n.js?v=4"></script>
 <script>
 translatePage()
 
@@ -1689,7 +1689,7 @@ function guideMap(){
  $('floorMode').hidden=view==='3d'||!!placement||edit
  if($('board').classList.contains('fitting')){
  title.textContent=tr`Dónde colocarla`
- hint.textContent=fitGrid?inApp?.place?tr`Toca el suelo donde está la planta o donde la pondrías.`:tr`Toca el suelo para comparar zonas.`:''
+ hint.textContent=fitGrid?inApp?.place?tr`En verde, los sitios con el sol que pide esta planta al menos 9 meses al año. Toca el suelo donde está o donde la pondrías.`:tr`Toca el suelo para comparar zonas.`:''
  return
  }
  $('statusLine').textContent=''
@@ -2649,7 +2649,7 @@ function renderBuild(open=false){
 <script src="integration.js?v=8"></script>
 <script src="cloud.js?v=7"></script>
 <script src="bar.js?v=6"></script>
-<script src="placement.js?v=8"></script>
+<script src="placement.js?v=9"></script>
 <script src="photo.js?v=5"></script>
 <script>
 $('moreTools').ontoggle=()=>{

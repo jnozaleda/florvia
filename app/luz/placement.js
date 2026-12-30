@@ -210,7 +210,7 @@ async function calculateSpots(pins,need,token) {
   spotNotice(bare?tr`Simulación sin árboles: así sería el sol si no estuvieran.`:plan.example?tr`Ejemplo · Escanea tu terraza para ver resultados reales.`:
     grid.partial?tr`Resultado aproximado: al escaneo le faltan direcciones por medir.`:
     tr`Solo se calcula alrededor de tu escaneo. Escanea desde otros puntos para ver más terraza.`);
-  $('promptMap').textContent=inApp?.place?tr`Toca el suelo donde está la planta o donde la pondrías.`:tr`Toca el suelo para comparar zonas.`;
+  $('promptMap').textContent=inApp?.place?tr`En verde, los sitios con el sol que pide esta planta al menos 9 meses al año. Toca el suelo donde está o donde la pondrías.`:tr`Toca el suelo para comparar zonas.`;
   if(model && !model.fitLayer) rebuild3();
   // A plant that already has its place opens there.
   const own=placedPlants().find(s=>s.id===fitPlant()?.id);

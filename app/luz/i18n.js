@@ -688,7 +688,7 @@ const EN = {
   "Está aquí": "It’s here",
   "Moverla aquí": "Move it here",
   "Quitar del mapa": "Take off the map",
-  "Toca el suelo donde está la planta o donde la pondrías.": "Tap the floor where the plant is, or where you would put it.",
+  "En verde, los sitios con el sol que pide esta planta al menos 9 meses al año. Toca el suelo donde está o donde la pondrías.": "In green, the spots with the sun this plant needs at least 9 months a year. Tap the floor where it is, or where you would put it.",
   "Jardín": "Garden",
   "Añadir horas de sol a la zona": "Add hours of sun to the area",
   "Abriendo la terraza guardada…": "Opening the saved terrace…",
