@@ -1335,7 +1335,7 @@ function aim3(W,H,v){
 function savePicture(){
  if(!inApp||frame3)return false
  try{
- if(!scans().length||plan.example){localStorage.removeItem('mj_map_shot');localStorage.removeItem('mj_map_sun');return true}
+ if(!scans().length||plan.example){localStorage.removeItem('mj_map_shot');localStorage.removeItem('mj_map_dots');localStorage.removeItem('mj_map_sun');return true}
  saveSun()
  if(!model||!renderer3||view!=='3d'||placement)return false
  const W=720,H=330,C=document.createElement('canvas'),c=C.getContext('2d'),ratio=renderer3.getPixelRatio()
@@ -1347,10 +1347,13 @@ function savePicture(){
  const fit=model.fitLayer;if(fit)fit.visible=false // the picture is of the terrace, not of one plant
  renderer3.render(scene3,camera3);if(fit)fit.visible=true;c.drawImage(renderer3.domElement,0,0,W,H)
  renderer3.setPixelRatio(ratio);draw3()
+ const dots={}
  for(const s of placedPlants()){
  const t=new engine.Vector3((s.x/plan.w-.5)*model.W,0,(s.y/plan.h-.5)*model.D).project(camera3)
  c.beginPath();c.arc((1+t.x)*W/2,(1-t.y)*H/2,8,0,7);c.fillStyle='#2f9e58';c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.stroke()
+ dots[s.id]=[(1+t.x)/2,(1-t.y)/2].map(v=>Math.round(v*1000)/1000)
  }
+ localStorage.setItem('mj_map_dots',JSON.stringify(dots))
  localStorage.setItem('mj_map_shot',C.toDataURL('image/jpeg',.8))
  return true
  }catch{return false}
