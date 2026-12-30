@@ -17,7 +17,7 @@ Abre http://localhost:8767/app/ (o la configuración `mijardin` del panel de pre
 
 | Archivo | Qué hace |
 |---|---|
-| `app/app.js` | Pantallas (Hoy, Plantas, Ajustes), fichas, formulario y guardado en `localStorage` |
+| `app/app.js` | Pantallas (Hoy, Jardín, Ajustes), fichas, formulario y guardado en `localStorage` |
 | `app/rules.js` | Reglas puras: estación actual (meteorológica, invertida en el hemisferio sur), próximo riego/abonado con el intervalo de esa estación y cómo lo cambia el tiempo (lluvia, calor, helada, viento). Umbrales en `LIMITS` |
 | `app/weather.js` | Previsión de Open-Meteo (sin clave), con los 7 días anteriores para saber lo que ha llovido |
 | `app/sky.js` | Cabecera de «Hoy»: dibuja el tiempo de este momento (lluvia, nieve, niebla, nubes, sol, luna) sobre la imagen de la estación |
@@ -42,7 +42,7 @@ Vale para las plantas a las que les llega la lluvia y no tienen riego automátic
 
 ## Publicar una versión
 
-El sello `?v=` también es la **versión que se ve en Ajustes → Versión de la app** (fecha de la última actualización y letra del día). El botón de esa fila descarga el `index.html` actual del servidor, compara su sello más reciente con el cargado en el móvil y avisa si hay uno nuevo (y lo recarga). No hay nada más que mantener: si se publica un cambio sin subir el sello, ese cambio tampoco llegaría a los navegadores que ya tienen la app, ni se vería como versión nueva.
+El sello `?v=` también es la **versión que se ve al pie de Ajustes** (fecha de la última actualización y letra del día). Al tocarla, descarga el `index.html` actual del servidor, compara su sello más reciente con el cargado en el móvil y avisa si hay uno nuevo (y lo recarga). No hay nada más que mantener: si se publica un cambio sin subir el sello, ese cambio tampoco llegaría a los navegadores que ya tienen la app, ni se vería como versión nueva.
 
 Los archivos llevan `?v=AAAAMMDDx` (en `index.html`, en los `import` de `app.js` y en `calendar.js`). Al publicar cambios en `app/`, sube ese número en todos a la vez: así el navegador no mezcla un archivo nuevo con otro viejo de su caché.
 
@@ -125,11 +125,13 @@ El backlog vive en GitHub Issues, en el repositorio privado [jnozaleda/mygarden-
 
 ### Terraza
 
-La pestaña Terraza es una página aparte (`app/luz/`) con la misma barra inferior que la app: si cambias la barra en `app/index.html`, cámbiala también en `app/luz/index.html`. La terraza se guarda en IndexedDB. Al activar la sincronización de la terraza, los dispositivos usan la misma clave del jardín en la cabecera X-Key. GET y PUT /terrace?revision= gestionan una copia completa de hasta 12 MB. La revisión evita sobrescribir cambios simultáneos. Cada dispositivo comprueba los cambios al abrir el mapa, al recuperar la conexión o el foco y cada minuto con el mapa visible. El enlace de solo lectura del jardín no la incluye. Al borrar los datos del servidor también se borra la terraza.
+Terraza (en la app, «Mapa de luz») es una página aparte (`app/luz/`), que se abre desde su zona en Jardín, con la misma barra inferior que la app: si cambias la barra en `app/index.html`, cámbiala también en `app/luz/index.html`. La terraza se guarda en IndexedDB. Al activar la sincronización de la terraza, los dispositivos usan la misma clave del jardín en la cabecera X-Key. GET y PUT /terrace?revision= gestionan una copia completa de hasta 12 MB. La revisión evita sobrescribir cambios simultáneos. Cada dispositivo comprueba los cambios al abrir el mapa, al recuperar la conexión o el foco y cada minuto con el mapa visible. El enlace de solo lectura del jardín no la incluye. Al borrar los datos del servidor también se borra la terraza.
 
 El escaneo da tres vueltas (de frente, arriba y abajo). `app/luz/vision/segment.js` dice qué hay en cada foto, sin guardarla, y `app/luz/dome.js` saca de ahí el cielo, los techos y la distancia y altura de los muros. La distancia sale del ángulo al pie del muro y de la altura del móvil. Con el escaneo se guarda qué se vio en cada dirección (números, no fotos), así que «Recalcular modelo 3D» puede volver a sacar los muros sin escanear. Una pared blanca lisa y cercana suele salir como cielo: `wallsNotSky` lo corrige, porque el cielo nunca baja del horizonte. Prueba: `node tools/test-dome.mjs`.
 
 «Medir muros con foto o vídeo» (`app/luz/photo.js`) calcula solo la altura de los muros: la persona marca en el plano dónde estaba y qué muros se ven, y en cada uno ajusta dos líneas sobre la imagen. Con la distancia que ya midió el escaneo sale la altura. La imagen no sale del móvil ni se guarda. Se prueba con `node tools/test-photo.mjs`.
+
+El escaneo es uno por jardín y no dice de qué zona es. Con una sola zona exterior con nombre, es de esa; con varias, la persona lo elige (`mj_map_zones`). La página guarda además una imagen pequeña del mapa (`mj_map_shot`, `savePicture`) que Jardín enseña en la zona. Las dos cosas se quedan en cada móvil, no se sincronizan.
 
 La app enseña Terraza en un marco a pantalla completa que se queda cargado al cambiar de pestaña (`openTerrace` en `app/app.js`). Lo que obliga a volver a cargarla está en `terraceShown` (`app/luz/bar.js`). La página también funciona sola, en `/app/luz/`.
 

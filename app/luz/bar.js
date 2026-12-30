@@ -3,6 +3,13 @@ const tabbar = document.querySelector('.tabbar');
 function drawBar() {
   tabbar.querySelector('[data-tab=chat]').hidden = !readStore('mj_chat_on', false);
   tabbar.querySelector('[data-tab=more]').classList.toggle('has-dot', readStore('mj_more_dot', false) === true);
+  // The way back to the screen it was opened from. From a zone or a plant, the end of this file writes its name instead.
+  if (inApp?.from) backTo(inApp.from());
+}
+function backTo(name) {
+  $('backName').textContent = name;
+  $('backLink').setAttribute('aria-label', (tr`Volver a`+' ') + name);
+  $('backLink').hidden = false;
 }
 drawBar();
 tabbar.addEventListener('click', event => {
@@ -37,9 +44,7 @@ function readStoreSession(key) { try { return JSON.parse(sessionStorage.getItem(
 // Opened from a zone or a plant: offer the way back to it.
 if (typeof lightContext?.zone === 'string' || lightContext?.plant) {
   const plant = (readStore('mj_data', {})?.plants || []).find(p => p?.id === lightContext.plant);
-  $('backName').textContent = plant ? plant.nick || plant.name : lightContext.zone ? (tr`Zona`+' ') + lightContext.zone : tr`Sin zona`;
-  $('backLink').setAttribute('aria-label', (tr`Volver a`+' ') + $('backName').textContent);
-  $('backLink').hidden = false;
+  backTo(plant ? plant.nick || plant.name : lightContext.zone ? (tr`Zona`+' ') + lightContext.zone : tr`Sin zona`);
 }
 
 // Windows close like the app's sheets: tap outside or drag down. The full-screen scan does not.

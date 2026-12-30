@@ -684,6 +684,8 @@ const EN = {
   "No se pudo abrir este archivo. Prueba con otra foto o con una captura del vídeo.": "Couldn’t open this file. Try another photo or a screenshot of the video.",
   "Florvia · Terraza": "Florvia · Terrace",
   "Terraza": "Terrace",
+  "Mapa de luz": "Light map",
+  "Jardín": "Garden",
   "Añadir horas de sol a la zona": "Add hours of sun to the area",
   "Abriendo la terraza guardada…": "Opening the saved terrace…",
   "¿Cuánta luz necesita?": "How much light does it need?",

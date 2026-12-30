@@ -758,16 +758,9 @@ label.link-btn { cursor: pointer; }
 .dg-text { margin: 0; font-size: 15px; line-height: 1.45; }
 
 /* Plant sheet: compact header, AI strip and folds */
-.p-top { display: flex; gap: 12px; align-items: center; }
 .p-thumb { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; flex: none; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; padding: 0; }
 .p-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .p-meta { min-width: 0; flex: 1; }
-.p-meta .muted { margin: 0 0 6px; }
-.p-meta .traits { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.p-meta .traits::-webkit-scrollbar { display: none; }
-.p-meta .trait { flex: none; }
-.dg-main:disabled { opacity: 0.5; }
-.ai-strip .ai-status { margin-top: 6px; }
 .reg { padding: 8px 10px; }
 .pf, .pf-group { background: var(--card); border: 0.5px solid var(--hairline); border-radius: 20px; padding: 0 16px; }
 .pf-group > .pf, .pf-group > .pf-add { border: 0; border-radius: 0; padding: 0; background: none; }
@@ -796,16 +789,6 @@ label.link-btn { cursor: pointer; }
 .act.flash .icon { animation: act-flash-icon 1.2s ease-out; }
 @keyframes act-flash { 0% { background: var(--accent); color: #fff; transform: scale(0.94); } 30% { transform: scale(1); } 100% { background: var(--accent-soft); } }
 @keyframes act-flash-icon { 0% { color: #fff; } 100% { color: var(--accent); } }
-.ai-strip { padding: 12px; border: 1px solid var(--ai); background: var(--ai-soft); display: flex; flex-direction: column; gap: 8px; }
-.dg-main { width: 100%; padding: 11px; border-radius: 12px; font-size: 16px; font-weight: 700; color: #fff; background: var(--ai); text-align: center; }
-@media (prefers-color-scheme: dark) { .dg-main { color: #1b1230; } }
-.dg-main:disabled { opacity: 0.5; }
-.ai-pills { display: flex; gap: 8px; }
-.ai-pill-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 999px; border: 1px solid var(--ai); color: var(--ai); font-size: 13px; font-weight: 600; background: transparent; }
-.ai-pill-btn .icon { width: 16px; height: 16px; }
-.ai-pill-btn:disabled { opacity: 0.5; }
-.ai-pill-btn:active { background: var(--ai-soft); }
-.ai-strip .ai-status { margin: 0; }
 .pf .chev, .pf-count .chev { width: 26px; height: 26px; border-radius: 50%; background: var(--track); display: inline-grid; place-items: center; color: var(--text-2); flex: none; margin-left: 8px; transition: transform 0.15s; }
 .pf .chev .icon, .pf-count .chev .icon { width: 15px; height: 15px; transform: rotate(90deg); }
 .pf[open] > summary .chev .icon { transform: rotate(-90deg); }
@@ -865,9 +848,9 @@ label.link-btn { cursor: pointer; }
 .art .fr { fill: rgba(255,255,255,.35); stroke: #fff; stroke-width: 1.4; }
 .art .lemon { fill: rgba(243,227,166,.85); } .art .berry { fill: rgba(231,120,100,.75); }
 .art .fl { fill: rgba(255,255,255,.55); stroke: rgba(255,255,255,.9); stroke-width: .9; } .art .br { fill: rgba(255,220,230,.35); stroke: rgba(255,255,255,.9); stroke-width: 1.4; }
-.thumb.gen, .p-top .p-thumb { position: relative; overflow: hidden; }
+.thumb.gen, .p-head .p-thumb { position: relative; overflow: hidden; }
 .tile-ico.gen { position: absolute; inset: 0; }
-.tile-ico.gen svg, .thumb.gen svg, .p-top .p-thumb .gen-art svg { width: 100%; height: 100%; }
+.tile-ico.gen svg, .thumb.gen svg, .p-head .p-thumb .gen-art svg { width: 100%; height: 100%; }
 .next-care { overflow: hidden; }
 .nc-art { position: relative; display: block; height: 74px; margin: -16px -16px 12px; background-size: cover; background-position: center; overflow: hidden; }
 .tile-add { z-index: 2; background: rgba(0, 0, 0, 0.55); color: #fff; }
@@ -1047,3 +1030,84 @@ body.in-chat { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 body.in-terrace { overflow: hidden; }
 body.in-terrace .terrace { visibility: visible; }
 body.in-terrace > :is(.sky, header, main, .fab, .chat-bar, .tabbar) { visibility: hidden; }
+
+/* Jardín: zones, and the page of each one with its map, sun, irrigation and plants */
+.back-link { display: inline-flex; align-items: center; gap: 2px; margin: -4px 0 2px -6px; padding: 6px 8px 6px 0; min-height: 36px; color: var(--accent); font-size: 16px; font-weight: 600; }
+.back-link[hidden] { display: none; }
+.back-link svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.zone-card { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; overflow: hidden; }
+.map-shot { position: relative; display: block; width: 100%; height: 132px; padding: 0; overflow: hidden; background: #2b3132; }
+.zone-card .map-shot { width: auto; height: 104px; margin: -16px -16px 0; }
+.map-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map-none { display: grid; place-items: center; height: 100%; color: #ffb35c; }
+.map-none .icon { width: 34px; height: 34px; }
+.map-tag { position: absolute; left: 12px; bottom: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; font-weight: 600; }
+.map-card { padding: 0; overflow: hidden; }
+.map-card .l-row { padding: 13px 16px; border-top: 0; font-weight: 600; }
+.zc-head { display: flex; align-items: center; gap: 10px; }
+.zc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zc-name b { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.zc-due { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 5px 10px; border-radius: 999px; background: var(--info-soft); color: var(--info); font-size: 13px; font-weight: 600; }
+.zc-due .icon { width: 14px; height: 14px; }
+.zc-thumbs { display: flex; gap: 8px; }
+.zc-thumb, .zc-more { width: 42px; height: 42px; border-radius: 50%; flex: none; }
+.zc-more { display: grid; place-items: center; background: var(--track); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.zone-card .chev, .map-card .chev { color: var(--text-3); display: grid; }
+.zone-card .chev .icon, .map-card .chev .icon { width: 18px; height: 18px; }
+.map-ask, .sun-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.map-ask .muted, .sun-ask .muted, .sun-ask .sec, .zone-hint { margin: 0; }
+.sun-ask .seg { align-self: stretch; }
+.sun-ask .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sun-ask .btn .icon { width: 16px; height: 16px; }
+.zone-title.with-toggle { display: flex; align-items: center; justify-content: space-between; }
+.zone-title.with-toggle .view-toggle { margin: 0; }
+button.card.link-row { width: 100%; text-align: left; padding: 14px 16px; }
+.p-line { display: flex; align-items: center; gap: 10px; border-top: 0.5px solid var(--hairline); }
+.p-line:first-child, .p-line .p-row { border-top: 0; }
+.p-line .p-row { flex: 1; min-width: 0; }
+.p-line .t-check { width: 38px; height: 38px; border-color: var(--info); color: var(--info); }
+
+/* Plant sheet: photo, name and the three tabs */
+.p-head { display: flex; align-items: center; gap: 12px; }
+.p-head .p-thumb { width: 60px; height: 60px; }
+.p-head h2 { margin: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+.p-head .p-meta .muted { margin: 2px 0 0; }
+.round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--track); color: var(--text); cursor: pointer; list-style: none; }
+.round::-webkit-details-marker { display: none; }
+.round .icon { width: 19px; height: 19px; }
+.p-menu { position: relative; flex: none; }
+.p-menu-list { position: absolute; right: 0; top: 46px; z-index: 5; min-width: 200px; padding: 6px; border-radius: 16px; background: var(--bg); border: 0.5px solid var(--hairline); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28); }
+@media (prefers-color-scheme: dark) { .p-menu-list { background: #2c2c2e; } }
+.p-menu-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; font-size: 15px; text-align: left; }
+.p-menu-list button:active { background: var(--track); }
+.p-menu-list button:disabled { opacity: 0.45; }
+.p-menu-list .icon { width: 18px; height: 18px; color: var(--text-2); }
+.p-tabs button[aria-selected="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+@media (prefers-color-scheme: dark) { .p-tabs button[aria-selected="true"] { background: #3a3a3c; } }
+.now-card { display: flex; flex-direction: column; gap: 14px; }
+.now-top { display: flex; align-items: center; gap: 12px; }
+.now-top .body { flex: 1; min-width: 0; }
+.now-top h3 { margin: 0 0 2px; font-size: 19px; line-height: 1.25; }
+.now-card.late h3 { color: var(--danger); }
+.now-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; font-size: 17px; }
+.now-btn.water { background: var(--info); }
+@media (prefers-color-scheme: dark) { .now-btn.water { color: #06142e; } }
+.now-btn .icon { width: 19px; height: 19px; }
+.now-card .n-row { padding: 12px 0 0; border-top: 0.5px solid var(--hairline); }
+.now-card .link-btn { align-self: center; min-height: 32px; }
+.ask-diag { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.ask-diag .ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ai-soft); color: var(--ai); font-size: 18px; }
+.ask-diag .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ask-diag:disabled .ic, .ask-diag:disabled b { opacity: 0.5; }
+.ask-diag .chev .icon { width: 18px; height: 18px; color: var(--text-3); }
+section.month .pf-body { padding: 0; }
+.pf-group:empty { display: none; }
+
+/* Ajustes: the version at the foot, and the notes under each row of «Copia y datos» */
+.version-foot { display: block; width: 100%; padding: 10px; font-size: 13px; color: var(--text-2); text-align: center; }
+.version-foot.new { color: var(--accent); font-weight: 600; }
+.group-foot.center { text-align: center; }
+.l-label small { display: block; font-size: 13px; color: var(--text-2); line-height: 1.35; margin-top: 1px; }
+/* The three tabs share one height, so the bar of tabs stays in its place. */
+dialog#sheet[data-plant] { min-height: 92vh; }
+.sun-ask .seg button { font-size: 14px; white-space: nowrap; }

@@ -1,7 +1,7 @@
 // What the app and the private panel (panel/) show the same way: icons, labels and the AI answers as people saw them.
 // No state here: everything comes in as arguments.
 import { tr, locale } from "./i18n.js";
-import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230k";
+import { SEASONS, SEASON_LABEL, seasonOf } from "./rules.js?v=20261230l";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const localToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -16,6 +16,7 @@ export const CASE_KIND = { place: tr`¿Dónde está mejor?`, care: tr`Ficha de c
 // (Emoji stay for content: forecast, task rows, plant placeholders.)
 const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICONS = {
+  dots: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>'),
   droplet: svg('<path d="M7.5 19.4a7.2 7.2 0 0 0 9 0 6.5 6.5 0 0 0 1.6-8.5l-4.9-7.3a1.4 1.4 0 0 0-2.4 0l-4.9 7.3a6.5 6.5 0 0 0 1.6 8.5z"/>'),
   flask: svg('<path d="M9 3h6M10 9h4M10 3v6l-4 11a.7.7 0 0 0 .5 1h11a.7.7 0 0 0 .5-1l-4-11V3"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
