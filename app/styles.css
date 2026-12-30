@@ -1089,10 +1089,11 @@ button.card.link-row { width: 100%; text-align: left; padding: 14px 16px; }
 .now-top .body { flex: 1; min-width: 0; }
 .now-top h3 { margin: 0 0 2px; font-size: 19px; line-height: 1.25; }
 .now-card.late h3 { color: var(--danger); }
-.now-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; font-size: 17px; }
+.now-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.now-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 11px; font-size: 15px; }
 .now-btn.water { background: var(--info); }
 @media (prefers-color-scheme: dark) { .now-btn.water { color: #06142e; } }
-.now-btn .icon { width: 19px; height: 19px; }
+.now-btn .icon { width: 16px; height: 16px; }
 .now-card .n-row { padding: 12px 0 0; border-top: 0.5px solid var(--hairline); }
 .now-card .link-btn { align-self: center; min-height: 32px; }
 .ask-diag { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--ai-soft); }

@@ -1265,4 +1265,5 @@ export const EN = {
   "Decir cuánto sol da en {0}": "Say how much sun {0} gets",
   "Esta es su ficha. Solo falta decir en qué punto está.": "This is its page. All that’s left is to say where it is.",
   "Esta es su ficha.": "This is its page.",
+  "Tiene el sol que pide ({0}) {1} de los 12 meses.": "It gets the sun it needs ({0}) in {1} of the 12 months.",
 };

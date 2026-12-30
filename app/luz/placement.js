@@ -36,6 +36,7 @@ function setupPlantChoice() {
   $('lightNeed').onchange = () => refresh(false);
   $('placeHere').onclick = savePlaceHere;
   $('unplace').onclick = takeOffMap;
+  $('goBest').onclick = () => { if (fitGrid?.best) describeSpot(fitGrid.best); };
   $('clearPlant').onclick = () => { clearPlantFit(); refresh(false); };
   // On the example the answer would be about a made-up terrace: scan first.
   if (lightContext?.plant && !plan.example) {
@@ -256,8 +257,9 @@ function inspectSpot(p) {
   const g=fitGrid;
   const cell=g.cells[Math.min(g.rows-1,Math.floor(p.y/plan.h*g.rows))*g.cols+Math.min(g.cols-1,Math.floor(p.x/plan.w*g.cols))];
   if(!cell) {
-    $('spotTitle').textContent=tr`Sin datos suficientes`;
-    $('spotInfo').textContent=tr`Escanea desde aquí para comparar esta zona.`;
+    $('spotFit').className='';
+    $('spotTitle').textContent=tr`Aquí no sé cuánto sol da`;
+    $('spotInfo').textContent=tr`El escaneo no llega a este punto. Puedes colocarla igual, o escanear desde aquí para saberlo.`;
     $('plantResult').querySelector('details').hidden=true;
     model.fitRing.visible=true;
     markSpot(p);g.selected=null;
@@ -267,6 +269,13 @@ function inspectSpot(p) {
   }
   describeSpot(cell);
 }
+const wants={sun:tr`6 h o más de sol al día`,partial:tr`entre 3 y 6 h de sol al día`,shade:tr`menos de 3 h de sol al día`,sensitive:tr`1 h de sol al día como mucho`};
+// Over the year: -1 too little sun for the plant, 1 too much, 0 some months each.
+function lightSide(values,need) {
+  const [lo,hi]=need==='sun'?[6,24]:need==='partial'?[3,6]:need==='shade'?[0,3]:[0,1];
+  const less=values.filter(v=>v[0]<lo).length, more=values.filter(v=>v[1]>hi).length;
+  return less>2*more?-1:more>2*less?1:0;
+}
 function describeSpot(cell) {
   const g=fitGrid;
   g.selected=cell;
@@ -275,10 +284,14 @@ function describeSpot(cell) {
   offerPlace(cell);
   $('plantResult').hidden=false;
   $('plantResult').querySelector('details').hidden=false;
-  const best=cell===g.best;
-  $('spotTitle').textContent=(best?(cell.matches>=9?tr`Mejor zona`:tr`Mejor alternativa`):tr`Zona seleccionada`)+' · '+cell.near;
-  $('spotInfo').textContent=needText[g.need]+(' '+tr`de sol directo al día. Coincide en`+' ')+(g.partial?(tr`al menos`+' '):'')+cell.matches+(' '+tr`de 12 meses.`)+
-    (g.best.matches<9?(' '+tr`Ninguna zona llega a 9 meses.`):'');
+  const best=cell===g.best, good=cell.matches>=9, name=fitPlantName();
+  const h=v=>String(Math.round(v*10)/10).replace('.',DEC), avg=k=>cell.values.reduce((n,v)=>n+v[k],0)/12;
+  const got=h(avg(0))===h(avg(1))?h(avg(0)):h(avg(0))+'–'+h(avg(1));
+  const side=lightSide(cell.values,g.need);
+  $('spotFit').className=good?'good':'bad';
+  $('spotTitle').textContent=good?best?tr`El mejor sitio`:tr`Buen sitio`:side<0?tr`Aquí le falta sol`:side>0?tr`Aquí le da demasiado sol`:tr`Aquí el sol cambia mucho durante el año`;
+  $('spotInfo').textContent=tr`${name} pide ${wants[g.need]}. Aquí recibe ${got} h de media y tiene lo que pide ${(g.partial?tr`al menos`+' ':'')+cell.matches} de los 12 meses.`+
+    (g.best.matches<9&&best?' '+tr`Es lo mejor de lo que has escaneado.`:'');
   const hours=v=>v.toFixed(1).replace('.',DEC);
   $('monthlyLight').replaceChildren(...cell.values.map(([lo,hi],i)=>{
     const row=document.createElement('span');
@@ -310,7 +323,11 @@ function offerPlace(cell){
   if($('placeRow').hidden)return;
   const own=placedPlants().find(s=>s.id===plant.id);
   const step=Math.max(plan.w,plan.h)/34, here=own && Math.abs(own.x-cell.x)<=step*.6 && Math.abs(own.y-cell.y)<=step*.6;
-  $('placeHere').textContent=here?tr`Está aquí`+' ✓':own?tr`Mover ${fitPlantName()} aquí`:tr`Colocar ${fitPlantName()} aquí`;
+  // In a poor spot the first button takes to the best one; placing it here is still possible.
+  const poor=cell.matches<9 && fitGrid?.best && cell!==fitGrid.best && fitGrid.best.score>cell.score;
+  $('goBest').hidden=!poor;
+  $('placeHere').classList.toggle('primary',!poor);
+  $('placeHere').textContent=here?tr`Está aquí`+' ✓':poor?own?tr`Mover aquí de todos modos`:tr`Colocar aquí de todos modos`:own?tr`Mover ${fitPlantName()} aquí`:tr`Colocar ${fitPlantName()} aquí`;
   $('placeHere').disabled=!!here;
   $('unplace').hidden=!own;
 }

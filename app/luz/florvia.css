@@ -283,3 +283,14 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 #placeRow {scroll-margin-bottom:calc(90px + var(--safe-bottom,env(safe-area-inset-bottom)))}
 /* With a plant chosen, the button that counts is «Colocar … aquí». */
 #board.fitting #scanDock {display:none!important}
+/* Whether the point chosen suits the plant */
+#spotFit {padding:12px 14px;border-radius:14px;background:var(--bg)}
+#spotFit.good {background:rgba(36,180,104,.14)}
+#spotFit.bad {background:rgba(237,166,78,.22)}
+#spotFit strong {font-size:17px}
+#spotFit strong:before {display:inline-block;content:"";width:11px;height:11px;border-radius:50%;margin-right:8px;background:#84909c}
+#spotFit.good strong:before {background:#24b468}
+#spotFit.bad strong:before {background:#eda64e}
+#placeRow {flex-wrap:wrap}
+#placeRow #goBest {flex:1 0 100%}
+#placeRow #goBest:not([hidden]) ~ #placeHere {flex:1}

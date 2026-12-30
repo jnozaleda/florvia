@@ -800,6 +800,21 @@ const EN = {
   "Colocar {0} aquí": "Place {0} here",
   "{0} ya está en el mapa": "{0} is already on the map",
   "{0} aún no está en el mapa": "{0} isn’t on the map yet",
+  "6 h o más de sol al día": "6 h or more of sun a day",
+  "entre 3 y 6 h de sol al día": "3 to 6 h of sun a day",
+  "menos de 3 h de sol al día": "less than 3 h of sun a day",
+  "1 h de sol al día como mucho": "1 h of sun a day at most",
+  "El mejor sitio": "The best spot",
+  "Aquí le falta sol": "Not enough sun here",
+  "Aquí le da demasiado sol": "Too much sun here",
+  "Aquí el sol cambia mucho durante el año": "The sun here changes a lot over the year",
+  "{0} pide {1}. Aquí recibe {2} h de media y tiene lo que pide {3} de los 12 meses.": "{0} needs {1}. Here it gets {2} h on average, and what it needs in {3} of the 12 months.",
+  "Es lo mejor de lo que has escaneado.": "It’s the best of what you have scanned.",
+  "Aquí no sé cuánto sol da": "I can’t tell how much sun it gets here",
+  "El escaneo no llega a este punto. Puedes colocarla igual, o escanear desde aquí para saberlo.": "The scan doesn’t reach this point. You can place it anyway, or scan from here to find out.",
+  "Mover aquí de todos modos": "Move it here anyway",
+  "Colocar aquí de todos modos": "Place it here anyway",
+  "Ver el mejor sitio": "See the best spot",
 };
 function tr(strings, ...values) {
   let key = strings[0];

@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230w";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230w";
+import { setSky } from "./sky.js?v=20261230y";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230y";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230w";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230w";
-import { buildICS } from "./calendar.js?v=20261230w";
-import { scrubPlant } from "./clean.js?v=20261230w";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230w";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230w";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230w";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230y";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230y";
+import { buildICS } from "./calendar.js?v=20261230y";
+import { scrubPlant } from "./clean.js?v=20261230y";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230y";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230y";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230y";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra7";
+  terrace.src = "./luz/index.html?v=barra8";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -721,11 +721,16 @@ function placeCard(p) {
   const exposure = exposureOf(p, zoneSun());
   const known = Boolean(p.sunNeed || p.sunSensitive);
   const advice = sunAdvice(p, zoneSun(), state.weather);
-  const fit = known && exposure ? advice?.level ?? sunFit(p.sunNeed, p.sunSensitive, exposure) : null;
   const month = Number(localToday().slice(5, 7)) - 1, hours = mapped ? p.spot?.hours : null;
+  // With the sun measured at its point, the same rule as on the map: what it needs at least 9 months a year.
+  const range = p.sunSensitive ? [0, 1.01] : { sun: [6, 99], partial: [3, 6], shade: [0, 3] }[p.sunNeed];
+  const months = known && hours ? hours.filter((h) => h >= range[0] && h < range[1]).length : null;
+  const byZone = known && exposure ? advice?.level ?? sunFit(p.sunNeed, p.sunSensitive, exposure) : null;
+  const fit = months === null ? byZone : months >= 9 ? "ok" : byZone === "no" ? "no" : "warn";
   const title = fit === "ok" ? tr`Está en buen sitio` : fit === "warn" ? tr`Sitio mejorable` : fit === "no" ? tr`No es buen sitio` : tr`No sé si es buen sitio`;
   const why = !fit ? (exposure ? tr`Falta saber cuánto sol pide.` : tr`Falta saber cuánto sol le da.`)
-    : advice?.text ?? (fit === "ok" ? tr`Pide ${p.sunSensitive ? tr`sombra` : SUN_NEED_LABEL[p.sunNeed]} y lo tiene.` : zoneReason(p.sunNeed, p.sunSensitive, exposure));
+    : months !== null && fit !== "ok" ? tr`Tiene el sol que pide (${p.sunSensitive ? tr`sombra` : SUN_NEED_LABEL[p.sunNeed]}) ${months} de los 12 meses.`
+    : months === null && advice?.text ? advice.text : (fit === "ok" ? tr`Pide ${p.sunSensitive ? tr`sombra` : SUN_NEED_LABEL[p.sunNeed]} y lo tiene.` : zoneReason(p.sunNeed, p.sunSensitive, exposure));
   const sun = hours ? tr`Aquí recibe ${hoursText(mean(hours))} h de sol al día de media, y ${hoursText(hours[month])} h en ${fmtDate(localToday(), { month: "long" })}.`
     : mapped && p.spot ? tr`En este punto el escaneo no llega a medir el sol: cuento con el de la zona.` : "";
   const dot = mapped && p.spot ? shotDot(p.id) : null;
@@ -1246,7 +1251,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230w";
+      sc.src = "vendor/qrcode.min.js?v=20261230y";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -2389,10 +2394,8 @@ function plantSheet(id) {
       <div class="row"><button type="button" class="btn small" data-action="indoor-set" data-id="${p.id}" data-v="1">${tr`Sí, dentro`}</button><button type="button" class="btn small secondary" data-action="indoor-set" data-id="${p.id}" data-v="0">${tr`No, está fuera`}</button></div></div></section>` : ""}
     <section class="card now-card ${now?.kind ?? ""}">
       ${now ? `<div class="now-top"><span class="t-ico water">${ICONS[now.kind === "done" ? "check" : wait ? "cloud-rain" : irrigated(p) ? "drip" : "droplet"]}</span><div class="body"><h3>${now.title}</h3>${now.sub ? `<span class="muted small">${now.sub}</span>` : ""}</div></div>` : ""}
-      ${now?.button ? `<button type="button" class="btn block now-btn ${now.button}" data-action="log" data-type="water" data-id="${p.id}" data-reopen="1">${now.button === "water" ? ICONS.droplet : ""}${tr`He regado`}</button>` : ""}
-      ${now?.kind === "done" ? `<button type="button" class="link-btn" data-action="del-log" data-log="${wateredToday.id}" data-id="${p.id}">${tr`Deshacer`}</button>` : ""}
+      <div class="now-acts">${now?.button ? `<button type="button" class="btn now-btn ${now.button}" data-action="log" data-type="water" data-id="${p.id}" data-reopen="1">${ICONS.droplet}${tr`He regado`}</button>` : ""}${now?.kind === "done" ? `<button type="button" class="btn secondary now-btn" data-action="del-log" data-log="${wateredToday.id}" data-id="${p.id}">${tr`Deshacer`}</button>` : ""}<button type="button" class="btn secondary now-btn" data-action="pf-tab" data-tab="log">${tr`Apuntar otra cosa`}</button></div>
       ${feedLine}
-      <button type="button" class="link-btn now-other" data-action="pf-tab" data-tab="log">${tr`Apuntar otra cosa`}</button>
     </section>
     ${placeFirst ? "" : placeCard(p)}
     <button type="button" class="card ask-diag" data-action="diag-open" data-id="${p.id}" ${aiOff() ? "disabled" : ""}><span class="ic" aria-hidden="true">${ICONS.camera}</span><span class="body"><b>${tr`¿Le pasa algo?`}</b><span class="muted small">${aiOff() ? tr`La IA está apagada en este móvil (Ajustes → Asistente IA).` : tr`Hazle una foto o cuéntame qué ves`}</span></span>${aiOff() ? "" : `<span class="ask-go">${tr`Consultar`}</span>`}</button>
