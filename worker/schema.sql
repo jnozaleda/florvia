@@ -161,3 +161,7 @@ CREATE TABLE IF NOT EXISTS terraces (
   content TEXT NOT NULL,
   PRIMARY KEY (garden, part)
 );
+-- Every attempt with an AI model and how it ended (src/panel.js, which also creates the table): "ok" or the reason (denied, credit, cap…).
+-- Nothing about who asked. Kept 90 days.
+CREATE TABLE IF NOT EXISTS ai_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, result TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_ai_tries_day ON ai_tries(day);

@@ -28,13 +28,13 @@ const call = (path, method, code) => worker.fetch(new Request(`https://api.florv
 let failed = 0;
 async function test(name, fn) { try { await fn(); console.log("ok   ", name); } catch (e) { failed++; console.log("FALLA", name, "\n     ", e.message); } }
 
-const ROUTES = [["GET", "/stats2?days=30"], ["GET", "/stats/web?days=30"], ["GET", "/feedback"], ["GET", "/cases?limit=30"], ["GET", "/case/abcdef123456"],
+const ROUTES = [["GET", "/stats2?days=30"], ["GET", "/stats/web?days=30"], ["GET", "/feedback"], ["GET", "/cases?limit=30"], ["GET", "/case/abcdef123456"], ["GET", "/person?id=abcdef123456"], ["GET", "/news?since=1"],
   ["POST", "/feedback/status"], ["POST", "/case/status"], ["POST", "/internal"], ["POST", "/usage/label"], ["POST", "/notify"], ["POST", "/push/admin"]];
 for (const [method, path] of ROUTES) await test(`${method} ${path}: 401 sin código y con uno equivocado`, async () => {
   assert.equal((await call(path, method)).status, 401);
   assert.equal((await call(path, method, "otro-codigo")).status, 401);
 });
-for (const path of ["/stats2?days=30", "/stats/web?days=30", "/feedback", "/cases?limit=30"]) await test(`GET ${path}: con el código, 200`, async () => assert.equal((await call(path, "GET", "test-code")).status, 200));
+for (const path of ["/stats2?days=30", "/stats/web?days=30", "/feedback", "/cases?limit=30", "/news?since=1"]) await test(`GET ${path}: con el código, 200`, async () => assert.equal((await call(path, "GET", "test-code")).status, 200));
 
 const panel = read("panel/panel.js");
 await test("el panel no pide ninguna ruta que falte en esta prueba", () => {
