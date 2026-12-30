@@ -66,20 +66,35 @@ export function monthTasks(plants, log, today) {
 }
 
 // Garden-wide jobs (clean, mulch, protect from cold) are done for every plant at once, so the
-// week card shows one row per type with all its plants; one tick logs it on each. Pruning,
-// repotting, treating and harvesting stay per plant.
+// week card shows one row per type with all its plants; one tick logs it on each. Harvesting is one
+// row per species: two lemon trees are picked together, though the AI words each calendar its own way
+// («Cosechar limones», «Cosechar limones maduros»). Pruning, repotting and treating stay per plant.
 export const GROUPED_TYPES = { clean: "Limpiar hojas secas y flores marchitas", mulch: "Acolchar", protect: "Proteger del frío" };
+// «Citrus × limon», «Citrus x limon» and «Citrus limon 'Eureka'» are the same species.
+const speciesKey = (plant) => normName(plant.species).split(" ").filter((w) => w && !SPECIES_NOISE.has(w)).slice(0, 2).join(" ");
+function groupKey(x, seen) {
+  if (GROUPED_TYPES[x.task.type]) return x.task.type;
+  const species = x.task.type === "harvest" && speciesKey(x.plant);
+  if (!species) return null;
+  // Two harvests of one plant (flowers and fruit) are different jobs: the second goes to its own row.
+  const nth = seen[x.plant.id] = (seen[x.plant.id] ?? 0) + 1;
+  return `harvest:${species}:${nth}`;
+}
 export function groupGardenTasks(items) {
   const out = [];
   const groups = {};
+  const seen = {};
   for (const x of items) {
-    const type = x.task.type;
-    if (!GROUPED_TYPES[type]) { out.push({ members: [x], title: x.task.title, how: x.task.how, window: x.window, done: x.done }); continue; }
-    if (!groups[type]) out.push(groups[type] = { members: [], how: x.task.how, type });
-    groups[type].members.push(x);
+    const key = groupKey(x, seen);
+    if (!key) { out.push({ members: [x], title: x.task.title, how: x.task.how, window: x.window, done: x.done }); continue; }
+    if (!groups[key]) out.push(groups[key] = { members: [], type: x.task.type });
+    groups[key].members.push(x);
   }
   for (const g of Object.values(groups)) {
-    g.title = g.members.length > 1 ? GROUPED_TYPES[g.type] : g.members[0].task.title;
+    // A harvest keeps the shortest of its titles, with the explanation that goes with it.
+    const lead = g.type === "harvest" ? g.members.reduce((a, m) => (m.task.title.length < a.task.title.length ? m : a)) : g.members[0];
+    g.how = lead.task.how;
+    g.title = g.members.length > 1 && GROUPED_TYPES[g.type] ? GROUPED_TYPES[g.type] : lead.task.title;
     g.done = g.members.every((m) => m.done);
     g.window = g.members.reduce((a, m) => (m.window.lastMonth < a.lastMonth ? m.window : a), g.members[0].window);
   }
