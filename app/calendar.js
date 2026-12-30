@@ -4,7 +4,7 @@
 // subscription (phase 2).
 
 import { tr } from "./i18n.js";
-import { CARE, SEASON_LABEL, nextDue, intervalFor, seasonOf, seasonStart, nextSeasonStart, addDays, irrigated, plantLabel } from "./rules.js?v=20261230q";
+import { CARE, SEASON_LABEL, nextDue, intervalFor, seasonOf, seasonStart, nextSeasonStart, addDays, irrigated, plantLabel } from "./rules.js?v=20261230r";
 
 const esc = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
 const compact = (iso) => iso.replaceAll("-", "");

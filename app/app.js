@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230q";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230q";
+import { setSky } from "./sky.js?v=20261230r";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230r";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230q";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230q";
-import { buildICS } from "./calendar.js?v=20261230q";
-import { scrubPlant } from "./clean.js?v=20261230q";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230q";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230q";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230q";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230r";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230r";
+import { buildICS } from "./calendar.js?v=20261230r";
+import { scrubPlant } from "./clean.js?v=20261230r";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230r";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230r";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230r";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -1218,7 +1218,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230q";
+      sc.src = "vendor/qrcode.min.js?v=20261230r";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -2584,9 +2584,11 @@ async function diagGo() {
 // «Qué planto aquí»: the AI proposes plants for one of the user's zones or for a site they describe
 // (Worker /suggest). Each pick opens in Explorar, which already knows how to judge and add it.
 let suggest = null; // { zone: name | null (= otro sitio), siteSun, siteDesc, prefs: [], note, state: "idle" | "loading" | "done" | "error", res, error }
+// From a zone it is for that zone and doesn't ask where; from «+» it does.
 function suggestOpen(zone) {
   const zones = allZones();
   suggest = { zone: zone && zones.includes(zone) ? zone : zone === "" ? null : zones[0] ?? null, siteSun: "", siteDesc: "", prefs: [], note: "", state: "idle" };
+  suggest.fixed = Boolean(zone) && suggest.zone === zone;
   if (zone === undefined && !zones.length) suggest.zone = null;
   suggestSheet();
 }
@@ -2598,7 +2600,7 @@ function suggestRead() { // keep what is typed before the sheet redraws
 function suggestSiteName() { return suggest.zone ?? tr`Otro sitio`; }
 function suggestSheet() {
   const sg = suggest;
-  const head = `<div class="sheet-head"><h2>${tr`Qué planto aquí`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
+  const head = `<div class="sheet-head"><h2>${sg?.fixed ? tr`Planta nueva` : tr`Qué planto aquí`}</h2><button class="btn small secondary" data-action="close">${tr`Cerrar`}</button></div>`;
   if (!sg) return;
   if (sg.state === "loading") return openSheet(`${head}<div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Buscando plantas para ${esc(suggestSiteName())}…`}</div>`, "suggest");
   if (sg.state === "done") {
@@ -2616,16 +2618,20 @@ function suggestSheet() {
       <button type="button" class="btn block secondary" data-action="sg-back">${tr`Cambiar la búsqueda`}</button>`, "suggest");
   }
   const zones = allZones();
-  const zoneCard = (name) => {
+  const zoneBits = (name) => {
     const i = zoneInfo()[name] ?? {};
-    const bits = [SUN_LABEL[zoneSun()[name]] ?? "", i.every ? tr`riego cada ${i.every} ${i.every === 1 ? tr`día` : tr`días`}` : "", i.desc ? `«${i.desc.length > 70 ? `${i.desc.slice(0, 70)}…` : i.desc}»` : ""].filter(Boolean).join(" · ");
+    return [SUN_LABEL[zoneSun()[name]] ?? "", i.every ? tr`riego cada ${i.every} ${i.every === 1 ? tr`día` : tr`días`}` : "", i.desc ? `«${i.desc.length > 70 ? `${i.desc.slice(0, 70)}…` : i.desc}»` : ""].filter(Boolean).join(" · ");
+  };
+  const zoneCard = (name) => {
+    const bits = zoneBits(name);
     return `<button type="button" class="sg-zone ${sg.zone === name ? "on" : ""}" data-action="sg-zone" data-zone="${esc(name)}" aria-pressed="${sg.zone === name}"><b>${esc(name)}</b>${bits ? `<small>${esc(bits)}</small>` : ""}</button>`;
   };
+  const where = sg.fixed ? `<p class="n-tip sg-known">${ICONS.pin}<span><b>${tr`Para ${esc(sg.zone)}`}</b>${zoneBits(sg.zone) ? `<br>${esc(zoneBits(sg.zone))}` : ""}</span></p>` : `<div class="group-title">${tr`¿Dónde?`}</div>
+    ${zones.map(zoneCard).join("")}
+    <button type="button" class="sg-zone ${sg.zone === null ? "on" : ""}" data-action="sg-zone" data-zone="" data-other="1" aria-pressed="${sg.zone === null}"><b>${tr`Otro sitio…`}</b><small>${tr`Un pasillo, una terraza, una ventana…`}</small></button>`;
   openSheet(`${head}
     <p class="muted small">${tr`La IA propone plantas que encajen con el sol, el riego y lo que hayas escrito del sitio.`}</p>
-    <div class="group-title">${tr`¿Dónde?`}</div>
-    ${zones.map(zoneCard).join("")}
-    <button type="button" class="sg-zone ${sg.zone === null ? "on" : ""}" data-action="sg-zone" data-zone="" data-other="1" aria-pressed="${sg.zone === null}"><b>${tr`Otro sitio…`}</b><small>${tr`Un pasillo, una terraza, una ventana…`}</small></button>
+    ${where}
     ${sg.zone === null ? `<div class="seg" role="radiogroup" aria-label="${tr`Luz del sitio`}">${[["sun", tr`Sol`], ["partial", tr`Media sombra`], ["shade", tr`Sombra`]].map(([v, t]) => `<button type="button" role="radio" aria-checked="${sg.siteSun === v}" data-action="sg-sun" data-sun="${v}">${t}</button>`).join("")}</div>
       <textarea id="sgDesc" maxlength="300" rows="3" class="big-input" placeholder="${tr`Cómo es el sitio: luz, viento, si es maceta o suelo…`}">${esc(sg.siteDesc)}</textarea>` : ""}
     <div class="group-title">${tr`Qué busco`} <span class="muted">${tr`(opcional)`}</span></div>

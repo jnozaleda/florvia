@@ -1245,4 +1245,6 @@ export const EN = {
   "Florvia lo tiene en cuenta al decirte dónde va mejor cada planta y cuáles encajan aquí.": "Florvia takes this into account when telling you where each plant does best and which ones fit here.",
   "1 día tarde": "1 day late",
   "{0} días tarde": "{0} days late",
+  "Planta nueva": "New plant",
+  "Para {0}": "For {0}",
 };

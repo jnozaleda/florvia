@@ -1129,3 +1129,4 @@ button.fit-row b { font-size: 15px; }
 .l-label .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .done-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--info); }
 .done-btn .icon { width: 15px; height: 15px; }
+.sg-known { margin: 0 0 4px; padding-top: 0; border-top: 0; }
