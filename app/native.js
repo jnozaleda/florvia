@@ -6,6 +6,8 @@
 // - las fotos se hacen con la cámara del sistema, los enlaces externos se abren en el navegador
 //   integrado y compartir usa la hoja de iOS.
 
+import { tr } from "./i18n.js";
+
 const cap = () => (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" ? window.Capacitor : null);
 export const isNative = Boolean(cap()?.isNativePlatform());
 const plugin = (name) => cap()?.Plugins?.[name];
@@ -107,10 +109,10 @@ function patchCamera() {
         correctOrientation: true,
         resultType: "base64",
         source: "PROMPT",
-        promptLabelHeader: "Añadir una foto",
-        promptLabelPhoto: "Elegir de la fototeca",
-        promptLabelPicture: "Hacer una foto",
-        promptLabelCancel: "Cancelar",
+        promptLabelHeader: tr`Añadir una foto`,
+        promptLabelPhoto: tr`Elegir de la fototeca`,
+        promptLabelPicture: tr`Hacer una foto`,
+        promptLabelCancel: tr`Cancelar`,
       });
       if (!photo?.base64String) return;
       // Sin fetch("data:…"): la CSP de index.html (connect-src) lo bloquea.
@@ -130,7 +132,7 @@ export async function shareAny({ title = "Florvia", text = "", url = "" } = {}) 
   if (isNative) {
     const S = plugin("Share");
     if (S) {
-      try { await S.share({ title, text, url, dialogTitle: "Compartir" }); } catch {}
+      try { await S.share({ title, text, url, dialogTitle: tr`Compartir` }); } catch {}
       return;
     }
   }
@@ -200,7 +202,7 @@ async function listenToken() {
     if (changed) onNewToken?.();
     P.removeAllDeliveredNotifications().catch(() => {}); // también pone a cero el número del icono
   });
-  await P.addListener("registrationError", (err) => { pushError = err?.message ?? "registro"; });
+  await P.addListener("registrationError", (err) => { pushError = err?.message ?? tr`registro`; });
   await P.addListener("notificationActionPerformed", ({ notification }) => {
     if (notification?.data?.url) location.hash = String(notification.data.url).replace(/^\.\//, "");
   });
@@ -224,17 +226,17 @@ export async function nativePushResume(onChange) {
 // Devuelve null si se ha pedido el permiso y el token, o un mensaje de error para mostrar.
 export async function nativePushOn() {
   const P = plugin("PushNotifications");
-  if (!P) return "Esta versión no puede recibir avisos.";
+  if (!P) return tr`Esta versión no puede recibir avisos.`;
   pushError = "";
   await listenToken();
   try {
     const perm = await P.checkPermissions();
-    if (perm.receive !== "granted" && (await P.requestPermissions()).receive !== "granted") return "Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del iPhone, en Notificaciones.";
+    if (perm.receive !== "granted" && (await P.requestPermissions()).receive !== "granted") return tr`Sin permiso no se pueden enviar avisos. Puedes darlo en los ajustes del iPhone, en Notificaciones.`;
     await P.register();
     for (let i = 0; i < 32 && !nativeToken() && !pushError; i++) await new Promise((resolve) => setTimeout(resolve, 250));
     if (nativeToken()) return null;
-    return pushError ? `No se ha podido activar (${pushError}).` : "El iPhone aún no ha devuelto el permiso. Vuelve a pulsar en un momento.";
-  } catch (err) { return `No se ha podido activar (${err.message}).`; }
+    return pushError ? tr`No se ha podido activar (${pushError}).` : tr`El iPhone aún no ha devuelto el permiso. Vuelve a pulsar en un momento.`;
+  } catch (err) { return tr`No se ha podido activar (${err.message}).`; }
 }
 
 export async function nativePushOff() {

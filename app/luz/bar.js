@@ -37,8 +37,8 @@ function readStoreSession(key) { try { return JSON.parse(sessionStorage.getItem(
 // Opened from a zone or a plant: offer the way back to it.
 if (typeof lightContext?.zone === 'string' || lightContext?.plant) {
   const plant = (readStore('mj_data', {})?.plants || []).find(p => p?.id === lightContext.plant);
-  $('backName').textContent = plant ? plant.nick || plant.name : lightContext.zone ? 'Zona ' + lightContext.zone : 'Sin zona';
-  $('backLink').setAttribute('aria-label', 'Volver a ' + $('backName').textContent);
+  $('backName').textContent = plant ? plant.nick || plant.name : lightContext.zone ? (tr`Zona`+' ') + lightContext.zone : tr`Sin zona`;
+  $('backLink').setAttribute('aria-label', (tr`Volver a`+' ') + $('backName').textContent);
   $('backLink').hidden = false;
 }
 

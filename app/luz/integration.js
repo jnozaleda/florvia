@@ -5,7 +5,7 @@ try { lightContext = JSON.parse(sessionStorage.getItem('mj_light')); } catch {}
 // The city chosen in the app. Same default as app.js while the person has not chosen one.
 function appCity() {
   const loc = readStore('mj_loc', null);
-  return Number.isFinite(loc?.lat) && Number.isFinite(loc?.lon) ? {...loc, name: String(loc.name || 'tu ciudad')}
+  return Number.isFinite(loc?.lat) && Number.isFinite(loc?.lon) ? {...loc, name: String(loc.name || tr`tu ciudad`)}
     : {name: 'Madrid', lat: 40.4168, lon: -3.7038};
 }
 function movePlan({lat, lon}) { plan.lat = lat; plan.lon = lon; }
@@ -15,11 +15,11 @@ function samePlace(a, b) {
 }
 function showPlace() {
   const city = appCity(), same = samePlace(plan, city);
-  $('placeName').textContent = same ? city.name : 'Otra ubicación';
+  $('placeName').textContent = same ? city.name : tr`Otra ubicación`;
   $('placeNote').hidden = same;
-  $('placeNote').querySelector('p').textContent = 'Las horas de sol se calculan para ' + plan.lat.toFixed(2).replace('.', ',') + '°, ' +
-    plan.lon.toFixed(2).replace('.', ',') + '°. La app está en ' + city.name + '.';
-  $('followCity').textContent = 'Usar ' + city.name;
+  $('placeNote').querySelector('p').textContent = (tr`Las horas de sol se calculan para`+' ') + plan.lat.toFixed(2).replace('.',DEC) + '°, ' +
+    plan.lon.toFixed(2).replace('.',DEC) + (tr`°. La app está en`+' ') + city.name + '.';
+  $('followCity').textContent = (tr`Usar`+' ') + city.name;
 }
 function followCity() {
   delete plan.placed;
@@ -33,8 +33,8 @@ function updateZoneLink(q) {
   $('zoneLink').hidden = false;
   const usable = q?.scan && !q.scan.demo && q.scan.low.some(Number.isFinite);
   $('usePoint').hidden = !usable;
-  $('zoneHint').textContent = (lightContext.zone || 'Sin zona') + ' · ' +
-    (usable ? pinName(q) + ' · Revisa la descripción al volver a Florvia.' : 'Elige un escaneo o importa tu terraza para añadir las horas de sol.');
+  $('zoneHint').textContent = (lightContext.zone || tr`Sin zona`) + ' · ' +
+    (usable ? pinName(q) + (' '+tr`· Revisa la descripción al volver a Florvia.`) : tr`Elige un escaneo o importa tu terraza para añadir las horas de sol.`);
 }
 
 $('usePoint').onclick = () => {
@@ -48,12 +48,12 @@ $('usePoint').onclick = () => {
     return names[m].toLowerCase() + ' ' + duration(Math.round(total / month.length));
   });
   const gaps = year.some(day => day.includes(3));
-  const summary = pinName(q) + ' · Sol directo estimado al día en ' + Y + ' (' + means.join(', ') + ').' +
-    (gaps ? ' Hay direcciones sin medir.' : '');
+  const summary = pinName(q) + (' '+tr`· Sol directo estimado al día en`+' ') + Y + ' (' + means.join(', ') + ').' +
+    (gaps ? (' '+tr`Hay direcciones sin medir.`) : '');
   try {
     sessionStorage.setItem('mj_light', JSON.stringify({...lightContext, summary}));
     leaveMap('../index.html#mapa-luz');
-  } catch { alert('No se pudo volver a la zona. Puedes copiar este texto.\n' + summary); }
+  } catch { alert((tr`No se pudo volver a la zona. Puedes copiar este texto.`+'\n') + summary); }
 };
 
 function validatePlan(p) {
@@ -93,7 +93,7 @@ $('restoreFile').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  if (!storeDB) return alert('Activa el almacenamiento local para importar la terraza.');
+  if (!storeDB) return alert(tr`Activa el almacenamiento local para importar la terraza.`);
   let candidate, background;
   try {
     if (file.size > 32000000) throw Error();
@@ -103,11 +103,11 @@ $('restoreFile').onchange = async e => {
     validatePlan(candidate);
     background = candidate.image ? await decode(candidate.image) : null;
   } catch {
-    return alert('No se pudo leer la terraza. Usa el archivo JSON de «Compartir y copias → Descargar copia» del prototipo.');
+    return alert(tr`No se pudo leer la terraza. Usa el archivo JSON de «Compartir y copias → Descargar copia» del prototipo.`);
   }
   const n = candidate.points.filter(q => q.scan && !q.scan.demo).length;
-  if (!confirm('¿Importar esta terraza con ' + n + ' escaneos?' +
-    (plan.example && !plan.changed ? '' : ' Sustituirá la terraza actual. Descarga una copia primero si quieres conservarla.'))) return;
+  if (!confirm((tr`¿Importar esta terraza con`+' ') + n + (' '+tr`escaneos?`) +
+    (plan.example && !plan.changed ? '' : (' '+tr`Sustituirá la terraza actual. Descarga una copia primero si quieres conservarla.`)))) return;
   pausePlan();
   const previous = plan, previousImage = img;
   document.querySelector('main').inert = true;
@@ -127,6 +127,6 @@ $('restoreFile').onchange = async e => {
     img = previousImage;
     document.querySelector('main').inert = false;
     refresh(false);
-    alert('No se pudo importar. Se conserva la terraza anterior.');
+    alert(tr`No se pudo importar. Se conserva la terraza anterior.`);
   }
 };

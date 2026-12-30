@@ -181,9 +181,11 @@
   </nav>
 
 <div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
+<script src="i18n.js?v=1"></script>
 <script>
+translatePage()
 
-const $=id=>document.getElementById(id), modal=$('modal'), rad=Math.PI/180, {sin,cos,atan2,asin}=Math,wrap=a=>(a%360+360)%360, pad=n=>String(n).padStart(2,'0'), fmt=i=>pad(Math.floor(i/12))+':'+pad(i%12*5), now=new Date(), Y=now.getFullYear(), names='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' '), colors=['#262b30','#51606c','#ff882f','#91877b','#7bb78b']
+const $=id=>document.getElementById(id), modal=$('modal'), rad=Math.PI/180, {sin,cos,atan2,asin}=Math,wrap=a=>(a%360+360)%360, pad=n=>String(n).padStart(2,'0'), fmt=i=>pad(Math.floor(i/12))+':'+pad(i%12*5), now=new Date(), Y=now.getFullYear(), names='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ').map(m=>tr([m])), colors=['#262b30','#51606c','#ff882f','#91877b','#7bb78b']
 const iso=d=>Y+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), idx=d=>Math.round((Date.UTC(Y,d.getMonth(),d.getDate())-Date.UTC(Y,0,1))/86400000), N=idx(new Date(Y,11,31))+1
 const demo={lat:40.4168,lon:-3.7038,demo:true,low:[90,90,90,90,65,41,24,16,11,10,9,32,32,32,14,16,25,29,39,55,90,90,90,90],high:Array(24).fill(90)}
 let data=structuredClone(demo),draft,days,selected=idx(now),base=document.createElement('canvas'),sector=12,roof=false,stream,session=0
@@ -203,17 +205,17 @@ function solar(i,p,instant){
  }
  return states
 }
-const duration=n=>Math.floor(n/12)+' h '+pad(n%12*5)+' min', count=(a,v)=>a.filter(x=>x===v).length
+const duration=n=>Math.floor(n/12)+' h '+pad(n%12*5)+(' '+tr`min`), count=(a,v)=>a.filter(x=>x===v).length
 function render(){
 
  const profile=pointProfile(point())
  $('review').hidden=true
  $('shareYear').hidden=!point()?.scan||profile.demo
- $('annualNote').textContent=point()?'Sol que recibe este punto, a '+String(point().eye).replace('.',',')+' m del suelo.':'Selecciona una posición en el plano para calcular la luz.'
+ $('annualNote').textContent=point()?(tr`Sol que recibe este punto, a`+' ')+String(point().eye).replace('.',DEC)+(' '+tr`m del suelo.`):tr`Selecciona una posición en el plano para calcular la luz.`
  $('coverYear').hidden=$('shareYear').hidden
  $('leafLegend').hidden=!trees().length&&!['evergreen','deciduous','awning'].includes(point()?.cover?.type)
- if(trees().length)$('annualNote').textContent+=' Incluye los árboles del plano. El verde indica posible luz filtrada.'
- if(linkedTree(point()))$('annualNote').textContent+=' La copa se calcula según su posición en el plano.'
+ if(trees().length)$('annualNote').textContent+=(' '+tr`Incluye los árboles del plano. El verde indica posible luz filtrada.`)
+ if(linkedTree(point()))$('annualNote').textContent+=(' '+tr`La copa se calcula según su posición en el plano.`)
  else if(point()?.cover)$('annualNote').textContent+=' '+coverInfo(point().cover)
  $('hours').innerHTML=Array.from({length:7},(_,i)=>'<span>'+pad(i*4)+':00</span>').join('')
  $('months').innerHTML=names.map((m,i)=>'<button aria-label="'+m+'" onclick="chooseDay('+idx(new Date(Y,i,15))+')">'+(innerWidth<620?m[0]:m)+'</button>').join('')
@@ -233,40 +235,40 @@ function choose(i){
  yearDay=selected=Math.max(0,Math.min(N-1,i))
  const d=dayAt(selected),a=days[selected],ctx=$('chart').getContext('2d'),missing=count(a,3)
  $('chart').width=base.width;ctx.drawImage(base,0,0);ctx.fillStyle='#fff';ctx.fillRect(selected*4,0,4,576)
- $('date').value=iso(d);$('day').textContent=selected===idx(now)?'Hoy':d.getDate()+' '+names[d.getMonth()]
+ $('date').value=iso(d);$('day').textContent=selected===idx(now)?tr`Hoy`:d.getDate()+' '+names[d.getMonth()]
  Array.from($('months').children).forEach((b,j)=>b.classList.toggle('on',j===d.getMonth()))
  $('total').textContent=(missing||count(a,4)?'≥ ':'')+duration(count(a,2))
  let ranges=[],bar=''
  for(let j=0;j<a.length;){let end=j+1;while(a[j]===a[end])end++
  if(a[j]===2)ranges.push(fmt(j)+'–'+fmt(end))
  bar+='<span style="flex:'+(end-j)+';background:'+colors[a[j]]+'"></span>';j=end}
- $('bar').innerHTML=bar;$('windows').textContent=(ranges.length?ranges.join('  ·  '):'Sin sol directo confirmado')+(missing?' · Sin medir '+duration(missing):'')
- if(count(a,4))$('windows').textContent+=' · Posible luz filtrada '+duration(count(a,4))
- $('title').textContent='Media de '+d.toLocaleDateString('es',{month:'long'})
+ $('bar').innerHTML=bar;$('windows').textContent=(ranges.length?ranges.join('  ·  '):tr`Sin sol directo confirmado`)+(missing?(' '+tr`· Sin medir`+' ')+duration(missing):'')
+ if(count(a,4))$('windows').textContent+=(' '+tr`· Posible luz filtrada`+' ')+duration(count(a,4))
+ $('title').textContent=(tr`Media de`+' ')+d.toLocaleDateString(LOCALE,{month:'long'})
  let month=days.filter((_,j)=>dayAt(j).getMonth()===d.getMonth()),mean=v=>Math.round(month.reduce((s,x)=>s+count(x,v),0)/month.length)
- $('summary').textContent='Al día, '+duration(mean(2))+' de sol directo y '+duration(mean(1))+' de sombra.'+(mean(3)?' Quedan '+duration(mean(3))+' sin medir al día.':'')
+ $('summary').textContent=(tr`Al día,`+' ')+duration(mean(2))+(' '+tr`de sol directo y`+' ')+duration(mean(1))+(' '+tr`de sombra.`)+(mean(3)?(' '+tr`Quedan`+' ')+duration(mean(3))+(' '+tr`sin medir al día.`):'')
 
- if(mean(4))$('summary').textContent+=' Posible luz filtrada durante '+duration(mean(4))+' al día.'
- $('coverage').textContent=point()?.scan?(24-count(point().scan.low,null))+' de 24 direcciones medidas · '+geom.length+' muros en el modelo.':'Estimación según la geometría disponible.'
+ if(mean(4))$('summary').textContent+=(' '+tr`Posible luz filtrada durante`+' ')+duration(mean(4))+(' '+tr`al día.`)
+ $('coverage').textContent=point()?.scan?(24-count(point().scan.low,null))+(' '+tr`de 24 direcciones medidas ·`+' ')+geom.length+(' '+tr`muros en el modelo.`):tr`Estimación según la geometría disponible.`
 }
 $('date').onchange=e=>{if(e.target.value&&e.target.validity.valid)chooseDay(idx(new Date(e.target.value+'T12:00:00')))}
 function pick(e){let r=$('chart').getBoundingClientRect();chooseDay(Math.floor((e.clientX-r.left)*N/r.width))}
 $('chart').onpointerdown=pick;$('chart').onpointermove=e=>{if(e.buttons)pick(e)}
 function show(title,html){
  modal.className=""
- modal.innerHTML='<div class="row"><h2>'+title+'</h2><button class="closeSheet" onclick="closeModal()">Cerrar</button></div>'+html
+ modal.innerHTML='<div class="row"><h2>'+title+'</h2><button class="closeSheet" onclick="closeModal()">'+tr`Cerrar`+'</button></div>'+html
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
 function closeModal(){
- if((prDraft?.fresh||$('coverEdit')&&prDraft)&&draft.low.some(v=>v!=null)&&!confirm('¿Descartar el nuevo escaneo? Los puntos anteriores se conservarán.'))return
+ if((prDraft?.fresh||$('coverEdit')&&prDraft)&&draft.low.some(v=>v!=null)&&!confirm(tr`¿Descartar el nuevo escaneo? Los puntos anteriores se conservarán.`))return
  endVision();prDraft=null;stop();modal.close();modal.className=''
 }
 modal.oncancel=e=>{e.preventDefault();closeModal()}
 function gps(){
- let msg=$('gpsmsg');msg.textContent='Buscando ubicación…'
- if(!navigator.geolocation){msg.textContent='Introduce las coordenadas manualmente.';return}
- navigator.geolocation.getCurrentPosition(p=>{if(msg!==$('gpsmsg'))return;$('lat').value=p.coords.latitude.toFixed(5);$('lon').value=p.coords.longitude.toFixed(5);msg.textContent='Ubicación actualizada · precisión ±'+Math.round(p.coords.accuracy)+' m'},()=>msg.textContent='No hay acceso al GPS. Introduce las coordenadas manualmente.',{timeout:12000})
+ let msg=$('gpsmsg');msg.textContent=tr`Buscando ubicación…`
+ if(!navigator.geolocation){msg.textContent=tr`Introduce las coordenadas manualmente.`;return}
+ navigator.geolocation.getCurrentPosition(p=>{if(msg!==$('gpsmsg'))return;$('lat').value=p.coords.latitude.toFixed(5);$('lon').value=p.coords.longitude.toFixed(5);msg.textContent=tr`Ubicación actualizada · precisión ±`+Math.round(p.coords.accuracy)+' m'},()=>msg.textContent=tr`No hay acceso al GPS. Introduce las coordenadas manualmente.`,{timeout:12000})
 }
 let tilt=null,bearing=null,absolute=false,camMode=false
 // Estimate the continuous sky opening along the optical axis. Keep the
@@ -304,7 +306,7 @@ function opening(source,pitch,fov){
 }
 function progressScan(){
  const n=24-count(draft.low,null)
- $('scount').textContent=n+' / 24'+(prDraft?' · '+draft.fine.filter(Number.isFinite).length+' finas':'')
+ $('scount').textContent=n+' / 24'+(prDraft?' · '+draft.fine.filter(Number.isFinite).length+(' '+tr`finas`):'')
  $('track').innerHTML=draft.low.map((lo,k)=>'<i class="'+(lo!=null?'filled ':'')+(sector===k?'current':'')+'"></i>').join('')
  $('finish').disabled=!n&&!prDraft?.levelDone
  if(prDraft){
@@ -315,23 +317,23 @@ function progressScan(){
  const phase=prDraft.phase||0,step=turns[phase].step,total=360/step,from=analyzer.began?.[phase]??0
  const seen=k=>analyzer.seen.has(phase*100+k),here=Number.isFinite(bearing)?Math.round(bearing/step)%total:-1
  const order=Array.from({length:total},(_,i)=>(from+i)%total)
- $('scount').textContent=order.filter(seen).length+' / '+total+' vistas'
+ $('scount').textContent=order.filter(seen).length+' / '+total+(' '+tr`vistas`)
  $('track').innerHTML=order.map(k=>'<i class="'+(seen(k)?'filled ':'')+(k===here?'current':'')+'"></i>').join('')
- }else $('scount').textContent=prDraft.phase?'Vuelta '+(prDraft.phase+1)+' de 3':n+' / 24 medidas'
+ }else $('scount').textContent=prDraft.phase?(tr`Vuelta`+' ')+(prDraft.phase+1)+(' '+tr`de 3`):n+(' '+tr`/ 24 medidas`)
  }
 }
 // One turn for each height. Together they see from the floor to overhead.
 const turns=[
- {name:'De frente',from:4,to:65,step:20,hint:'Quédate en el mismo sitio. Mantén el móvil vertical y apunta un poco hacia arriba.'},
- {name:'Arriba',from:42,to:80,step:30,hint:'Ahora apunta hacia arriba, al techo o al cielo, y da otra vuelta sin moverte.',low:'Apunta más hacia arriba.',high:'Baja un poco el móvil.'},
- {name:'Abajo',from:-62,to:-14,step:30,hint:'Por último, apunta al suelo, donde se junta con los muros, y da otra vuelta.',low:'Sube un poco el móvil.',high:'Apunta más hacia el suelo.'}
+ {name:tr`De frente`,from:4,to:65,step:20,hint:tr`Quédate en el mismo sitio. Mantén el móvil vertical y apunta un poco hacia arriba.`},
+ {name:tr`Arriba`,from:42,to:80,step:30,hint:tr`Ahora apunta hacia arriba, al techo o al cielo, y da otra vuelta sin moverte.`,low:tr`Apunta más hacia arriba.`,high:tr`Baja un poco el móvil.`},
+ {name:tr`Abajo`,from:-62,to:-14,step:30,hint:tr`Por último, apunta al suelo, donde se junta con los muros, y da otra vuelta.`,low:tr`Sube un poco el móvil.`,high:tr`Apunta más hacia el suelo.`}
 ]
 function showTurn(){
  const n=prDraft?.phase||0
- modal.querySelector('h2').textContent=['Gira despacio','Mira hacia arriba','Mira hacia el suelo'][n]
+ modal.querySelector('h2').textContent=[tr`Gira despacio`,tr`Mira hacia arriba`,tr`Mira hacia el suelo`][n]
  modal.querySelector('.scanHint').textContent=turns[n].hint
  $('turnSteps').replaceChildren(...turns.map((t,i)=>{const e=document.createElement('span');e.textContent=(i<n?'✓ ':i+1+' ')+t.name;if(i===n)e.setAttribute('aria-current','step');else if(i<n)e.className='done';return e}))
- $('finish').textContent=n?'Terminar aquí':'Finalizar escaneo'
+ $('finish').textContent=n?tr`Terminar aquí`:tr`Finalizar escaneo`
  $('band').hidden=true
  progressScan()
 }
@@ -344,63 +346,63 @@ function sweepTurn(v,msg){
  const t=turns[prDraft.phase]
  if(tilt<t.from){msg.textContent=t.low;return}
  if(tilt>t.to){msg.textContent=t.high;return}
- if(Math.abs(roll)>18){msg.textContent='Mantén el móvil recto, sin inclinarlo hacia los lados.';return}
+ if(Math.abs(roll)>18){msg.textContent=tr`Mantén el móvil recto, sin inclinarlo hacia los lados.`;return}
  const time=performance.now(),fast=previous&&Math.abs(wrap(bearing-previous.b+180)-180)>Math.max(6,(time-previous.t)*.043)
  previous={b:bearing,t:time}
- if(fast){msg.textContent='Gira más despacio.';return}
+ if(fast){msg.textContent=tr`Gira más despacio.`;return}
  sampleScene(v)
- msg.textContent='Bien. Sigue girando despacio.'
+ msg.textContent=tr`Bien. Sigue girando despacio.`
 }
 function sweep(){
  const v=$('vid'),msg=$('guide')
  if(!v||!msg||paused||!camMode)return
  $('band').hidden=true
- if(v.readyState<2||!v.videoWidth){msg.textContent='Esperando cámara…';return}
+ if(v.readyState<2||!v.videoWidth){msg.textContent=tr`Esperando cámara…`;return}
  if(bearing==null||tilt==null||performance.now()-lastHeading>2200){
- msg.textContent='Esperando brújula e inclinación. Si no responden, revisa los permisos o usa el modo manual.';return}
+ msg.textContent=tr`Esperando brújula e inclinación. Si no responden, revisa los permisos o usa el modo manual.`;return}
  sector=Math.round(bearing/15)%24
  progressScan()
  if(prDraft?.phase)return sweepTurn(v,msg)
- if(v.videoWidth>v.videoHeight&&innerWidth>innerHeight||Math.abs(roll)>18){msg.textContent='Mantén el móvil en vertical, sin inclinarlo hacia los lados.';return}
- if(tilt<4||tilt>65){msg.textContent=tilt<4?'Apunta un poco hacia arriba, unos 25°.':'Baja el móvil hasta ver el horizonte.';return}
+ if(v.videoWidth>v.videoHeight&&innerWidth>innerHeight||Math.abs(roll)>18){msg.textContent=tr`Mantén el móvil en vertical, sin inclinarlo hacia los lados.`;return}
+ if(tilt<4||tilt>65){msg.textContent=tilt<4?tr`Apunta un poco hacia arriba, unos 25°.`:tr`Baja el móvil hasta ver el horizonte.`;return}
  const time=performance.now(),fast=previous&&Math.abs(wrap(bearing-previous.b+180)-180)>Math.max(6,(time-previous.t)*.043)
  previous={b:bearing,t:time}
- if(fast){msg.textContent='Gira más despacio.';return}
+ if(fast){msg.textContent=tr`Gira más despacio.`;return}
  sampleScene(v)
  const sample=opening(v,tilt,+$('fov').value)
- if(!sample){msg.textContent='Si algo tapa el cielo, sigue girando. Al terminar podrás indicar qué había arriba.';return}
- if(sample.down){msg.textContent='Baja un poco el móvil hasta ver el horizonte.';return}
+ if(!sample){msg.textContent=tr`Si algo tapa el cielo, sigue girando. Al terminar podrás indicar qué había arriba.`;return}
+ if(sample.down){msg.textContent=tr`Baja un poco el móvil hasta ver el horizonte.`;return}
  const band=$('band')
  band.hidden=false;const height=Math.min(v.clientHeight,v.clientWidth*v.videoHeight/v.videoWidth);band.style.top=((v.clientHeight-height)/2+sample.top*height/160)+"px";band.style.height=(sample.end-sample.top)*height/160+"px"
  captureFine(sample)
  let bin=historyBins[sector]
  if(bin.length&&time-bin.at(-1).time>1500)bin.length=0
  bin.push({...sample,time});if(bin.length>5)bin.shift()
- if(bin.length<3){msg.textContent='Detectando el borde del cielo…';return}
+ if(bin.length<3){msg.textContent=tr`Detectando el borde del cielo…`;return}
  const median=key=>bin.map(x=>x[key]).sort((a,b)=>a-b)[Math.floor(bin.length/2)]
  const lo=median('low'),hi=median('high')
- if(bin.filter(x=>Math.abs(x.low-lo)<=7&&Math.abs(x.high-hi)<=9).length<3){msg.textContent='Borde irregular. Gira más despacio.';return}
+ if(bin.filter(x=>Math.abs(x.low-lo)<=7&&Math.abs(x.high-hi)<=9).length<3){msg.textContent=tr`Borde irregular. Gira más despacio.`;return}
  draft.low[sector]=lo;draft.high[sector]=hi
  progressScan()
  const next=draft.low.findIndex(x=>x==null)
  if(prDraft){
- if(next<0){msg.textContent='Ya se han medido las 24 direcciones. Puedes finalizar el escaneo.';return}
- msg.textContent='Sigue girando despacio. '+(draft.low.filter(Number.isFinite).length>17?'Falta medir hacia '+dir(next)+'.':'Mantén el cielo y los obstáculos a la vista.')
+ if(next<0){msg.textContent=tr`Ya se han medido las 24 direcciones. Puedes finalizar el escaneo.`;return}
+ msg.textContent=(tr`Sigue girando despacio.`+' ')+(draft.low.filter(Number.isFinite).length>17?(tr`Falta medir hacia`+' ')+dir(next)+'.':tr`Mantén el cielo y los obstáculos a la vista.`)
  return
  }
- msg.textContent=next<0?(prDraft?'Vuelta completa. Guarda el punto.':'¡Vuelta completa! Ya puedes ver el año.'):('Horizonte '+lo+'°'+(hi<90?' · Techo '+hi+'°':'')+' · Sigue girando. Falta '+next*15+'° '+dir(next)+'.')
+ msg.textContent=next<0?(prDraft?tr`Vuelta completa. Guarda el punto.`:tr`¡Vuelta completa! Ya puedes ver el año.`):((tr`Horizonte`+' ')+lo+'°'+(hi<90?(' '+tr`· Techo`+' ')+hi+'°':'')+(' '+tr`· Sigue girando. Falta`+' ')+next*15+'° '+dir(next)+'.')
 }
 function reviewScan(){roof=false;scanner(false)}
 function autoScan(){
  stop();if(prDraft)prDraft.heading=null;const token=session;camMode=true;tilt=bearing=null;absolute=false;paused=false;previous=null
  historyBins=Array.from({length:24},()=>[])
- show(prDraft?'Escaneo · '+letter(prDraft.i):'Escaneo automático',`<div class="view live"><video id="vid" autoplay muted playsinline></video><div id="band" hidden></div><span class="read" id="read">Esperando sensores…</span></div>
+ show(prDraft?(tr`Escaneo ·`+' ')+letter(prDraft.i):tr`Escaneo automático`,`<div class="view live"><video id="vid" autoplay muted playsinline></video><div id="band" hidden></div><span class="read" id="read">${tr`Esperando sensores…`}</span></div>
  <div class="row" style="margin:12px 0"><strong id="scount"></strong><div id="track"></div></div>
- <p id="guide">Permite el acceso a la cámara y al movimiento.</p>
- <div class="row"><button id="pause" onclick="toggleScan()">Pausar</button><button class="primary" style="flex:1" id="finish" onclick="save()">${prDraft?.fresh?"Situar en el mapa":prDraft?"Guardar punto "+letter(prDraft.i):"Ver año y guardar"}</button></div>
- <p class="sub">Gira despacio desde la maceta, con el móvil vertical y la cámara unos 25° hacia arriba. La línea naranja indica el cielo detectado. Si falta un sector, vuelve a pasar por él.</p>
- <button class="full" onclick="reviewScan()">Revisar o medir a mano</button>
- <details><summary>Ajustes de cámara</summary><label>Campo de visión vertical estimado (°)<input id="fov" type="number" min="40" max="120" value="70" onchange="this.value=Math.min(120,Math.max(40,+this.value||70));historyBins=Array.from({length:24},()=>[])"></label><p class="sub">Usa la cámara 1×. Si cambias el ángulo, repite la vuelta. Los muros claros y los reflejos pueden confundirse con el cielo. Comprueba los techos fuera de plano.</p></details>`)
+ <p id="guide">${tr`Permite el acceso a la cámara y al movimiento.`}</p>
+ <div class="row"><button id="pause" onclick="toggleScan()">${tr`Pausar`}</button><button class="primary" style="flex:1" id="finish" onclick="save()">${prDraft?.fresh?tr`Situar en el mapa`:prDraft?(tr`Guardar punto`+' ')+letter(prDraft.i):tr`Ver año y guardar`}</button></div>
+ <p class="sub">${tr`Gira despacio desde la maceta, con el móvil vertical y la cámara unos 25° hacia arriba. La línea naranja indica el cielo detectado. Si falta un sector, vuelve a pasar por él.`}</p>
+ <button class="full" onclick="reviewScan()">${tr`Revisar o medir a mano`}</button>
+ <details><summary>${tr`Ajustes de cámara`}</summary><label>${tr`Campo de visión vertical estimado (°)`}<input id="fov" type="number" min="40" max="120" value="70" onchange="this.value=Math.min(120,Math.max(40,+this.value||70));historyBins=Array.from({length:24},()=>[])"></label><p class="sub">${tr`Usa la cámara 1×. Si cambias el ángulo, repite la vuelta. Los muros claros y los reflejos pueden confundirse con el cielo. Comprueba los techos fuera de plano.`}</p></details>`)
  if(prDraft){liveStyle();showTurn();startVision()}
  progressScan()
  startLive(token)
@@ -408,8 +410,8 @@ function autoScan(){
 function toggleScan(){
  if(!camMode)return autoScan()
  if(prDraft)prDraft.heading=null
- paused=!paused;$('pause').textContent=paused?'Continuar':'Pausar'
- if(paused)$('guide').textContent='En pausa. Puedes revisar las medidas o guardar el resultado.'
+ paused=!paused;$('pause').textContent=paused?tr`Continuar`:tr`Pausar`
+ if(paused)$('guide').textContent=tr`En pausa. Puedes revisar las medidas o guardar el resultado.`
 }
 async function startLive(token){
  let permission
@@ -423,7 +425,7 @@ async function startLive(token){
  $('vid').srcObject=s;await $('vid').play()
  if(token!==session)return
  sweepTimer=setInterval(sweep,100)
- }catch(e){if(token===session){stop();$('pause').textContent='Reintentar';$('guide').textContent=e.message==='front'?'Usa un móvil con cámara trasera.':'Cámara no disponible. Revisa los permisos o mide a mano.'}}
+ }catch(e){if(token===session){stop();$('pause').textContent=tr`Reintentar`;$('guide').textContent=e.message==='front'?tr`Usa un móvil con cámara trasera.`:tr`Cámara no disponible. Revisa los permisos o mide a mano.`}}
 }
 
 function orientation(e){
@@ -438,7 +440,7 @@ function orientation(e){
  else if(!absolute)bearing=null
  trackTurn()
  if(!$('read'))return
- $('read').textContent=(bearing==null?'Sin rumbo':Math.round(bearing)+'° '+dir(Math.round(bearing/15)%24))+' · altura '+tilt+'°'
+ $('read').textContent=(bearing==null?tr`Sin rumbo`:Math.round(bearing)+'° '+dir(Math.round(bearing/15)%24))+(' '+tr`· altura`+' ')+tilt+'°'
  if(!$('auto'))return
  if($('auto').checked){$('angle').value=Math.max(0,tilt);updateAngle()}
  if(bearing!=null&&$('follow').checked&&tilt<80){let k=Math.round(bearing/15)%24;if(k!==sector){sector=k;grid()}}
@@ -461,14 +463,14 @@ function stop(){
  for(let type of ['deviceorientationabsolute','deviceorientation'])window.removeEventListener(type,orientation)
 }
 window.addEventListener('pagehide',()=>{stop();endVision()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&camMode){stop();if($('guide')){$('guide').textContent='Cámara pausada.';$('pause').textContent='Reabrir'}if($('warn'))$('warn').textContent='Cámara pausada. Pulsa Reabrir cámara para continuar.'}})
-function dir(k){return ['N','NE','E','SE','S','SO','O','NO'][Math.round(k/3)%8]}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&camMode){stop();if($('guide')){$('guide').textContent=tr`Cámara pausada.`;$('pause').textContent=tr`Reabrir`}if($('warn'))$('warn').textContent=tr`Cámara pausada. Pulsa Reabrir cámara para continuar.`}})
+function dir(k){return (LANG==='es'?['N','NE','E','SE','S','SO','O','NO']:['N','NE','E','SE','S','SW','W','NW'])[Math.round(k/3)%8]}
 function grid(){
  $('grid').innerHTML=draft.low.map((lo,k)=>{let v=roof?draft.high[k]:lo;return '<button class="'+(k===sector?'active ':'')+(v!=null?'done':'')+'" onclick="selectSector('+k+')">'+(k%3===0?dir(k):k*15+'°')+'<br>'+(v==null?'—':v+'°')+'</button>'}).join('')
  $('target').textContent=dir(sector)+' · '+sector*15+'°'+(!roof&&draft.low[sector]!=null?' ✓':'')
  $('progress').textContent=(24-count(draft.low,null))+'/24'
- $('hint').textContent=roof?'Apunta al borde inferior del techo. Por encima de ese ángulo habrá sombra. 90° significa sin techo.':'Apunta al borde superior del obstáculo. Si ves cielo hasta el horizonte, marca 0°. Pared completa, 90°.'
- $('type').textContent=roof?'Medir horizonte':'Medir techo'
+ $('hint').textContent=roof?tr`Apunta al borde inferior del techo. Por encima de ese ángulo habrá sombra. 90° significa sin techo.`:tr`Apunta al borde superior del obstáculo. Si ves cielo hasta el horizonte, marca 0°. Pared completa, 90°.`
+ $('type').textContent=roof?tr`Medir horizonte`:tr`Medir techo`
 }
 function selectSector(k){sector=k;$('follow').checked=false;if(!$('auto').checked){$('angle').value=(roof?draft.high[k]:draft.low[k])??0;updateAngle()}grid()}
 function updateAngle(){$('degrees').textContent=$('angle').value+'°'}
@@ -478,20 +480,20 @@ function record(v){
  ;(roof?draft.high:draft.low)[sector]=v
  if(!$('follow').checked||bearing==null){selectSector((sector+1)%24)}
  else grid()
- $('warn').textContent=count(draft.low,null)===0?'Horizonte completo. Revisa la cubierta si la hay.':(v==null?'Borrado':measured*15+'° · '+v+'° guardado. Gira a la siguiente dirección.')
+ $('warn').textContent=count(draft.low,null)===0?tr`Horizonte completo. Revisa la cubierta si la hay.`:(v==null?tr`Borrado`:measured*15+'° · '+v+tr`° guardado. Gira a la siguiente dirección.`)
 }
 async function scanner(camera){
  stop();const token=session;camMode=camera;tilt=bearing=null;absolute=false
- show(prDraft?'Perfil · '+letter(prDraft.i):'Perfil del cielo',`<div class="view" ${camera?'':'hidden'}><video id="vid" autoplay muted playsinline></video><span class="aim">+</span><span class="read" id="read">Esperando sensores…</span></div>
+ show(prDraft?(tr`Perfil ·`+' ')+letter(prDraft.i):tr`Perfil del cielo`,`<div class="view" ${camera?'':'hidden'}><video id="vid" autoplay muted playsinline></video><span class="aim">+</span><span class="read" id="read">${tr`Esperando sensores…`}</span></div>
  <div class="row" style="margin-top:10px"><strong id="target"></strong><small id="progress"></small><button id="type" onclick="roof=!roof;if($('follow').checked)grid();else selectSector(sector)"></button></div>
  <p class="sub" id="hint"></p><div id="warn" role="status" class="error"></div>
- <div ${camera?'':'hidden'}><div class="row"><label><input id="follow" style="width:auto" type="checkbox" ${camera?'checked':''}> Brújula</label><label><input id="auto" style="width:auto" type="checkbox" ${camera?'checked':''}> Inclinación</label></div></div>
- <div class="row"><strong id="degrees">0°</strong><input aria-label="Altura" type="range" min="0" max="90" id="angle" value="0" oninput="$('auto').checked=false;updateAngle()"></div>
- <div class="row"><button onclick="record(0)">0°</button><button style="flex:1" class="primary" onclick="record(+$('angle').value)">Marcar</button><button onclick="record(90)">90°</button></div>
- <div class="row"><button onclick="record(roof?90:null)">Borrar punto</button><button onclick="save()">${prDraft?.fresh?"Situar en el mapa":prDraft?"Guardar punto "+letter(prDraft.i):"Ver año y guardar"}</button></div>
+ <div ${camera?'':'hidden'}><div class="row"><label><input id="follow" style="width:auto" type="checkbox" ${camera?'checked':''}> ${tr`Brújula`}</label><label><input id="auto" style="width:auto" type="checkbox" ${camera?'checked':''}> ${tr`Inclinación`}</label></div></div>
+ <div class="row"><strong id="degrees">0°</strong><input aria-label="${tr`Altura`}" type="range" min="0" max="90" id="angle" value="0" oninput="$('auto').checked=false;updateAngle()"></div>
+ <div class="row"><button onclick="record(0)">0°</button><button style="flex:1" class="primary" onclick="record(+$('angle').value)">${tr`Marcar`}</button><button onclick="record(90)">90°</button></div>
+ <div class="row"><button onclick="record(roof?90:null)">${tr`Borrar punto`}</button><button onclick="save()">${prDraft?.fresh?tr`Situar en el mapa`:prDraft?(tr`Guardar punto`+' ')+letter(prDraft.i):tr`Ver año y guardar`}</button></div>
  <div class="grid" id="grid"></div>
- <p class="sub">Mide cada 15° desde el norte en sentido horario. Toca una casilla para fijar el rumbo manualmente. Desliza para ajustar la altura. Los huecos quedan sin medir.</p>
- <button class="full" onclick="scanner(true)">${camera?'Reabrir cámara':'Usar cámara'}</button>`)
+ <p class="sub">${tr`Mide cada 15° desde el norte en sentido horario. Toca una casilla para fijar el rumbo manualmente. Desliza para ajustar la altura. Los huecos quedan sin medir.`}</p>
+ <button class="full" onclick="scanner(true)">${camera?tr`Reabrir cámara`:tr`Usar cámara`}</button>`)
  grid()
  if(!camera){selectSector(sector);return}
  let access
@@ -500,16 +502,16 @@ async function scanner(camera){
  setTimeout(()=>{if(token===session&&camMode&&(tilt==null||bearing==null)){
  if(tilt==null)$('auto').checked=false
  if(bearing==null)$('follow').checked=false
- $('warn').textContent='Sin orientación completa. Selecciona la dirección en la cuadrícula y ajusta la altura si hace falta.'}},4500)
+ $('warn').textContent=tr`Sin orientación completa. Selecciona la dirección en la cuadrícula y ajusta la altura si hace falta.`}},4500)
  try{
  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
  if(token!==session){s.getTracks().forEach(t=>t.stop());return}
  stream=s;$('vid').srcObject=s;await $('vid').play()
- }catch{if(token===session){$('warn').textContent='Cámara no disponible. Revisa los permisos o usa el modo manual.';$('vid').parentElement.hidden=true}}
+ }catch{if(token===session){$('warn').textContent=tr`Cámara no disponible. Revisa los permisos o usa el modo manual.`;$('vid').parentElement.hidden=true}}
 }
 function save(){
  const seeing=analyzer&&analyzer.owner===prDraft
- if(!seeing&&!prDraft?.levelDone&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent='Marca al menos una dirección del horizonte.';return}
+ if(!seeing&&!prDraft?.levelDone&&draft.low.every(x=>x==null)){if($('warn'))$('warn').textContent=tr`Marca al menos una dirección del horizonte.`;return}
  if(seeing)return waitVision()
  if(prDraft?.fresh&&prDraft.room&&!scans().length&&roomFits())return placeInRoom()
  if(prDraft?.fresh&&draft.low.some(Number.isFinite))return locateScan()
@@ -527,14 +529,14 @@ function notice(s){$('notice').textContent=s}
 async function decode(url){const im=new Image();im.src=url;await im.decode();return im}
 async function uploadPlan(file){
  if(!file)return
- pausePlan();notice('Preparando plano…')
+ pausePlan();notice(tr`Preparando plano…`)
  try{
  let canvas=document.createElement('canvas'),c=canvas.getContext('2d')
  if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
  const pdf=await import('./pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',location.href).href
  const doc=await pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise
- let num=doc.numPages===1?1:Number(prompt('Número de página (1–'+doc.numPages+')','1'))
- if(!Number.isInteger(num)||num<1||num>doc.numPages){notice('Página sin seleccionar.');await doc.destroy();return}
+ let num=doc.numPages===1?1:Number(prompt(tr`Número de página (1–`+doc.numPages+')','1'))
+ if(!Number.isInteger(num)||num<1||num>doc.numPages){notice(tr`Página sin seleccionar.`);await doc.destroy();return}
  const page=await doc.getPage(num),v=page.getViewport({scale:1}),viewport=page.getViewport({scale:2200/Math.max(v.width,v.height)})
  canvas.width=viewport.width;canvas.height=viewport.height;await page.render({canvasContext:c,viewport}).promise;await doc.destroy()
  }else{
@@ -543,7 +545,7 @@ async function uploadPlan(file){
  }
  const image=canvas.toDataURL('image/jpeg',.92),back=await decode(image)
 
- if(plan.image&&!confirm('¿Cambiar la imagen de fondo? Se mantienen las marcas y los muros. Revisa su alineación y la escala.')){notice('');return}
+ if(plan.image&&!confirm(tr`¿Cambiar la imagen de fondo? Se mantienen las marcas y los muros. Revisa su alineación y la escala.`)){notice('');return}
  if(plan.example){plan.walls=[];clearDemo()}
  const restore=holdBaselines(),x=canvas.width/plan.w,y=canvas.height/plan.h
  mapCoords(p=>pos(p.x*x,p.y*y))
@@ -551,7 +553,7 @@ async function uploadPlan(file){
  if(!plan.points.length&&!plan.walls.length&&!trees().length)plan.metres=null
  plan.provisional=true;restore()
  resetFlat();notice('');tool('pin');refresh()
- }catch(e){console.error(e);notice('No se pudo abrir el archivo. Prueba con una imagen JPG, PNG o un PDF sin contraseña.')}
+ }catch(e){console.error(e);notice(tr`No se pudo abrir el archivo. Prueba con una imagen JPG, PNG o un PDF sin contraseña.`)}
 }
 $('upload').onchange=e=>{uploadPlan(e.target.files[0]);e.target.value=''}
 function tool(t){
@@ -559,7 +561,7 @@ function tool(t){
  if(t!=='pin')adjustingPin=null
  pausePlan();first=null;action=t
  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('chosen',b.dataset.t===t))
- $('help').textContent={pin:'Toca una letra para elegir un punto o mantenla pulsada para moverlo.',scale:'Marca los dos extremos de una distancia conocida para fijar la escala.',wall:'Toca los extremos del muro. Cada segmento tiene su propia altura.',north:'Toca un origen y después otro punto en dirección al norte.',move:'Toca la nueva posición del punto seleccionado.'}[t]
+ $('help').textContent={pin:tr`Toca una letra para elegir un punto o mantenla pulsada para moverlo.`,scale:tr`Marca los dos extremos de una distancia conocida para fijar la escala.`,wall:tr`Toca los extremos del muro. Cada segmento tiene su propia altura.`,north:tr`Toca un origen y después otro punto en dirección al norte.`,move:tr`Toca la nueva posición del punto seleccionado.`}[t]
  tapPanel();paint()
 }
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);$('stage').scrollIntoView({block:'start'})})
@@ -579,11 +581,11 @@ function mapTap(p,i=-1){
  plan.active=i;selectedScan=point().scan?point():null;refresh();return
  }
  if(action==='move'){const restore=holdBaselines(),origin=point()===scans()[0];Object.assign(point(),p,{unplaced:false,measured:false,marked:true});if(origin)restore();first=null;action='pin';refresh();return}
- if(!first){first=p;$('help').textContent='Ahora toca '+(action==='north'?'un punto hacia el norte.':'el otro extremo.');paint();return}
- let a=first,len=dist(a,p);if(len<3){notice('Separa los dos puntos.');return}
+ if(!first){first=p;$('help').textContent=(tr`Ahora toca`+' ')+(action==='north'?tr`un punto hacia el norte.`:tr`el otro extremo.`);paint();return}
+ let a=first,len=dist(a,p);if(len<3){notice(tr`Separa los dos puntos.`);return}
  notice('')
  if(action==='scale'){
- const length=Number((prompt('Distancia real en metros','3')||'').replace(',','.'))
+ const length=Number((prompt(tr`Distancia real en metros`,'3')||'').replace(',','.'))
  if(length>0&&length<10000){const restore=holdBaselines();plan.metres=plan.w*length/len;plan.provisional=false;restore()}
  else{tool('scale');return}
  }else if(action==='north')plan.north=wrap(Math.round(atan2(p.x-a.x,a.y-p.y)/rad))
@@ -603,13 +605,13 @@ $('useFit').onchange=()=>{plan.autoFit=$('useFit').checked;refresh()}
 document.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>setView(b.dataset.floor))
 // «Horas de sol» is a way of looking at the floor plan, so it belongs to that view.
 function markView(){
- $('viewToggle').textContent=view==='3d'?'Ver plano':'Ver en 3D'
+ $('viewToggle').textContent=view==='3d'?tr`Ver plano`:tr`Ver en 3D`
  document.querySelectorAll('[data-floor]').forEach(b=>{const on=b.dataset.floor===view;b.classList.toggle('chosen',on);b.setAttribute('aria-pressed',String(on))})
 }
 function locatePlan(){
- pausePlan();show('Ubicación de la terraza',`<button class="full" id="useCity"></button><button class="full" onclick="gps()">Usar mi ubicación</button><p class="sub" id="gpsmsg">Usa la zona horaria del dispositivo.</p><form id="placeForm"><div class="row"><label>Latitud<input type="number" step="any" min="-90" max="90" value="${plan.lat}" required id="lat"></label><label>Longitud<input type="number" step="any" min="-180" max="180" value="${plan.lon}" required id="lon"></label></div><button class="full primary">Guardar ubicación</button></form>`)
+ pausePlan();show(tr`Ubicación de la terraza`,`<button class="full" id="useCity"></button><button class="full" onclick="gps()">${tr`Usar mi ubicación`}</button><p class="sub" id="gpsmsg">${tr`Usa la zona horaria del dispositivo.`}</p><form id="placeForm"><div class="row"><label>${tr`Latitud`}<input type="number" step="any" min="-90" max="90" value="${plan.lat}" required id="lat"></label><label>${tr`Longitud`}<input type="number" step="any" min="-180" max="180" value="${plan.lon}" required id="lon"></label></div><button class="full primary">${tr`Guardar ubicación`}</button></form>`)
  const city=appCity()
- $('useCity').textContent='Usar '+city.name+', la ciudad de la app'
+ $('useCity').textContent=(tr`Usar`+' ')+city.name+tr`, la ciudad de la app`
  $('useCity').onclick=()=>{closeModal();followCity()}
  $('placeForm').onsubmit=e=>{e.preventDefault();plan.placed=true;plan.lat=+$('lat').value;plan.lon=+$('lon').value;closeModal();refresh()}
 }
@@ -618,7 +620,7 @@ const idbResult=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.resu
 const base3={eastSpan:6,northSpan:4,nWall:2.6,eWall:.9,wWall:2.2,sWall:0,cx3:3,cz3:2,eye3:1.2,range3:5,cast3:true,trace3:true,roof3:false}
 const letter=i=>letters[i]||String(i+1)
 const scans=()=>plan.points.filter(p=>p.scan&&!p.scan.demo)
-const pinName=p=>{let i=scans().indexOf(p);return i>=0?'Punto '+letter(i):p?.scan?.demo?'Ejemplo':'Marca '+(plan.points.indexOf(p)+1)}
+const pinName=p=>{let i=scans().indexOf(p);return i>=0?(tr`Punto`+' ')+letter(i):p?.scan?.demo?tr`Ejemplo`:(tr`Marca`+' ')+(plan.points.indexOf(p)+1)}
 const factor=()=>plan.w/(plan.metres||12)
 const pos=(x,y)=>({x,y})
 function toPixel(x,y,anchor=scans()[0]){
@@ -694,7 +696,7 @@ function migrate(old){
  const v=previous.pts[i],found=pins.findIndex(q=>sameScan(q.scan,v.scan))
  const linked=found>=0?pins.splice(found,1)[0]:null
  let where=i?toPixel(v.x,v.y):linked||pos(box?box.cx3*factor():plan.w/2,box?box.cz3*factor():plan.h/2)
- if(linked&&i&&dist(linked,where)>1)plan.archive.push({name:'Posición previa '+letter(i),point:linked})
+ if(linked&&i&&dist(linked,where)>1)plan.archive.push({name:(tr`Posición previa`+' ')+letter(i),point:linked})
  plan.points.push(basePin(v.scan,{...linked,scan:v.scan,measured:true,x:where.x,y:where.y,eye:v.eye,angles:v.angles||[]}))
  }
  plan.points.push(...pins)
@@ -715,16 +717,16 @@ let writeId=0
 function persist(){
  if(undoEntry)clearUndo()
  if(!initialized)return
- if(!storeDB){$('saved').textContent='Sin almacenamiento local. Descarga una copia antes de salir.';return}
- const id=++writeId;$('saved').textContent='Guardando…'
+ if(!storeDB){$('saved').textContent=tr`Sin almacenamiento local. Descarga una copia antes de salir.`;return}
+ const id=++writeId;$('saved').textContent=tr`Guardando…`
  try{
  const tx=storeDB.transaction('plans','readwrite')
  saveLocal(tx,plan);tx.commit?.()
- tx.oncomplete=()=>{if(id===writeId){$('saved').textContent='Guardado en este navegador';$('saved').className=''; scheduleSync()}}
+ tx.oncomplete=()=>{if(id===writeId){$('saved').textContent=tr`Guardado en este navegador`;$('saved').className=''; scheduleSync()}}
  tx.onabort=warnWrite
  }catch{warnWrite()}
 }
-function warnWrite(){$('saved').className='error';$('saved').textContent='No se pudo guardar. Descarga una copia antes de salir.'}
+function warnWrite(){$('saved').className='error';$('saved').textContent=tr`No se pudo guardar. Descarga una copia antes de salir.`}
 async function loadPlan(){
  let current,old
  try{
@@ -747,7 +749,7 @@ async function loadPlan(){
  if(plan.image)img=await decode(plan.image)
  initialized=true
  $('plan').inert=false;document.querySelector('main').inert=false
- $('saved').textContent='Datos locales · Solo en este navegador'
+ $('saved').textContent=tr`Datos locales · Solo en este navegador`
  action='pin';refresh(!current); if(storeDB)startCloud()
  if(!storeDB)warnWrite()
  if(!['#plan','#precision'].includes(location.hash))await setView('3d')
@@ -767,7 +769,7 @@ async function setView(v){
  pausePlan();view=v;first=null;action='pin'
  if(v==='3d'){
  try{if(!engine)engine=await import('./three.mjs');if(!renderer3)boot3()}
- catch{notice('No se pudo abrir WebGL. Puedes seguir usando el plano.');view='flat'}
+ catch{notice(tr`No se pudo abrir WebGL. Puedes seguir usando el plano.`);view='flat'}
  }
  refresh(false)
 }
@@ -794,9 +796,9 @@ function tapPanel(){
  $('tapBar').hidden=!!placement||!ready
  if(!ready)return
  const a=scans()[0],d=relative(q)
- $('tapName').textContent='Punto '+letter(scans().length)
+ $('tapName').textContent=(tr`Punto`+' ')+letter(scans().length)
  $('tapLens').value=q.eye??a?.eye??plan.eye
- $('tapInfo').textContent=!a?'Origen de los escaneos':!plan.metres||plan.provisional?'Posición marcada en el plano':Math.hypot(d.x,d.y).toFixed(2)+' m de A'
+ $('tapInfo').textContent=!a?tr`Origen de los escaneos`:!plan.metres||plan.provisional?tr`Posición marcada en el plano`:Math.hypot(d.x,d.y).toFixed(2)+(' '+tr`m de A`)
  $('tapScale').hidden=!!plan.metres&&!plan.provisional
  $('tapGps').hidden=!!a
  $('tapError').textContent=''
@@ -807,7 +809,7 @@ function beginAtPin(rescan=false){
  if(!q||q.scan&&!rescan)return
  // Points from before the three turns kept the old default height, 1 m, which nobody had checked.
  const height=rescan?(q.eye===1&&!q.room?1.4:q.eye??plan.eye):+$('tapLens').value
- if(!Number.isFinite(height)||height<.05||height>5){$('tapError').textContent='Indica la altura de la lente entre 0,05 y 5 m.';$('tapLens').focus();return}
+ if(!Number.isFinite(height)||height<.05||height>5){$('tapError').textContent=tr`Indica la altura de la lente entre 0,05 y 5 m.`;$('tapLens').focus();return}
  backToWork()
  targetPin=q;q.eye=height;persist()
  const i=rescan?scans().indexOf(q):scans().length
@@ -839,7 +841,7 @@ function removePin(){
  if(!q||q.scan?.demo)return
  pausePlan()
  const name=pinName(q),index=plan.active,anchor=q===scans()[0]
- show('¿Eliminar '+name+'?', '<p>Se quitará del plano y del cálculo de luz. Podrás recuperarlo en «Compartir y copias».</p>'+(anchor&&scans().length>1?'<p>El siguiente escaneo pasará a ser el punto A. Las medidas originales se guardarán en el historial.</p>':'')+'<div class="row"><button onclick="closeModal()">Cancelar</button><button id="confirmTrash">Eliminar punto</button></div>')
+ show((tr`¿Eliminar`+' ')+name+'?', '<p>'+tr`Se quitará del plano y del cálculo de luz. Podrás recuperarlo en «Compartir y copias».`+'</p>'+(anchor&&scans().length>1?'<p>'+tr`El siguiente escaneo pasará a ser el punto A. Las medidas originales se guardarán en el historial.`+'</p>':'')+'<div class="row"><button onclick="closeModal()">'+tr`Cancelar`+'</button><button id="confirmTrash">'+tr`Eliminar punto`+'</button></div>')
  $('confirmTrash').onclick=()=>{
  if(q!==point())return
  closeModal();clearUndo();previewTree=null;placement=null;adjustingPin=null;action='pin'
@@ -855,7 +857,7 @@ function removePin(){
  plan.archive.push(entry)
  plan.points.splice(index,1);plan.active=Math.min(index,plan.points.length-1)
  refresh();undoEntry=entry
- $('removedName').textContent=name+' eliminado';$('undoRemoval').hidden=false
+ $('removedName').textContent=name+(' '+tr`eliminado`);$('undoRemoval').hidden=false
  $('undoPoint').onclick=()=>restoreRemoval(entry)
  undoTimer=setTimeout(clearUndo,10000)
  }
@@ -865,7 +867,7 @@ function restoreRemoval(entry){
  if(i<0)return
  const immediate=entry===undoEntry;clearUndo();plan.archive.splice(i,1)
  const index=Math.min(entry.index,plan.points.length)
- if(entry.manual&&index===0){if(!immediate&&plan.manual.length&&JSON.stringify(plan.manual)!==JSON.stringify(entry.manual))plan.archive.push({name:'Medidas anteriores',manualOnly:structuredClone(plan.manual)});plan.manual=entry.manual}
+ if(entry.manual&&index===0){if(!immediate&&plan.manual.length&&JSON.stringify(plan.manual)!==JSON.stringify(entry.manual))plan.archive.push({name:tr`Medidas anteriores`,manualOnly:structuredClone(plan.manual)});plan.manual=entry.manual}
  plan.points.splice(index,0,entry.point);plan.active=index;refresh()
 }
 function acceptPr(i,v){
@@ -919,9 +921,9 @@ function saveWallHeight(j,h){
 function wallHeights(){
  if(!plan.metres)return rectangle()
  const drawn=j=>plan.walls.find(w=>w.side===j)
- show('Altura de los muros',`<form id="heights"><p>Cambia solo la que no esté bien. Las distancias siguen saliendo del escaneo.</p>
- ${sides.map((side,j)=>'<label>Muro '+side.toLowerCase()+' (m)<input id="wh'+j+'" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="Sin medir" value="'+(drawn(j)?.h??prBounds[j]?.h??'')+'"></label>').join('')}
- <p class="sub">Altura 0 deja el lado abierto. Vacío, se usa la del escaneo.</p><button class="primary full">Guardar</button></form>`)
+ show(tr`Altura de los muros`,`<form id="heights"><p>${tr`Cambia solo la que no esté bien. Las distancias siguen saliendo del escaneo.`}</p>
+ ${sides.map((side,j)=>'<label>'+tr`Muro ${side.toLowerCase()}`+' (m)<input id="wh'+j+'" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="'+tr`Sin medir`+'" value="'+(drawn(j)?.h??prBounds[j]?.h??'')+'"></label>').join('')}
+ <p class="sub">${tr`Altura 0 deja el lado abierto. Vacío, se usa la del escaneo.`}</p><button class="primary full">${tr`Guardar`}</button></form>`)
  const before=sides.map((_,j)=>$('wh'+j).value)
  $('heights').onsubmit=e=>{
  e.preventDefault()
@@ -939,7 +941,7 @@ function roomFits(){
 }
 function placeInRoom(){
  acceptPr(prDraft.i,{location:pos(plan.w/2,plan.h/2),eye:prDraft.eye,scan:structuredClone(draft),angles:[]})
- $('statusLine').textContent='Muros situados con el escaneo.'
+ $('statusLine').textContent=tr`Muros situados con el escaneo.`
 }
 // The floor plan takes the size of the room, with its walls parallel to the edges. Each scan that measured the walls knows
 // where it was; the other points and the trees keep their place in proportion, since they were put on a plan of any size.
@@ -979,7 +981,7 @@ function updateFit(){
  prFits=sides.map((_,j)=>{
  const rows=pr.pts.map((v,k)=>({...v,unplaced:v.unplaced||((!plan.metres||plan.provisional)&&k>0&&!pins[k].measured)}))
  const fit=estimatePr(rows,pr.heading,j)
- if(fit.reason&&rows.some((v,k)=>v.unplaced&&!pr.pts[k].unplaced))fit.reason='Fija la escala del plano para usar las marcas.'
+ if(fit.reason&&rows.some((v,k)=>v.unplaced&&!pr.pts[k].unplaced))fit.reason=tr`Fija la escala del plano para usar las marcas.`
  return fit
  })
  prBounds=prFits.map((r,j)=>{const m=roomSide(j);return {d:pr.manual[j]?.d??m.d??r.d,h:pr.manual[j]?.h??m.h??r.h}})
@@ -1040,51 +1042,51 @@ function refresh(saveIt=true,prepared=false){
  updateZoneLink(q)
  const outside=plan.points.filter(p=>p.x<0||p.y<0||p.x>plan.w||p.y>plan.h)
  $('outside').hidden=!outside.length
- $('outside').textContent=outside.map(pinName).join(', ')+' fuera del plano. Revisa la escala o mueve A para alinear los puntos.'
+ $('outside').textContent=outside.map(pinName).join(', ')+(' '+tr`fuera del plano. Revisa la escala o mueve A para alinear los puntos.`)
  selectedScan=q||null
  $('exampleTag').hidden=!plan.example
- $('mode').textContent=plan.example?'Aún sin escanear':countS+(countS===1?' escaneo':' escaneos')
+ $('mode').textContent=plan.example?tr`Aún sin escanear`:countS+(countS===1?(' '+tr`escaneo`):(' '+tr`escaneos`))
  showPlace()
  for(const id of ['points','annualSelect']){
- $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?' · sin ubicar':''),i)))
+ $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?(' '+tr`· sin ubicar`):''),i)))
  $(id).value=plan.active;$(id).hidden=!q
  }
  $('annualSelect').hidden=plan.points.length<2
  $('yearPoint').textContent=q?pinName(q):''
  $('pinInfo').hidden=!q;$('removePoint').hidden=!q
  $('sharePin').hidden=$('projection').hidden=!q?.scan||!!q.scan.demo
- $('editPin').textContent=q?.scan&&!q.scan.demo?'Editar punto':'Escanear aquí'
- $('pinState').textContent=q?.unplaced?'Posición provisional. Usa Mover para situar este escaneo.':q?.scan?(q.scan.demo?'Datos de ejemplo':(24-count(q.scan.low,null))+'/24 direcciones')+' · Lente a '+q.eye+' m':'Marca sin escaneo'
+ $('editPin').textContent=q?.scan&&!q.scan.demo?tr`Editar punto`:tr`Escanear aquí`
+ $('pinState').textContent=q?.unplaced?tr`Posición provisional. Usa Mover para situar este escaneo.`:q?.scan?(q.scan.demo?tr`Datos de ejemplo`:(24-count(q.scan.low,null))+tr`/24 direcciones`)+(' '+tr`· Lente a`+' ')+q.eye+' m':tr`Marca sin escaneo`
  $('project').checked=!!q?.project;$('trace3').checked=!!q?.trace;$('roof3').checked=!!q?.roof
  $('distanceLabel').hidden=!q?.project;$('distance').value=q?.distance??5
  $('roof3').closest('label').hidden=!!q?.cover
- $('roofHint').textContent=q?.cover?coverInfo(q.cover):(q?.scan?.high.filter(v=>v<90).length||0)+' posibles cubiertas. Solo afectan a la luz del punto. La proyección usa una distancia estimada.'
- $('wallTitle').textContent='Muros y obstáculos'
- $('precisionTitle').textContent='Precisión del modelo'
+ $('roofHint').textContent=q?.cover?coverInfo(q.cover):(q?.scan?.high.filter(v=>v<90).length||0)+(' '+tr`posibles cubiertas. Solo afectan a la luz del punto. La proyección usa una distancia estimada.`)
+ $('wallTitle').textContent=tr`Muros y obstáculos`
+ $('precisionTitle').textContent=tr`Precisión del modelo`
  $('where').textContent=plan.lat.toFixed(4)+'°, '+plan.lon.toFixed(4)+'° · '+Intl.DateTimeFormat().resolvedOptions().timeZone
  $('widthM').value=plan.metres?+plan.metres.toFixed(4):'';$('eye').value=q?.eye??plan.eye;$('north').value=plan.north;$('prHeading').value=plan.heading
- $('dims').textContent=plan.metres?'Superficie del plano · '+plan.metres.toFixed(2)+' × '+(plan.metres*plan.h/plan.w).toFixed(2)+' m'+(plan.provisional?' · escala provisional':''):'Fija la escala para simular los muros.'
+ $('dims').textContent=plan.metres?(tr`Superficie del plano ·`+' ')+plan.metres.toFixed(2)+' × '+(plan.metres*plan.h/plan.w).toFixed(2)+' m'+(plan.provisional?(' '+tr`· escala provisional`):''):tr`Fija la escala para simular los muros.`
  $('undo').disabled=!plan.walls.length
- $('walls').innerHTML=plan.walls.map((w,i)=>'<div class="wallrow"><label>Muro '+(i+1)+' · altura (m)<input id="wh'+i+'" type="number" step="any" min="0" max="500" value="'+w.h+'" onchange="plan.walls['+i+'].h=clamp(this.id,0,500,2.5);refresh()"></label><button onclick="plan.walls.splice('+i+',1);refresh()">Eliminar</button></div>').join('')
- $('prTip').textContent=countS<2?'Marca cada posición en el plano. Al fijar la escala, las distancias se calculan desde A.':'Las estimaciones usan los desplazamientos desde A. Los muros dibujados tienen prioridad.'
+ $('walls').innerHTML=plan.walls.map((w,i)=>'<div class="wallrow"><label>'+tr`Muro`+' '+(i+1)+' '+tr`· altura (m)`+'<input id="wh'+i+'" type="number" step="any" min="0" max="500" value="'+w.h+'" onchange="plan.walls['+i+'].h=clamp(this.id,0,500,2.5);refresh()"></label><button onclick="plan.walls.splice('+i+''+tr`,1);refresh()">Eliminar`+'</button></div>').join('')
+ $('prTip').textContent=countS<2?tr`Marca cada posición en el plano. Al fijar la escala, las distancias se calculan desde A.`:tr`Las estimaciones usan los desplazamientos desde A. Los muros dibujados tienen prioridad.`
  $('useFit').checked=plan.autoFit
  $('prExport').disabled=!countS
- $('prManualRows').innerHTML=sides.map((s,i)=>'<b>'+s+'</b><div class="row"><label>Distancia (m)<input type="number" step="any" min=".05" max="60" id="md'+i+'" value="'+(plan.manual[i]?.d??'')+'"></label><label>Altura (m)<input type="number" step="any" min="0" max="40" id="mh'+i+'" value="'+(plan.manual[i]?.h??'')+'"></label></div>').join('')
+ $('prManualRows').innerHTML=sides.map((s,i)=>'<b>'+s+'</b><div class="row"><label>'+tr`Distancia (m)`+'<input type="number" step="any" min=".05" max="60" id="md'+i+'" value="'+(plan.manual[i]?.d??'')+'"></label><label>'+tr`Altura (m)`+'<input type="number" step="any" min="0" max="40" id="mh'+i+'" value="'+(plan.manual[i]?.h??'')+'"></label></div>').join('')
  $('prResults').innerHTML=prFits.map((r,j)=>{
  const b=prBounds[j],fixed=pr.manual[j]?.d!=null||pr.manual[j]?.h!=null
- return '<div class="fit"><b>'+sides[j]+(fixed?' · corregido':'')+'</b><div class="number">'+(b.d==null?'—':b.d.toFixed(2)+' m')+' <small style="display:inline">desde A</small> · '+(b.h==null?'—':b.h.toFixed(2)+' m')+' <small style="display:inline">alto</small></div><small class="'+(r.reason||r.n<3?'warn':'')+'">'+(r.reason||r.quality+' · '+r.n+' puntos · error '+r.rms.toFixed(1)+'°')+'</small></div>'
+ return '<div class="fit"><b>'+sides[j]+(fixed?(' '+tr`· corregido`):'')+'</b><div class="number">'+(b.d==null?'—':b.d.toFixed(2)+' m')+' <small style="display:inline">'+tr`desde A`+'</small> · '+(b.h==null?'—':b.h.toFixed(2)+' m')+' <small style="display:inline">'+tr`alto`+'</small></div><small class="'+(r.reason||r.n<3?'warn':'')+'">'+(r.reason||r.quality+' · '+r.n+(' '+tr`puntos · error`+' ')+r.rms.toFixed(1)+'°')+'</small></div>'
  }).join('')
- $('prAudit').innerHTML=prFits.map((r,j)=>'<b>'+sides[j]+'</b><p class="sub">'+(r.d?'Automático · '+r.d.toFixed(2)+' m desde A · '+r.h.toFixed(2)+' m alto':'Sin ajuste')+'</p><table><tr><th>Punto</th><th>Borde</th><th>Origen</th><th>Error</th></tr>'+r.rows.map(row=>'<tr><td>'+letters[row.i]+'</td><td>'+(row.angle==null?'—':row.angle.toFixed(1)+'°')+'</td><td>'+row.kind+'</td><td>'+(row.error==null?'—':row.error.toFixed(1)+'°'+(r.used?.includes(row.i)?'':' *'))+'</td></tr>').join('')+'</table>').join('')+'<small>* Lectura excluida del ajuste.</small>'
+ $('prAudit').innerHTML=prFits.map((r,j)=>'<b>'+sides[j]+'</b><p class="sub">'+(r.d?(tr`Automático ·`+' ')+r.d.toFixed(2)+(' '+tr`m desde A ·`+' ')+r.h.toFixed(2)+(' '+tr`m alto`):tr`Sin ajuste`)+'</p><table><tr><th>'+tr`Punto`+'</th><th>'+tr`Borde`+'</th><th>'+tr`Origen`+'</th><th>'+tr`Error`+'</th></tr>'+r.rows.map(row=>'<tr><td>'+letters[row.i]+'</td><td>'+(row.angle==null?'—':row.angle.toFixed(1)+'°')+'</td><td>'+row.kind+'</td><td>'+(row.error==null?'—':row.error.toFixed(1)+'°'+(r.used?.includes(row.i)?'':' *'))+'</td></tr>').join('')+'</table>').join('')+'<small>'+tr`* Lectura excluida del ajuste.`+'</small>'
 
- $('prStatus').textContent=geom.filter(w=>w.auto!=null).length+' muros añadidos al modelo. Los lados sin resolver quedan abiertos. Los puntos sin ubicar no se usan.'
+ $('prStatus').textContent=geom.filter(w=>w.auto!=null).length+(' '+tr`muros añadidos al modelo. Los lados sin resolver quedan abiertos. Los puntos sin ubicar no se usan.`)
  $('legacy').replaceChildren()
  for(const [key,b] of Object.entries(plan.oldDims||{})){
- const el=document.createElement('button');el.className='full';el.textContent='Ver medidas 3D anteriores · '+key;el.onclick=()=>rectangle(b);$('legacy').append(el)
+ const el=document.createElement('button');el.className='full';el.textContent=(tr`Ver medidas 3D anteriores ·`+' ')+key;el.onclick=()=>rectangle(b);$('legacy').append(el)
  }
  $('history7').replaceChildren()
  for(const v of plan.archive||[]){
- const el=document.createElement('button');el.className='full';el.textContent='Recuperar · '+v.name
- el.onclick=()=>{if(v.manualOnly){if(confirm('¿Intercambiar las medidas manuales con las guardadas?')){const old=plan.manual;plan.manual=v.manualOnly;v.manualOnly=old;refresh()}return}if(v.deleted)return restoreRemoval(v);if(v.point){plan.points.push({...structuredClone(v.point),unplaced:true});plan.active=plan.points.length-1;refresh()}}
+ const el=document.createElement('button');el.className='full';el.textContent=(tr`Recuperar ·`+' ')+v.name
+ el.onclick=()=>{if(v.manualOnly){if(confirm(tr`¿Intercambiar las medidas manuales con las guardadas?`)){const old=plan.manual;plan.manual=v.manualOnly;v.manualOnly=old;refresh()}return}if(v.deleted)return restoreRemoval(v);if(v.point){plan.points.push({...structuredClone(v.point),unplaced:true});plan.active=plan.points.length-1;refresh()}}
  $('history7').append(el)
  }
  workspace()
@@ -1097,7 +1099,7 @@ function workspace(){
  $('threePage').hidden=!globe;$('scene').hidden=globe;$('drawing').hidden=view!=='flat';$('timeControls').hidden=view==='heat'
  markView()
  $('playDay').hidden=view==='heat'
- $('viewHint').textContent=globe?'Arrastra para girar. Con dos dedos, acerca o desplaza el modelo. El punto naranja es la cámara activa.':view==='heat'?'Horas potenciales de sol directo en el suelo para el día elegido. Cada celda resume intervalos de 15 minutos.':''
+ $('viewHint').textContent=globe?tr`Arrastra para girar. Con dos dedos, acerca o desplaza el modelo. El punto naranja es la cámara activa.`:view==='heat'?tr`Horas potenciales de sol directo en el suelo para el día elegido. Cada celda resume intervalos de 15 minutos.`:''
  if(globe)rebuild3()
  tool(action)
 }
@@ -1105,18 +1107,18 @@ function paint(){
  treeStatus()
  if($('annualView').open&&days&&yearDay!==selected)choose(selected)
  const t=+$('minute').value,{az,el}=solar(selected,plan,t),q=point()
- $('yd').value=selected;$('pdate').value=iso(dayAt(selected));$('clock').textContent=view==='heat'?dayAt(selected).toLocaleDateString('es',{month:'short',day:'numeric'}):fmt(t)
+ $('yd').value=selected;$('pdate').value=iso(dayAt(selected));$('clock').textContent=view==='heat'?dayAt(selected).toLocaleDateString(LOCALE,{month:'short',day:'numeric'}):fmt(t)
  $('timeLabel').textContent=$('clock').textContent
- $('sky').textContent=view==='heat'?'Sol sobre el suelo':el>0?'Sol a '+Math.round(el)+'° · '+dir(Math.round(az/15)%24):'Noche'
+ $('sky').textContent=view==='heat'?tr`Sol sobre el suelo`:el>0?(tr`Sol a`+' ')+Math.round(el)+'° · '+dir(Math.round(az/15)%24):tr`Noche`
  const st=exposure(q,az,el)
- $('result3').textContent=q?(!q.scan?'Punto '+letter(scans().length):pinName(q))+' · '+['Noche','Sombra','Sol','Sin medir','Luz filtrada'][st]:'Sin punto'
+ $('result3').textContent=q?(!q.scan?(tr`Punto`+' ')+letter(scans().length):pinName(q))+' · '+[tr`Noche`,tr`Sombra`,tr`Sol`,tr`Sin medir`,tr`Luz filtrada`][st]:tr`Sin punto`
  $('result3').classList.toggle('lit',st===2)
- $('sunInfo').textContent='Azimut '+Math.round(az)+'°'
+ $('sunInfo').textContent=(tr`Azimut`+' ')+Math.round(az)+'°'
  $('legend7').hidden=view==='flat'&&$('shadeToggle').getAttribute('aria-pressed')==='false'
- $('legend7').textContent=!plan.metres?'Escala pendiente. Ajusta las medidas en el plano.':view==='heat'?'Azul · 0 h    /    Ocre · 4 h    /    Naranja · 8 h o más':(plan.provisional?'Dimensiones provisionales. ':'')+'Sombras en el suelo · Luz del punto a '+(q?.eye??plan.eye)+' m'
- if(trees().length)$('legend7').textContent+=view==='heat'?' · La luz filtrada no cuenta como sol directo.':' · El contorno discontinuo del plano marca la copa.'
- if(!trees().length&&!geom.length&&!q?.project)$('legend7').textContent='Sin muros proyectados. Añade medidas o activa la proyección del horizonte.'
- if(treeHeat)$('legend7').textContent='Estimación sobre el suelo en intervalos de 15 minutos.'
+ $('legend7').textContent=!plan.metres?tr`Escala pendiente. Ajusta las medidas en el plano.`:view==='heat'?tr`Azul · 0 h    /    Ocre · 4 h    /    Naranja · 8 h o más`:(plan.provisional?(tr`Dimensiones provisionales.`+' '):'')+(tr`Sombras en el suelo · Luz del punto a`+' ')+(q?.eye??plan.eye)+' m'
+ if(trees().length)$('legend7').textContent+=view==='heat'?(' '+tr`· La luz filtrada no cuenta como sol directo.`):(' '+tr`· El contorno discontinuo del plano marca la copa.`)
+ if(!trees().length&&!geom.length&&!q?.project)$('legend7').textContent=tr`Sin muros proyectados. Añade medidas o activa la proyección del horizonte.`
+ if(treeHeat)$('legend7').textContent=tr`Estimación sobre el suelo en intervalos de 15 minutos.`
  if(view==='3d'){sync3();return}
  drawFloor()
 }
@@ -1143,17 +1145,17 @@ function heat(c){
  const r=Math.min(1,h/8)
  g.fillStyle=!trees().length&&(!plan.metres||!geom.length)?'#a29a8d':'rgb('+Math.round(54+201*Math.min(1,r*1.6))+','+Math.round(85+95*sin(Math.PI*r))+','+Math.round(128-104*r)+')';g.fillRect(x,y,1,1)
  }
- geom=before;cacheHeat={day:selected,grid,values};$('treeReadout').textContent='Toca el plano para consultar las horas de sombra.'
+ geom=before;cacheHeat={day:selected,grid,values};$('treeReadout').textContent=tr`Toca el plano para consultar las horas de sombra.`
  }
  c.globalAlpha=treeHeat ? .96 : .78;c.drawImage(cacheHeat.grid,0,0,plan.w,plan.h);c.globalAlpha=1
 }
 function rectangle(b=null){
  const W=plan.metres||6,D=W*plan.h/plan.w
- show(b?'Medidas anteriores':'Dimensiones de la terraza',`<form id="rect"><p>Define el perímetro. Se mantienen los puntos, el fondo y los muros interiores. El plano se adapta a estas proporciones.</p>
- <div class="row"><label>Ancho (m)<input id="rw" required type="number" step="any" min=".2" max="100" value="${b?.eastSpan??W}"></label><label>Fondo (m)<input id="rd" required type="number" step="any" min=".2" max="100" value="${b?.northSpan??D}"></label></div>
- ${['Superior','Derecho','Inferior','Izquierdo'].map((side,i)=>'<label>Lado '+dir(Math.round(wrap(i*90-plan.north)/15)%24)+' ('+side.toLowerCase()+' del plano) · altura (m)<input id="rh'+i+'" type="number" min="0" max="100" required step="any" value="'+(b?.[['nWall','eWall','sWall','wWall'][i]]??plan.walls.find(w=>w.side===i)?.h??(plan.walls.length?0:2.5))+'"></label>').join('')}
- <p class="sub">Altura 0 deja el lado abierto.</p><div id="priorBox"></div><button class="primary full">Aplicar al modelo</button></form>`)
- if(b)$('priorBox').textContent='Cámara · '+b.cx3+' m desde la izquierda, '+b.cz3+' m desde arriba, altura '+b.eye3+' m. Distancia del horizonte '+b.range3+' m.'
+ show(b?tr`Medidas anteriores`:tr`Dimensiones de la terraza`,`<form id="rect"><p>${tr`Define el perímetro. Se mantienen los puntos, el fondo y los muros interiores. El plano se adapta a estas proporciones.`}</p>
+ <div class="row"><label>${tr`Ancho (m)`}<input id="rw" required type="number" step="any" min=".2" max="100" value="${b?.eastSpan??W}"></label><label>${tr`Fondo (m)`}<input id="rd" required type="number" step="any" min=".2" max="100" value="${b?.northSpan??D}"></label></div>
+ ${[tr`Superior`,tr`Derecho`,tr`Inferior`,tr`Izquierdo`].map((side,i)=>'<label>'+tr`Lado`+' '+dir(Math.round(wrap(i*90-plan.north)/15)%24)+' ('+side.toLowerCase()+' '+tr`del plano) · altura (m)`+'<input id="rh'+i+'" type="number" min="0" max="100" required step="any" value="'+(b?.[['nWall','eWall','sWall','wWall'][i]]??plan.walls.find(w=>w.side===i)?.h??(plan.walls.length?0:2.5))+'"></label>').join('')}
+ <p class="sub">${tr`Altura 0 deja el lado abierto.`}</p><div id="priorBox"></div><button class="primary full">${tr`Aplicar al modelo`}</button></form>`)
+ if(b)$('priorBox').textContent=(tr`Cámara ·`+' ')+b.cx3+(' '+tr`m desde la izquierda,`+' ')+b.cz3+(' '+tr`m desde arriba, altura`+' ')+b.eye3+(' '+tr`m. Distancia del horizonte`+' ')+b.range3+' m.'
  $('rect').onsubmit=e=>{
  e.preventDefault();const w=+$('rw').value,d=+$('rd').value,h=sides.map((_,i)=>+$('rh'+i).value)
  const restore=holdBaselines(),oldH=plan.h,newH=plan.w*d/w
@@ -1192,10 +1194,10 @@ function drawFloor(destination){
  for(let x=120;x<=1080;x+=80)line({x,y:145},{x,y:665},'#d4cbbd',.6)
  for(let y=145;y<=665;y+=80)line({x:120,y},{x:1080,y},'#d4cbbd',.6)
  c.fillStyle='#d5ccbd';c.fillRect(110,40,980,105)
- label({x:600,y:90},'VIVIENDA','#796f63',12)
+ label({x:600,y:90},tr`VIVIENDA`,'#796f63',12)
  for(let x of [190,300,410,890,1000]){dot({x,y:594},21,'#ad7956');dot({x,y:594},17,'#76815b');for(let i=0;i<5;i++)dot(ray({x,y:594},72*i,18),7,'#96a479')}
  dot({x:320,y:347},53,'#d3bd9e');for(let i=0;i<4;i++)dot(ray({x:320,y:347},90*i,147),17,'#bba789')
- label({x:600,y:723},'TERRAZA  ·  EJEMPLO','#706b61',12)
+ label({x:600,y:723},tr`TERRAZA  ·  EJEMPLO`,'#706b61',12)
  }
 
  }
@@ -1234,11 +1236,11 @@ function drawFloor(destination){
 }
 function pausePlan(){
  clearInterval(animation);animation=null
- for(let k of ['Day','Year']){$('play'+k).classList.remove('chosen');$('play'+k).textContent=k==='Day'?'▶ Día':'▶ Año'}
+ for(let k of ['Day','Year']){$('play'+k).classList.remove('chosen');$('play'+k).textContent=k==='Day'?tr`▶ Día`:tr`▶ Año`}
 }
 function play(kind){
  const b=$('play'+kind),running=b.classList.contains('chosen');pausePlan();if(running)return
- b.classList.add('chosen');b.textContent='Ⅱ Pausa'
+ b.classList.add('chosen');b.textContent=tr`Ⅱ Pausa`
  animation=setInterval(()=>{if(kind==='Day')$('minute').value=(+$('minute').value+2)%288;else selected=(selected+3)%N;paint()},100)
 }
 function todayPlan(){pausePlan();let d=new Date();selected=idx(d);$('minute').value=Math.floor((d.getHours()*60+d.getMinutes())/5);paint()}
@@ -1250,7 +1252,7 @@ function shareScan(pin){
  const s=pin?pin.scan:data
  if(!s||s.demo)return
  const p=pin?pointProfile(pin):s
- const title=pin?pinName(pin):'Último escaneo'
+ const title=pin?pinName(pin):tr`Último escaneo`
  const report={
   format:'Florvia/1',point:title,year:Y,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
   measuredDirections:s.low.filter(v=>v!=null).length,
@@ -1265,28 +1267,28 @@ function shareScan(pin){
   for(let i=start;i<end;i++)for(const state of solar(i,p))sums[state]+=5
   for(const [key,state] of [['directSun',2],['shade',1],['unmeasured',3],['possibleFilteredLight',4]])report.monthlyMeanMinutesJanToDec[key].push(Math.round(sums[state]/(end-start)))
  }
- show('Compartir escaneo',`<p><b>${title}</b> · ${report.measuredDirections}/24 direcciones</p>
- <p class="sub">Incluye ángulos del horizonte y del techo, zona horaria y promedios mensuales. El plano, las fotos y las coordenadas exactas quedan fuera.</p>
- <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="approx" style="width:auto">Incluir ubicación aproximada (0,1°)</label>
- <button class="primary full" id="copyReport">Copiar para el chat</button>
- <div class="row"><button id="nativeReport" style="flex:1">Compartir…</button><button id="downloadReport" style="flex:1">Descargar JSON</button></div>
- <p class="sub" role="status" id="shareStatus">Pega los datos en el chat o adjunta el archivo para revisar el escaneo.</p>
- <details id="previewReport"><summary>Ver datos</summary><textarea id="report" readonly aria-label="Datos del escaneo" style="font-size:16px;width:100%;height:145px"></textarea></details>`)
+ show(tr`Compartir escaneo`,`<p>${tr`<b>${title}</b> · ${report.measuredDirections}/24 direcciones`}</p>
+ <p class="sub">${tr`Incluye ángulos del horizonte y del techo, zona horaria y promedios mensuales. El plano, las fotos y las coordenadas exactas quedan fuera.`}</p>
+ <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="approx" style="width:auto">${tr`Incluir ubicación aproximada (0,1°)`}</label>
+ <button class="primary full" id="copyReport">${tr`Copiar para el chat`}</button>
+ <div class="row"><button id="nativeReport" style="flex:1">${tr`Compartir…`}</button><button id="downloadReport" style="flex:1">${tr`Descargar JSON`}</button></div>
+ <p class="sub" role="status" id="shareStatus">${tr`Pega los datos en el chat o adjunta el archivo para revisar el escaneo.`}</p>
+ <details id="previewReport"><summary>${tr`Ver datos`}</summary><textarea id="report" readonly aria-label="${tr`Datos del escaneo`}" style="font-size:16px;width:100%;height:145px"></textarea></details>`)
  const out=$('report'),status=$('shareStatus')
  function update(){
  const payload={...report}
  if($('approx').checked)payload.approximateLatLon=[+p.lat.toFixed(1),+p.lon.toFixed(1)]
  out.value=JSON.stringify(payload,null,0)
  }
- update();$('approx').onchange=()=>{update();status.textContent='Datos actualizados. Vuelve a copiar para compartir esta versión.'}
+ update();$('approx').onchange=()=>{update();status.textContent=tr`Datos actualizados. Vuelve a copiar para compartir esta versión.`}
  $('copyReport').onclick=async()=>{
- try{await navigator.clipboard.writeText(out.value);status.textContent='Copiado. Pega el escaneo en el chat.'}
- catch{$('previewReport').open=true;out.focus();out.select();out.setSelectionRange(0,out.value.length);status.textContent='Copia el texto seleccionado o descarga el archivo.'}
+ try{await navigator.clipboard.writeText(out.value);status.textContent=tr`Copiado. Pega el escaneo en el chat.`}
+ catch{$('previewReport').open=true;out.focus();out.select();out.setSelectionRange(0,out.value.length);status.textContent=tr`Copia el texto seleccionado o descarga el archivo.`}
  }
  $('nativeReport').hidden=typeof navigator.share!=='function'
  $('nativeReport').onclick=async()=>{
- try{await navigator.share({title:'Florvia · '+title,text:out.value})}
- catch(e){if(e.name!=='AbortError')status.textContent='Prueba a copiar los datos o descargar el archivo.'}
+ try{await navigator.share({title:(tr`Florvia ·`+' ')+title,text:out.value})}
+ catch(e){if(e.name!=='AbortError')status.textContent=tr`Prueba a copiar los datos o descargar el archivo.`}
  }
  $('downloadReport').onclick=()=>{
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([out.value],{type:'application/json'}))
@@ -1444,11 +1446,11 @@ function sync3(){
  draw3()
 }
 // Axis points outwards. A wall at distance d has top h = eye + (d - offset) tan(elevation).
-const sides=['Norte','Este','Sur','Oeste'],letters='ABCDEFGH'
+const sides=[tr`Norte`,tr`Este`,tr`Sur`,tr`Oeste`],letters='ABCDEFGH'
 function medianPr(a){const b=[...a].sort((x,y)=>x-y),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2}
 function readingPr(point,heading,j){
  const target=wrap(heading+90*j),manual=point.angles?.[j]
- if(point.unplaced)return {angle:null,kind:'sin ubicar'}
+ if(point.unplaced)return {angle:null,kind:tr`sin ubicar`}
  if(Number.isFinite(manual))return {angle:manual,kind:'manual'}
  const s=point.scan,valid=v=>Number.isFinite(v)&&v>0&&v<86
  const delta=a=>wrap(a-target+180)-180
@@ -1460,7 +1462,7 @@ function readingPr(point,heading,j){
  return {angle:null,kind:'irregular'}
  }
  const k=Math.round(target/15)%24,v=s.low[k]
- if(!valid(v))return {angle:null,kind:v===0?'sin borde':'sin dato'}
+ if(!valid(v))return {angle:null,kind:v===0?tr`sin borde`:tr`sin dato`}
  return {angle:adj(v,delta(k*15)),kind:'15°'}
 }
 function estimatePr(points,heading,j){
@@ -1468,7 +1470,7 @@ function estimatePr(points,heading,j){
  const rows=points.map((p,i)=>({...readingPr(p,heading,j),u:offset(p),e:p.eye,i}))
  const valid=rows.filter(v=>v.angle!=null)
  const missing=reason=>({rows,reason})
- if(valid.length<2)return missing('Se necesitan dos vistas válidas del mismo borde.')
+ if(valid.length<2)return missing(tr`Se necesitan dos vistas válidas del mismo borde.`)
  const maxU=Math.max(0,...rows.filter(v=>!points[v.i].unplaced).map(v=>v.u))
  const residual=(v,d,h)=>Math.abs(Math.atan2(h-v.e,d-v.u)/rad-v.angle)
  const candidates=[]
@@ -1480,10 +1482,10 @@ function estimatePr(points,heading,j){
  const inliers=valid.filter(v=>residual(v,d,h)<=3.5)
  candidates.push({d,h,inliers,cost:valid.reduce((sum,v)=>sum+Math.min(25,residual(v,d,h)**2),0)})
  }
- if(!candidates.length)return missing('Sin cruce fiable. Cambia la distancia al muro o revisa los ángulos.')
+ if(!candidates.length)return missing(tr`Sin cruce fiable. Cambia la distancia al muro o revisa los ángulos.`)
  candidates.sort((a,b)=>b.inliers.length-a.inliers.length||a.cost-b.cost)
  let {d,h,inliers}=candidates[0]
- if(inliers.length<=valid.length/2||valid.length>=3&&inliers.length<3)return missing('Las vistas discrepan. Revisa el borde o añade otro punto.')
+ if(inliers.length<=valid.length/2||valid.length>=3&&inliers.length<3)return missing(tr`Las vistas discrepan. Revisa el borde o añade otro punto.`)
  // Refine angular error with a two-parameter Gauss–Newton fit.
  for(let it=0;it<8;it++){
  let aa=0,ab=0,bb=0,ac=0,bc=0
@@ -1492,17 +1494,17 @@ function estimatePr(points,heading,j){
  aa+=a*a;ab+=a*b;bb+=b*b;ac+=a*c;bc+=b*c
  }
  const det=aa*bb-ab*ab
- if(det<1e-12)return missing('Perspectivas demasiado parecidas.')
+ if(det<1e-12)return missing(tr`Perspectivas demasiado parecidas.`)
  d+=(ac*bb-bc*ab)/det;h+=(bc*aa-ac*ab)/det
  }
- if(!(d>maxU+.05&&d<=60&&h>0&&h<=40))return missing('Cruce fuera de la terraza. Revisa posiciones y alturas.')
+ if(!(d>maxU+.05&&d<=60&&h>0&&h<=40))return missing(tr`Cruce fuera de la terraza. Revisa posiciones y alturas.`)
  rows.forEach(v=>{if(v.angle!=null)v.error=residual(v,d,h)})
  const rms=Math.sqrt(inliers.reduce((a,v)=>a+v.error**2,0)/inliers.length)
  const spread=Math.max(...inliers.map(v=>v.angle))-Math.min(...inliers.map(v=>v.angle))
- return {d,h,rows,rms,n:inliers.length,used:inliers.map(v=>v.i),quality:inliers.length<3?'Provisional · dos vistas':spread<7||rms>2?'Ajuste débil':'Vistas compatibles'}
+ return {d,h,rows,rms,n:inliers.length,used:inliers.map(v=>v.i),quality:inliers.length<3?tr`Provisional · dos vistas`:spread<7||rms>2?tr`Ajuste débil`:tr`Vistas compatibles`}
 }
 function prImport(i){
- show('Importar punto '+letter(i),`<p>Abre el JSON de Compartir escaneo o pega los datos. El plano y la serie original no se modifican.</p><input type="file" id="pf" accept=".json,application/json"><textarea id="ptxt" style="width:100%;font-size:16px;margin-top:12px" rows="5" aria-label="JSON"></textarea><p class="error" id="pe"></p><button class="primary full" id="prRead">Leer escaneo</button>`)
+ show((tr`Importar punto`+' ')+letter(i),`<p>${tr`Abre el JSON de Compartir escaneo o pega los datos. El plano y la serie original no se modifican.`}</p><input type="file" id="pf" accept=".json,application/json"><textarea id="ptxt" style="width:100%;font-size:16px;margin-top:12px" rows="5" aria-label="JSON"></textarea><p class="error" id="pe"></p><button class="primary full" id="prRead">${tr`Leer escaneo`}</button>`)
  $('pf').onchange=async e=>{if(e.target.files[0])$('ptxt').value=await e.target.files[0].text()}
  $('prRead').onclick=()=>{try{
  const s=JSON.parse($('ptxt').value),low=s.horizonDegrees,high=s.overheadLimitDegrees,ok=x=>Number.isFinite(x)&&x>=0&&x<=90
@@ -1510,13 +1512,13 @@ function prImport(i){
  const [lat,lon]=s.approximateLatLon||[plan.lat,plan.lon]
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error()
  editPr(i,{low,high,lat,lon},checkedCover(s.cover))
- }catch{$('pe').textContent='Se necesita un escaneo Florvia/1 válido.'}}
+ }catch{$('pe').textContent=tr`Se necesita un escaneo Florvia/1 válido.`}}
 }
 async function sightPr(j){
  if($('sightView'))stopSight()
  const host=document.createElement('div')
  host.id='sightView'
- host.innerHTML='<div class="view"><video autoplay muted playsinline id="prVid"></video><span class="aim">+</span><span id="sightRead" class="read">Esperando inclinación…</span></div><p class="sub">Mira perpendicularmente al muro ('+wrap(pr.heading+j*90)+'°). Centra la cruz en su borde superior. Mantén el móvil vertical, sin girarlo de lado.</p><div class="row"><button type="button" onclick="stopSight()">Cerrar visor</button><button type="button" id="sightSave" disabled>Usar ángulo</button></div>'
+ host.innerHTML='<div class="view"><video autoplay muted playsinline id="prVid"></video><span class="aim">+</span><span id="sightRead" class="read">'+tr`Esperando inclinación…`+'</span></div><p class="sub">'+tr`Mira perpendicularmente al muro (`+''+wrap(pr.heading+j*90)+''+tr`°). Centra la cruz en su borde superior. Mantén el móvil vertical, sin girarlo de lado.`+'</p><div class="row"><button type="button" onclick="stopSight()">'+tr`Cerrar visor`+'</button><button type="button" id="sightSave" disabled>'+tr`Usar ángulo`+'</button></div>'
  $('prAngle'+j).parentElement.parentElement.after(host)
  host.scrollIntoView({block:'center'})
  tilt=null;camMode=true;absolute=false
@@ -1529,7 +1531,7 @@ async function sightPr(j){
  const ready=tilt!=null&&performance.now()-lastHeading<1500&&Math.abs(roll)<15&&Math.abs(tilt)<=85
  if(ready){recent.push(tilt);if(recent.length>6)recent.shift()}else recent=[]
  const stable=ready&&recent.length>=3&&Math.max(...recent)-Math.min(...recent)<=3
- $('sightRead').textContent=ready?(bearing==null?'':Math.round(bearing)+'° · ')+'Altura '+tilt+'°':'Comprueba inclinación y permisos'
+ $('sightRead').textContent=ready?(bearing==null?'':Math.round(bearing)+'° · ')+(tr`Altura`+' ')+tilt+'°':tr`Comprueba inclinación y permisos`
  $('sightSave').disabled=!stable||!$('prVid').videoWidth
  },100)
  $('sightSave').onclick=()=>{$('prAngle'+j).value=medianPr(recent);stopSight()}
@@ -1537,26 +1539,26 @@ async function sightPr(j){
  const video=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:'environment'}},audio:false})
  if(!host.isConnected||!camMode){video.getTracks().forEach(t=>t.stop());return}
  stream=video;$('prVid').srcObject=stream;await $('prVid').play()
- }catch{if(host.isConnected){stopSight();$('invalidPr').textContent='Cámara trasera no disponible. Escribe el ángulo manualmente.'}}
+ }catch{if(host.isConnected){stopSight();$('invalidPr').textContent=tr`Cámara trasera no disponible. Escribe el ángulo manualmente.`}}
 }
 function stopSight(){stop();$('sightView')?.remove()}
 
 function editPr(i,source=null,cover=null){
  const old=pr.pts[i]||(targetPin?{...relative(targetPin),eye:targetPin.eye}:null),scan=source||old?.scan,origin=i===0
- const fields=(key,axis,other,n)=>`<div class="row"><label>Desde A (m)<input required type="number" step="any" min="0" max="50" id="${key}" value="${n==null?'':Math.abs(n)}"></label><label>Dirección<select id="${key}Sign"><option value="1">${axis}</option><option value="-1" ${n<0?'selected':''}>${other}</option></select></label></div>`
- show('Punto '+letter(i),`<form id="prModal"><p>${origin?'Este punto será el origen (0, 0). Indica a qué altura estaba la cámara al escanear.':'Mide desde A, no desde el último punto. Escribe 0 si no te has movido en un eje.'}</p>
- ${origin?'':fields('px','Este','Oeste',old?.x??(i===2?0:null))+fields('py','Norte','Sur',old?.y??(i===1?0:null))}
- ${origin&&!scan?'<div class="row"><label>Latitud<input id="lat" type="number" step="any" min="-90" max="90" value="'+plan.lat+'" required></label><label>Longitud<input id="lon" type="number" step="any" min="-180" max="180" value="'+plan.lon+'" required></label></div><button type="button" class="full" onclick="gps()">Usar mi ubicación</button><small id="gpsmsg">Comprueba la ubicación antes de escanear.</small>':''}
- <label>Altura de la lente sobre el suelo (m)<input id="pEye" type="number" min=".05" max="5" step="any" required value="${old?.eye??pr.pts[0]?.eye??1.2}"></label>
- ${scan?`<p class="sub">${24-count(scan.low,null)}/24 direcciones · ${scan.fine?.filter(Number.isFinite).length||0} lecturas adicionales de 3°. Se conserva el original.</p><details><summary>Corregir ángulos del borde</summary><p class="sub">Introduce el ángulo vertical mirando perpendicularmente al muro. Usa un valor negativo si el borde queda bajo la lente. Vacío conserva la lectura automática.</p>${sides.map((s,j)=>'<div class="row"><label>'+s+' (°)<input id="prAngle'+j+'" type="number" min="-85" max="85" step="any" value="'+(old?.angles?.[j]??'')+'"></label><button type="button" onclick="sightPr('+j+')">Visor</button></div>').join('')}</details>`:''}
+ const fields=(key,axis,other,n)=>`<div class="row"><label>${tr`Desde A (m)`}<input required type="number" step="any" min="0" max="50" id="${key}" value="${n==null?'':Math.abs(n)}"></label><label>${tr`Dirección`}<select id="${key}Sign"><option value="1">${axis}</option><option value="-1" ${n<0?'selected':''}>${other}</option></select></label></div>`
+ show((tr`Punto`+' ')+letter(i),`<form id="prModal"><p>${origin?tr`Este punto será el origen (0, 0). Indica a qué altura estaba la cámara al escanear.`:tr`Mide desde A, no desde el último punto. Escribe 0 si no te has movido en un eje.`}</p>
+ ${origin?'':fields('px',tr`Este`,tr`Oeste`,old?.x??(i===2?0:null))+fields('py',tr`Norte`,tr`Sur`,old?.y??(i===1?0:null))}
+ ${origin&&!scan?'<div class="row"><label>'+tr`Latitud`+'<input id="lat" type="number" step="any" min="-90" max="90" value="'+plan.lat+'" required></label><label>'+tr`Longitud`+'<input id="lon" type="number" step="any" min="-180" max="180" value="'+plan.lon+'" required></label></div><button type="button" class="full" onclick="gps()">'+tr`Usar mi ubicación`+'</button><small id="gpsmsg">'+tr`Comprueba la ubicación antes de escanear.`+'</small>':''}
+ <label>${tr`Altura de la lente sobre el suelo (m)`}<input id="pEye" type="number" min=".05" max="5" step="any" required value="${old?.eye??pr.pts[0]?.eye??1.2}"></label>
+ ${scan?`<p class="sub">${tr`${24-count(scan.low,null)}/24 direcciones · ${scan.fine?.filter(Number.isFinite).length||0} lecturas adicionales de 3°. Se conserva el original.`}</p><details><summary>${tr`Corregir ángulos del borde`}</summary><p class="sub">${tr`Introduce el ángulo vertical mirando perpendicularmente al muro. Usa un valor negativo si el borde queda bajo la lente. Vacío conserva la lectura automática.`}</p>${sides.map((s,j)=>'<div class="row"><label>'+s+' (°)<input id="prAngle'+j+'" type="number" min="-85" max="85" step="any" value="'+(old?.angles?.[j]??'')+'"></label><button type="button" onclick="sightPr('+j+')">'+tr`Visor`+'</button></div>').join('')}</details>`:''}
  <p class="error" id="invalidPr"></p>
- ${scan?'<button value="save" class="primary full">Guardar punto '+letter(i)+'</button>':''}
- ${!source?'<button class="full '+(!scan?'primary':'')+'" value="scan">'+(scan?'Repetir escaneo':'Escanear desde aquí')+'</button><button class="full" value="manual">Medir a mano</button>':''}
+ ${scan?'<button value="save" class="primary full">'+tr`Guardar punto`+' '+letter(i)+'</button>':''}
+ ${!source?'<button class="full '+(!scan?'primary':'')+'" value="scan">'+(scan?tr`Repetir escaneo`:tr`Escanear desde aquí`)+'</button><button class="full" value="manual">'+tr`Medir a mano`+'</button>':''}
  </form>`)
  $('prModal').onsubmit=e=>{
  e.preventDefault()
  const x=origin?0:+$('px').value*+$('pxSign').value,y=origin?0:+$('py').value*+$('pySign').value,eye=+$('pEye').value
- if(pr.pts.some((q,k)=>k!==i&&Math.hypot(x-q.x,y-q.y,eye-q.eye)<.15)){$('invalidPr').textContent='Elige una posición distinta a los puntos anteriores.';return}
+ if(pr.pts.some((q,k)=>k!==i&&Math.hypot(x-q.x,y-q.y,eye-q.eye)<.15)){$('invalidPr').textContent=tr`Elige una posición distinta a los puntos anteriores.`;return}
  const a=e.submitter.value
  if($('sightView'))stopSight()
  if(a==='save'){
@@ -1584,9 +1586,9 @@ function savePr(){
 }
 function prReport(){
  const payload={format:'Florvia-Precision/1',heading:pr.heading,points:pr.pts.map(({x,y,eye,angles,scan})=>({x,y,eye,angles,horizon:scan.low,fine:scan.fine})),fits:prFits,manual:pr.manual}
- show('Compartir resultados','<p>Incluye posiciones relativas, alturas, ángulos y ajustes. Sin GPS ni imágenes.</p><textarea id="prJson" readonly style="width:100%;height:160px;font-size:16px"></textarea><button class="primary full" id="prCopy">Copiar para el chat</button>')
+ show(tr`Compartir resultados`,'<p>'+tr`Incluye posiciones relativas, alturas, ángulos y ajustes. Sin GPS ni imágenes.`+'</p><textarea id="prJson" readonly style="width:100%;height:160px;font-size:16px"></textarea><button class="primary full" id="prCopy">'+tr`Copiar para el chat`+'</button>')
  $('prJson').value=JSON.stringify(payload)
- $('prCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('prJson').value);$('prCopy').textContent='Copiado'}catch{$('prJson').select()}}
+ $('prCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('prJson').value);$('prCopy').textContent=tr`Copiado`}catch{$('prJson').select()}}
 }
 
 document.querySelector('main').inert=true
@@ -1606,7 +1608,7 @@ function centerMap(){
 function expandMap(){
  const on=$('stage').classList.toggle('expanded')
  const button=$('expandMap')
- button.title=on?'Salir de pantalla completa':'Pantalla completa'
+ button.title=on?tr`Salir de pantalla completa`:tr`Pantalla completa`
  button.setAttribute('aria-label',button.title)
  button.querySelector('path').setAttribute('d',on?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5')
  $('stage').scrollTop=0
@@ -1641,82 +1643,82 @@ function commitPlace(){
  const {pos,kind,name}=placement
  if(!pos)return
  if(kind==='add'&&scans().some(p=>dist(p,pos)<plan.w*.015)){
- $('statusLine').textContent='Elige un lugar distinto para el nuevo escaneo.'
+ $('statusLine').textContent=tr`Elige un lugar distinto para el nuevo escaneo.`
  return
  }
  placement=null;adjustingPin=null
  action=kind==='move'?'move':'pin'
  mapTap(pos)
  if(kind==='add')beginAtPin()
- else $('statusLine').textContent='Punto '+name+' guardado.'+(point().scan?' Se conserva tu escaneo.':'')
+ else $('statusLine').textContent=(tr`Punto`+' ')+name+(' '+tr`guardado.`)+(point().scan?(' '+tr`Se conserva tu escaneo.`):'')
 }
 function guideMap(){
  const q=point(),s=scans(),next=letter(s.length),demo=q?.scan?.demo,ready=q&&!q.scan,heat=view==='heat',edit=action!=='pin'
  const pri=$('primary'),sec=$('secondary'),title=$('headline'),hint=$('promptMap')
  // While a point is being placed there is already a button for the next step.
  $('scanDock').hidden=!!placement||edit||ready
- $('scanLabel').textContent=s.length?'Escanear otro punto':'Escanear mi terraza'
+ $('scanLabel').textContent=s.length?tr`Escanear otro punto`:tr`Escanear mi terraza`
  $('floorMode').hidden=view==='3d'||!!placement||edit
  if($('board').classList.contains('fitting')){
- title.textContent='Dónde colocarla'
- hint.textContent=fitGrid?'Toca el suelo para comparar zonas.':''
+ title.textContent=tr`Dónde colocarla`
+ hint.textContent=fitGrid?tr`Toca el suelo para comparar zonas.`:''
  return
  }
  $('statusLine').textContent=''
  $('noWalls').hidden=!s.length||!!geom.length||heat||edit||!!placement||ready
  $('addPhoto').hidden=!plan.metres||!geom.some(w=>w.auto!=null||w.side!=null)||demo||heat||edit||!!placement||ready
- $('noWallsWhy').textContent=s.some(p=>p.scan.vision?.floor)?'No se ha visto bien dónde se juntan el suelo y los muros. Repite el escaneo apuntando más abajo en la tercera vuelta, o escribe tú las medidas.':'Vuelve a escanear un punto dando las tres vueltas, o escribe tú las medidas.'
+ $('noWallsWhy').textContent=s.some(p=>p.scan.vision?.floor)?tr`No se ha visto bien dónde se juntan el suelo y los muros. Repite el escaneo apuntando más abajo en la tercera vuelta, o escribe tú las medidas.`:tr`Vuelve a escanear un punto dando las tres vueltas, o escribe tú las medidas.`
  $('trashPoint').hidden=!q||demo||heat||edit||!!placement||ready
- $('trashPoint').setAttribute('aria-label','Eliminar '+(q?pinName(q):'punto'))
+ $('trashPoint').setAttribute('aria-label',(tr`Eliminar`+' ')+(q?pinName(q):tr`punto`))
  smartPanel();renderBuild()
  $('choices').hidden=heat||(!placement&&!edit&&!q?.unplaced)
  $('pickList').hidden=heat||!!placement||edit||plan.points.length<2
  $('pickList').replaceChildren()
  if(!$('pickList').hidden)plan.points.forEach((p,i)=>{
  const b=document.createElement('button')
- b.textContent=p===q&&ready?'Punto '+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>selectMarker(i)
+ b.textContent=p===q&&ready?(tr`Punto`+' ')+next:pinName(p);b.setAttribute('aria-pressed',String(q===p));b.onclick=()=>selectMarker(i)
  $('pickList').append(b)
  })
  pri.classList.add('primary');pri.hidden=false;pri.disabled=false;sec.hidden=false
- if(heat&&treeHeat&&trees().length){title.textContent='Sombra de los árboles';hint.textContent='Tiempo sin sol directo por los árboles, descontando la sombra de los muros.';return}
- if(heat){title.textContent='Horas de sol';hint.textContent='Elige una fecha abajo. Las zonas más claras reciben más sol.';return}
+ if(heat&&treeHeat&&trees().length){title.textContent=tr`Sombra de los árboles`;hint.textContent=tr`Tiempo sin sol directo por los árboles, descontando la sombra de los muros.`;return}
+ if(heat){title.textContent=tr`Horas de sol`;hint.textContent=tr`Elige una fecha abajo. Las zonas más claras reciben más sol.`;return}
  if(edit){
- title.textContent='Editar plano';hint.textContent=$('help').textContent
- sec.hidden=true;pri.textContent='Terminar';pri.onclick=cancelPlace;return
+ title.textContent=tr`Editar plano`;hint.textContent=$('help').textContent
+ sec.hidden=true;pri.textContent=tr`Terminar`;pri.onclick=cancelPlace;return
  }
  if(placement){
  const move=placement.kind==='move',n=placement.name
- title.textContent=(move?'Mover ':'Añadir ')+'el punto '+n
- hint.textContent=placement.pos?'Toca otro lugar para ajustar la posición o confirma abajo.':move&&!ready?'Toca el suelo donde hiciste el escaneo. Conservarás las mediciones.':'Toca el suelo donde estás de pie. Después abriremos la cámara.'
- sec.textContent='Cancelar';sec.onclick=cancelPlace
- pri.textContent=move?'Guardar posición':'Escanear aquí';pri.disabled=!placement.pos;pri.onclick=commitPlace
+ title.textContent=(move?(tr`Mover`+' '):(tr`Añadir`+' '))+(tr`el punto`+' ')+n
+ hint.textContent=placement.pos?tr`Toca otro lugar para ajustar la posición o confirma abajo.`:move&&!ready?tr`Toca el suelo donde hiciste el escaneo. Conservarás las mediciones.`:tr`Toca el suelo donde estás de pie. Después abriremos la cámara.`
+ sec.textContent=tr`Cancelar`;sec.onclick=cancelPlace
+ pri.textContent=move?tr`Guardar posición`:tr`Escanear aquí`;pri.disabled=!placement.pos;pri.onclick=commitPlace
  return
  }
- if(ready){title.textContent='Punto '+next+' listo para escanear';hint.textContent='Toca otro lugar para mover la marca o abre la cámara abajo.';return}
+ if(ready){title.textContent=(tr`Punto`+' ')+next+(' '+tr`listo para escanear`);hint.textContent=tr`Toca otro lugar para mover la marca o abre la cámara abajo.`;return}
  if(!s.length||demo||!q){
- if(trees().length){title.textContent='Mi terraza';hint.textContent='Cambia la hora o la fecha para ver la sombra.';sec.textContent='Subir plano';sec.onclick=()=>$('upload').click();pri.hidden=true;return}
- title.textContent=demo?'Esta terraza es un ejemplo':'Tu primer escaneo'
- hint.textContent=demo?'Escanea la tuya girando con el móvil y verás tu sol y tus sombras.':'Gira con el móvil para escanear. Después, marca dónde estabas.'
- sec.textContent='Subir plano';sec.onclick=()=>$('upload').click()
+ if(trees().length){title.textContent=tr`Mi terraza`;hint.textContent=tr`Cambia la hora o la fecha para ver la sombra.`;sec.textContent=tr`Subir plano`;sec.onclick=()=>$('upload').click();pri.hidden=true;return}
+ title.textContent=demo?tr`Esta terraza es un ejemplo`:tr`Tu primer escaneo`
+ hint.textContent=demo?tr`Escanea la tuya girando con el móvil y verás tu sol y tus sombras.`:tr`Gira con el móvil para escanear. Después, marca dónde estabas.`
+ sec.textContent=tr`Subir plano`;sec.onclick=()=>$('upload').click()
  pri.hidden=true;return
  }
  const n=letter(s.indexOf(q))
- title.textContent='Punto '+n+(q.unplaced?' · sin ubicar':'')
- hint.textContent=q.unplaced?'Indica dónde hiciste este escaneo. No hace falta repetirlo.':q.room?'Medidas aproximadas, con el móvil a '+String(q.eye).replace('.',',')+' m del suelo.':'Toca el punto para editarlo o mantenlo pulsado para moverlo.'
+ title.textContent=(tr`Punto`+' ')+n+(q.unplaced?(' '+tr`· sin ubicar`):'')
+ hint.textContent=q.unplaced?tr`Indica dónde hiciste este escaneo. No hace falta repetirlo.`:q.room?(tr`Medidas aproximadas, con el móvil a`+' ')+String(q.eye).replace('.',DEC)+(' '+tr`m del suelo.`):tr`Toca el punto para editarlo o mantenlo pulsado para moverlo.`
  const moveFirst=q.unplaced||s.length===1&&!q.marked
  const m=moveFirst?pri:sec,a=moveFirst?sec:pri
- m.textContent='Mover '+n;m.onclick=moveHere
+ m.textContent=(tr`Mover`+' ')+n;m.onclick=moveHere
  m.classList.remove('primary');a.classList.remove('primary')
- a.textContent=q.cover?'Editar cubierta':'Árbol o cubierta';a.onclick=()=>coverEditor()
- if(linkedTree(q))hint.textContent='Luz calculada con el árbol del plano.'
- else if(q.cover)hint.textContent=coverNames[q.cover.type]+' · '+(24-count(q.scan.low,null))+' de 24 direcciones medidas.'
- else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?'Falta una dirección.':'Faltan '+count(q.scan.low,null)+' direcciones.')+' Toca el punto para revisar el escaneo.'
+ a.textContent=q.cover?tr`Editar cubierta`:tr`Árbol o cubierta`;a.onclick=()=>coverEditor()
+ if(linkedTree(q))hint.textContent=tr`Luz calculada con el árbol del plano.`
+ else if(q.cover)hint.textContent=coverNames[q.cover.type]+' · '+(24-count(q.scan.low,null))+(' '+tr`de 24 direcciones medidas.`)
+ else if(count(q.scan.low,null))hint.textContent=(count(q.scan.low,null)===1?tr`Falta una dirección.`:(tr`Faltan`+' ')+count(q.scan.low,null)+(' '+tr`direcciones.`))+(' '+tr`Toca el punto para revisar el escaneo.`)
 }
 function selectMarker(i){
  placement=null;adjustingPin=null;plan.active=i;refresh()
  const q=point()
  if(!q.scan)return
- show(pinName(q),'<p>Mueve la marca sin repetir el escaneo.</p><div id="pinMenu"><button onclick="coverEditor()">Árbol o cubierta</button><button class="primary" onclick="closeModal();moveHere()">Mover en '+(view==='3d'?'3D':'el plano')+'</button><button onclick="closeModal();if($(\'stage\').classList.contains(\'expanded\'))expandMap();openYear()">Ver el sol del año</button><button onclick="closeModal();beginAtPin(true)">Volver a escanear</button><button onclick="closeModal();removePin()">Retirar punto</button></div>')
+ show(pinName(q),'<p>'+tr`Mueve la marca sin repetir el escaneo.`+'</p><div id="pinMenu"><button onclick="coverEditor()">'+tr`Árbol o cubierta`+'</button><button class="primary" onclick="closeModal();moveHere()">'+tr`Mover en`+' '+(view==='3d'?'3D':tr`el plano`)+'</button><button onclick="closeModal();if($(\'stage\').classList.contains(\'expanded\'))expandMap();openYear()">'+tr`Ver el sol del año`+'</button><button onclick="closeModal();beginAtPin(true)">'+tr`Volver a escanear`+'</button><button onclick="closeModal();removePin()">'+tr`Retirar punto`+'</button></div>')
 }
 function resetFlat(){Object.assign(flatCam,{x:0,y:0,zoom:1});flatScale(1)}
 function flatScale(f,a,b=a){
@@ -1818,13 +1820,13 @@ function bindMap(g){
  else if(p){
  if(placement){placement.pos=p;guideMap()}
  else if(point()&&!point().scan)startPlace('move',p,false)
- else $('statusLine').textContent='Pulsa «Escanear nuevo punto» y después marca el lugar.'
- }else $('statusLine').textContent='Toca dentro del suelo de la terraza.'
+ else $('statusLine').textContent=tr`Pulsa «Escanear nuevo punto» y después marca el lugar.`
+ }else $('statusLine').textContent=tr`Toca dentro del suelo de la terraza.`
  }
  drag=null;dest=null;badges(g)
  }
  box.tabIndex=0
- box.setAttribute('aria-label',g?'Modelo 3D':'Plano de la terraza')
+ box.setAttribute('aria-label',g?tr`Modelo 3D`:tr`Plano de la terraza`)
  box.setAttribute('aria-keyshortcuts','+ - 0')
  box.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||!['+','=','-','0'].includes(e.key))return
@@ -1853,38 +1855,38 @@ function scanFirst(){
 }
 function liveStyle(){
  modal.className='flow'
- modal.querySelector('h2').textContent='Gira despacio'
- modal.querySelector('.view').insertAdjacentHTML('beforebegin','<p class="scanHint">Quédate en el mismo sitio. Mantén el móvil vertical y apunta un poco hacia arriba.</p><div id="turnSteps" role="list"></div>')
- $('vid').parentElement.insertAdjacentHTML('beforeend','<strong id="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" fill="none" stroke="#ffffff55" stroke-width="5"/><circle id="arc" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="0 100" fill="none" stroke="#ff7825" stroke-linecap="round" stroke-width="6"/></svg><span id="percent"></span><small>del giro</small></strong>')
+ modal.querySelector('h2').textContent=tr`Gira despacio`
+ modal.querySelector('.view').insertAdjacentHTML('beforebegin','<p class="scanHint">'+tr`Quédate en el mismo sitio. Mantén el móvil vertical y apunta un poco hacia arriba.`+'</p><div id="turnSteps" role="list"></div>')
+ $('vid').parentElement.insertAdjacentHTML('beforeend','<strong id="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="55" fill="none" stroke="#ffffff55" stroke-width="5"/><circle id="arc" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="0 100" fill="none" stroke="#ff7825" stroke-linecap="round" stroke-width="6"/></svg><span id="percent"></span><small>'+tr`del giro`+'</small></strong>')
  $('scount').parentElement.style.margin='0'
  modal.querySelector('.sub').remove()
- $('guide').insertAdjacentHTML('beforebegin','<p id="trackHelp">Cada barrita es una dirección. Se pone naranja cuando la cámara ya la ha visto.</p><div id="visionState">Preparando la cámara…</div>')
- $('finish').textContent='Finalizar escaneo'
- modal.querySelector('details summary').insertAdjacentHTML('afterend','<label>Altura del móvil sobre el suelo (m)<input id="scanEye" type="number" step="any" min=".05" max="5" value="'+prDraft.eye+'" onchange="if(this.valueAsNumber>=.05&&this.valueAsNumber<=5)prDraft.eye=this.valueAsNumber;else this.value=prDraft.eye;eyeTitle()"></label><p class="sub">Con esta altura se calcula la distancia a los muros.</p>')
+ $('guide').insertAdjacentHTML('beforebegin','<p id="trackHelp">'+tr`Cada barrita es una dirección. Se pone naranja cuando la cámara ya la ha visto.`+'</p><div id="visionState">'+tr`Preparando la cámara…`+'</div>')
+ $('finish').textContent=tr`Finalizar escaneo`
+ modal.querySelector('details summary').insertAdjacentHTML('afterend','<label>'+tr`Altura del móvil sobre el suelo (m)`+'<input id="scanEye" type="number" step="any" min=".05" max="5" value="'+prDraft.eye+'" onchange="if(this.valueAsNumber>=.05&&this.valueAsNumber<=5)prDraft.eye=this.valueAsNumber;else this.value=prDraft.eye;eyeTitle()"></label><p class="sub">'+tr`Con esta altura se calcula la distancia a los muros.`+'</p>')
  eyeTitle()
 }
-function eyeTitle(){modal.querySelector('details summary').textContent='Altura del móvil · '+String(prDraft.eye).replace('.',',')+' m'}
+function eyeTitle(){modal.querySelector('details summary').textContent=(tr`Altura del móvil ·`+' ')+String(prDraft.eye).replace('.',DEC)+' m'}
 function locateScan(tree=null){
  stop()
  const name=tree?'♣':letter(prDraft.i),n=tree?0:24-count(draft.low,null)
  modal.className='flow'
- modal.innerHTML='<div class="row"><button onclick="closeModal()">Cancelar</button><span id="locateBadge">'+(n===24?'✓ Escaneo completo':n+' de 24 direcciones')+'</span></div><div id="locateHead"><h2>¿Dónde estabas?</h2><p id="locHint" role="status">Toca el lugar desde donde escaneaste.</p></div><div id="locateMap"><canvas id="locPlan" aria-label="Plano de la terraza"></canvas><div id="locPins"></div><button id="locTurn" style="left:0;right:auto">↻ Girar plano</button><button hidden id="locReset">Centrar</button></div><button id="saveLocation" disabled>Toca el mapa para situar '+name+'</button>'
+ modal.innerHTML='<div class="row"><button onclick="closeModal()">'+tr`Cancelar`+'</button><span id="locateBadge">'+(n===24?tr`✓ Escaneo completo`:n+(' '+tr`de 24 direcciones`))+'</span></div><div id="locateHead"><h2>'+tr`¿Dónde estabas?`+'</h2><p id="locHint" role="status">'+tr`Toca el lugar desde donde escaneaste.`+'</p></div><div id="locateMap"><canvas id="locPlan" aria-label="'+tr`Plano de la terraza`+'"></canvas><div id="locPins"></div><button id="locTurn" style="left:0;right:auto">'+tr`↻ Girar plano`+'</button><button hidden id="locReset">'+tr`Centrar`+'</button></div><button id="saveLocation" disabled>'+tr`Toca el mapa para situar`+' '+name+'</button>'
  modal.scrollTop=0
  const box=$('locateMap'),c=$('locPlan'),pins=$('locPins'),btn=$('saveLocation'),hint=$('locHint'),reset=$('locReset')
  if(tree){
- $('locateBadge').textContent='Árbol'
- $('locateHead').querySelector('h2').textContent='¿Dónde está el tronco?'
- hint.textContent='Toca el suelo donde nace el árbol.'
- btn.textContent='Toca el plano para continuar'
+ $('locateBadge').textContent=tr`Árbol`
+ $('locateHead').querySelector('h2').textContent=tr`¿Dónde está el tronco?`
+ hint.textContent=tr`Toca el suelo donde nace el árbol.`
+ btn.textContent=tr`Toca el plano para continuar`
  if(!modal.open)modal.showModal()
  }
  if(!tree&&n>0&&(n<24||draft.high.some(v=>v<90))){
  const review=document.createElement('button')
- review.textContent=n<24?n+'/24 · Revisar':'Revisar cubierta'
+ review.textContent=n<24?n+tr`/24 · Revisar`:tr`Revisar cubierta`
  review.onclick=()=>{resize.disconnect();coverEditor(true)}
  $('locateBadge').replaceWith(review)
  }
- if(!tree&&draft.vision?.tree)hint.textContent='Posible árbol detectado. Marca dónde estabas tú para verlo en 3D.'
+ if(!tree&&draft.vision?.tree)hint.textContent=tr`Posible árbol detectado. Marca dónde estabas tú para verlo en 3D.`
  const source=document.createElement('canvas')
  drawFloor(source)
  let turned=plan.w>plan.h*1.15&&box.clientHeight>box.clientWidth*1.2
@@ -1944,31 +1946,31 @@ function locateScan(tree=null){
  box.onpointerup=e=>{
  if(!hands.delete(e.pointerId)||moved||hands.size)return
  const r=c.getBoundingClientRect(),u=(e.clientX-r.left)/w,v=(e.clientY-r.top)/h,p={x:(turned?v:u)*plan.w,y:(turned?1-u:v)*plan.h}
- if(p.x<0||p.y<0||p.x>plan.w||p.y>plan.h){hint.textContent='Toca dentro del plano.';return}
- if(!tree&&scans().some(q=>dist(q,p)<plan.w*.015)){hint.textContent='Elige un lugar distinto de los puntos anteriores.';return}
- chosen=p;layout();btn.disabled=false;btn.textContent=tree?'Continuar':'Guardar punto '+name
- hint.textContent='Puedes tocar otro lugar para corregirlo.'
+ if(p.x<0||p.y<0||p.x>plan.w||p.y>plan.h){hint.textContent=tr`Toca dentro del plano.`;return}
+ if(!tree&&scans().some(q=>dist(q,p)<plan.w*.015)){hint.textContent=tr`Elige un lugar distinto de los puntos anteriores.`;return}
+ chosen=p;layout();btn.disabled=false;btn.textContent=tree?tr`Continuar`:(tr`Guardar punto`+' ')+name
+ hint.textContent=tr`Puedes tocar otro lugar para corregirlo.`
  }
  btn.onclick=()=>{
  if(tree&&chosen){resize.disconnect();return treeForm({...tree,...chosen})}
  if(!chosen||!prDraft?.fresh)return
  btn.disabled=true
  acceptPr(prDraft.i,{location:chosen,eye:prDraft.eye,scan:structuredClone(draft),angles:[]})
- $('statusLine').textContent='Punto '+name+' añadido.'
+ $('statusLine').textContent=(tr`Punto`+' ')+name+(' '+tr`añadido.`)
  }
 }
 
-const coverNames={deciduous:'Árbol de hoja caduca',evergreen:'Árbol de hoja perenne',awning:'Toldo o pérgola',solid:'Techo o balcón',open:'Cielo abierto',auto:'Detección de la cámara'}
-const coverDetail={deciduous:'Pierde las hojas parte del año',evergreen:'Conserva las hojas todo el año',awning:'Puede dejar pasar algo de luz',solid:'Bloquea el sol por arriba',open:'Ignorar las cubiertas detectadas',auto:'Usar los ajustes originales'}
+const coverNames={deciduous:tr`Árbol de hoja caduca`,evergreen:tr`Árbol de hoja perenne`,awning:tr`Toldo o pérgola`,solid:tr`Techo o balcón`,open:tr`Cielo abierto`,auto:tr`Detección de la cámara`}
+const coverDetail={deciduous:tr`Pierde las hojas parte del año`,evergreen:tr`Conserva las hojas todo el año`,awning:tr`Puede dejar pasar algo de luz`,solid:tr`Bloquea el sol por arriba`,open:tr`Ignorar las cubiertas detectadas`,auto:tr`Usar los ajustes originales`}
 function checkedCover(c){
  if(!c||!Object.hasOwn(coverNames,c.type)||c.type==='auto')return null
  return {type:c.type,angle:[30,45,60,90].includes(c.angle)?c.angle:45,months:Array.isArray(c.months)?names.map((_,i)=>i).filter(i=>c.months.includes(i)):[3,4,5,6,7,8,9]}
 }
 function coverInfo(c){
  if(!c)return ''
- if(c.type==='open')return 'Cielo abierto · Se ignoran las cubiertas detectadas.'
- const when=c.type==='deciduous'?' · Con hojas en '+c.months.map(i=>names[i]).join(', '):''
- return coverNames[c.type]+when+'. '+(c.angle===90?'Solo en los ángulos detectados.':'Estimación a partir de '+c.angle+'° de altura solar en todas las direcciones medidas.')+(c.type==='solid'?'':' El verde indica posible luz filtrada, sin contarla como sol directo.')
+ if(c.type==='open')return tr`Cielo abierto · Se ignoran las cubiertas detectadas.`
+ const when=c.type==='deciduous'?(' '+tr`· Con hojas en`+' ')+c.months.map(i=>names[i]).join(', '):''
+ return coverNames[c.type]+when+'. '+(c.angle===90?tr`Solo en los ángulos detectados.`:(tr`Estimación a partir de`+' ')+c.angle+tr`° de altura solar en todas las direcciones medidas.`)+(c.type==='solid'?'':(' '+tr`El verde indica posible luz filtrada, sin contarla como sol directo.`))
 }
 function coverEditor(after=false){
  pausePlan()
@@ -1981,15 +1983,15 @@ function coverEditor(after=false){
  const south=plan.lat<0
  const months=old?.months||(south?[0,1,2,9,10,11]:[3,4,5,6,7,8,9])
  const buttons=Object.keys(coverNames).map(key=>'<button type="button" data-cover="'+key+'">'+coverNames[key]+'<small>'+coverDetail[key]+'</small></button>').join('')
- show('Punto '+number+' · Cubierta','<div id="coverEdit"><h3>¿Qué había encima de ti?</h3><p class="sub">'+(after&&prDraft.levelDone?'Giro completo. ':'')+(missing?missing+' de 24 direcciones sin medir. ':'')+'Las lecturas originales se conservan.</p><div id="coverTypes">'+buttons+'</div><div id="canopy"><label>¿Cuánto cielo cubre?<select id="canopySize"><option value="60">Poco · desde 60°</option><option value="45">La mitad superior · desde 45°</option><option value="30">Mucho · desde 30°</option><option value="90">Solo lo detectado por la cámara</option></select></label><p class="sub" id="canopyHelp"></p><div id="leafPeriod"><b>Meses con hojas</b><div id="leafMonths">'+names.map((n,i)=>'<button aria-pressed="'+months.includes(i)+'">'+n+'</button>').join('')+'</div></div></div><div id="coverActions"><button id="noCoverChange">'+(after?'Omitir':'Cancelar')+'</button><button class="primary" id="saveCover">'+(after&&prDraft.fresh?'Ir al plano':'Guardar')+'</button></div></div>')
- if(!after&&linkedTree(q))$('coverEdit').querySelector('p').textContent='Este punto está vinculado a un árbol del plano. Guardar aquí desvincula su cubierta y añade una estimación local. Para ajustar el árbol usa Editar árbol.'
+ show((tr`Punto`+' ')+number+(' '+tr`· Cubierta`),'<div id="coverEdit"><h3>'+tr`¿Qué había encima de ti?`+'</h3><p class="sub">'+(after&&prDraft.levelDone?(tr`Giro completo.`+' '):'')+(missing?missing+(' '+tr`de 24 direcciones sin medir.`+' '):'')+''+tr`Las lecturas originales se conservan.`+'</p><div id="coverTypes">'+buttons+'</div><div id="canopy"><label>'+tr`¿Cuánto cielo cubre?`+'<select id="canopySize"><option value="60">'+tr`Poco · desde 60°`+'</option><option value="45">'+tr`La mitad superior · desde 45°`+'</option><option value="30">'+tr`Mucho · desde 30°`+'</option><option value="90">'+tr`Solo lo detectado por la cámara`+'</option></select></label><p class="sub" id="canopyHelp"></p><div id="leafPeriod"><b>'+tr`Meses con hojas`+'</b><div id="leafMonths">'+names.map((n,i)=>'<button aria-pressed="'+months.includes(i)+'">'+n+'</button>').join('')+'</div></div></div><div id="coverActions"><button id="noCoverChange">'+(after?tr`Omitir`:tr`Cancelar`)+'</button><button class="primary" id="saveCover">'+(after&&prDraft.fresh?tr`Ir al plano`:tr`Guardar`)+'</button></div></div>')
+ if(!after&&linkedTree(q))$('coverEdit').querySelector('p').textContent=tr`Este punto está vinculado a un árbol del plano. Guardar aquí desvincula su cubierta y añade una estimación local. Para ajustar el árbol usa Editar árbol.`
  const leaves=[...$('leafMonths').children]
  if(after&&missing){
  const resume=document.createElement('button')
- resume.className='full';resume.textContent='Seguir midiendo';resume.onclick=()=>{Object.assign(prDraft,{phase:0,offset:null,heading:null,rotation:0,min:0,max:0,swept:0,turnDone:false});autoScan()}
+ resume.className='full';resume.textContent=tr`Seguir midiendo`;resume.onclick=()=>{Object.assign(prDraft,{phase:0,offset:null,heading:null,rotation:0,min:0,max:0,swept:0,turnDone:false});autoScan()}
  $('coverActions').before(resume)
  }
- if(after&&draft.vision?.tree)$('coverEdit').querySelector('p').prepend('Posible árbol detectado. Si estaba delante y no encima, pulsa Omitir. ')
+ if(after&&draft.vision?.tree)$('coverEdit').querySelector('p').prepend((tr`Posible árbol detectado. Si estaba delante y no encima, pulsa Omitir.`+' '))
  $('canopySize').value=old?.angle??45
  function update(){
  for(const b of $('coverTypes').children)b.setAttribute('aria-pressed',String(b.dataset.cover===kind))
@@ -1997,7 +1999,7 @@ function coverEditor(after=false){
  $('leafPeriod').hidden=kind!=='deciduous'
  $('saveCover').disabled=kind==='deciduous'&&!leaves.some(b=>b.ariaPressed==='true')
  const detected=s.high.filter(h=>h<90).length
- $('canopyHelp').textContent=(+$('canopySize').value===90?'La cámara detectó cubierta en '+detected+' direcciones.':'Estimación en todas las direcciones medidas. Sustituye el límite superior automático.')+(kind==='solid'?' Se estima sombra.':' Se estima luz filtrada.')+' Solo afecta a este punto.'
+ $('canopyHelp').textContent=(+$('canopySize').value===90?(tr`La cámara detectó cubierta en`+' ')+detected+(' '+tr`direcciones.`):tr`Estimación en todas las direcciones medidas. Sustituye el límite superior automático.`)+(kind==='solid'?(' '+tr`Se estima sombra.`):(' '+tr`Se estima luz filtrada.`))+(' '+tr`Solo afecta a este punto.`)
  }
  $('canopySize').onchange=update
  for(const b of leaves)b.onclick=()=>{b.ariaPressed=String(b.ariaPressed!=='true');update()}
@@ -2030,7 +2032,7 @@ function trackTurn(){
  if((d.phase||0)<turns.length-1&&analyzer&&!analyzer.failed)return nextTurn()
  d.turnDone=d.levelDone=true
  const current=session
- setTimeout(()=>{if(prDraft===d&&current===session&&camMode&&!paused&&$('percent')){if(!d.fresh&&!analyzer&&draft.low.every(x=>x==null))$('guide').textContent='Sin lecturas. Revisa las direcciones a mano para conservar el escaneo anterior.';else save()}},700)
+ setTimeout(()=>{if(prDraft===d&&current===session&&camMode&&!paused&&$('percent')){if(!d.fresh&&!analyzer&&draft.low.every(x=>x==null))$('guide').textContent=tr`Sin lecturas. Revisa las direcciones a mano para conservar el escaneo anterior.`;else save()}},700)
  }
 }
 
@@ -2043,7 +2045,7 @@ function treeHours(p){
  const grid=cacheHeat?.grid,values=cacheHeat?.values
  if(!grid||!values)return
  const x=Math.min(grid.width-1,Math.floor(p.x/plan.w*grid.width)),y=Math.min(grid.height-1,Math.floor(p.y/plan.h*grid.height))
- $('treeReadout').textContent='Sombra adicional aquí · '+duration(values[y*grid.width+x]*3)
+ $('treeReadout').textContent=(tr`Sombra adicional aquí ·`+' ')+duration(values[y*grid.width+x]*3)
 }
 const foliage=(t,m)=>t.type==='evergreen'||t.months.includes(m)
 const trunkRadius=t=>Math.min(.22,t.width*.039,t.height*.036)
@@ -2053,17 +2055,17 @@ function treeStatus(){
  const n=trees().length
  if(!n||view!=='heat')treeHeat=false
  $('treeMode').hidden=!n||view!=='heat'
- $('treeMode').textContent=treeHeat?'Volver a horas de sol':'Ver sombra de los árboles'
+ $('treeMode').textContent=treeHeat?tr`Volver a horas de sol`:tr`Ver sombra de los árboles`
  $('treeScale').hidden=!treeHeat
  $('treeOpen').hidden=false
- $('treeOpen').textContent=n?(n===1?'Editar árbol':'Árboles ('+n+')'):'＋ Situar árbol'
+ $('treeOpen').textContent=n?(n===1?tr`Editar árbol`:tr`Árboles (`+n+')'):tr`＋ Situar árbol`
  $('treeCompare').hidden=!n||treeHeat
- $('treeCompare').textContent=compareBare?'Con árboles':'Sin árboles'
+ $('treeCompare').textContent=compareBare?tr`Con árboles`:tr`Sin árboles`
  $('treeCompare').setAttribute('aria-pressed',String(compareBare))
  $('treeNote').hidden=!n
  if(!n)return
  const m=dayAt(selected).getMonth(),leaves=trees().filter(t=>foliage(t,m)).length
- $('treeNote').textContent=(compareBare?'Comparación sin árboles':n===1?(leaves?'Árbol con hojas':'Árbol sin hojas'):leaves+' de '+n+' con hojas')+' · '+dayAt(selected).getDate()+' '+names[m]+(view==='heat'?'':' · '+fmt(+$('minute').value))+(!plan.metres||plan.provisional?' · Escala provisional':'')
+ $('treeNote').textContent=(compareBare?tr`Comparación sin árboles`:n===1?(leaves?tr`Árbol con hojas`:tr`Árbol sin hojas`):leaves+(' '+tr`de`+' ')+n+(' '+tr`con hojas`))+' · '+dayAt(selected).getDate()+' '+names[m]+(view==='heat'?'':' · '+fmt(+$('minute').value))+(!plan.metres||plan.provisional?(' '+tr`· Escala provisional`):'')
 }
 function compareTrees(){
  compareBare=!compareBare;cacheHeat=null
@@ -2074,10 +2076,10 @@ function treeMenu(){
  pausePlan()
  if(!trees().length)return plantTree()
  if(trees().length===1)return treeForm({...trees()[0]})
- show('Árboles del plano','<p>Elige un árbol para moverlo o cambiar su tamaño.</p><div id="grove"></div><button class="full primary" onclick="plantTree()">＋ Situar otro árbol</button>')
+ show(tr`Árboles del plano`,'<p>'+tr`Elige un árbol para moverlo o cambiar su tamaño.`+'</p><div id="grove"></div><button class="full primary" onclick="plantTree()">'+tr`＋ Situar otro árbol`+'</button>')
  trees().forEach((t,i)=>{
  const b=document.createElement('button');b.className='full'
- b.textContent='Árbol '+(i+1)+' · '+(t.type==='evergreen'?'Perenne':'Caducifolio')+' · '+t.height+' m'
+ b.textContent=(tr`Árbol`+' ')+(i+1)+' · '+(t.type==='evergreen'?tr`Perenne`:tr`Caducifolio`)+' · '+t.height+' m'
  b.onclick=()=>treeForm({...t});$('grove').append(b)
  })
 
@@ -2089,18 +2091,18 @@ function plantTree(){
 }
 function treeForm(t){
  const i=trees().findIndex(a=>a.id===t.id),fresh=i<0
- const fields=[['height','Altura total',t.height],['width','Ancho de la copa',t.width],['base','Inicio de la copa',t.base]]
+ const fields=[['height',tr`Altura total`,t.height],['width',tr`Ancho de la copa`,t.width],['base',tr`Inicio de la copa`,t.base]]
  const linked=scans().filter(q=>treeTag(q)||q.scan.vision?.tree)
- show(t.smart?'Ajustar árbol nuevo':fresh?'Nuevo árbol':'Árbol '+(i+1),`<form id="treeForm">
- <div class="treeIntro"><svg viewBox="0 0 140 128" width="125" aria-hidden="true"><path stroke="#885f42" stroke-width="7" d="M66 110V60"/><ellipse cx="66" cy="50" rx="43" ry="33" fill="#849f68"/><ellipse cx="56" cy="43" rx="32" ry="25" fill="#9bb67c"/><path d="M12 110H122M118 17H128M123 17V110M23 13V5M109 13V5M23 9H109M7 83H18M12 83V110" fill="none" stroke="#1b302c" stroke-width="1.5"/><g font-size="13" font-weight="700" fill="#142420"><text x="128" y="65">1</text><text x="62" y="33">2</text><text x="1" y="100">3</text></g></svg><p>Medidas en metros desde el suelo de la terraza. Puedes aproximarlas y ajustarlas después.</p></div>
+ show(t.smart?tr`Ajustar árbol nuevo`:fresh?tr`Nuevo árbol`:(tr`Árbol`+' ')+(i+1),`<form id="treeForm">
+ <div class="treeIntro"><svg viewBox="0 0 140 128" width="125" aria-hidden="true"><path stroke="#885f42" stroke-width="7" d="M66 110V60"/><ellipse cx="66" cy="50" rx="43" ry="33" fill="#849f68"/><ellipse cx="56" cy="43" rx="32" ry="25" fill="#9bb67c"/><path d="M12 110H122M118 17H128M123 17V110M23 13V5M109 13V5M23 9H109M7 83H18M12 83V110" fill="none" stroke="#1b302c" stroke-width="1.5"/><g font-size="13" font-weight="700" fill="#142420"><text x="128" y="65">1</text><text x="62" y="33">2</text><text x="1" y="100">3</text></g></svg><p>${tr`Medidas en metros desde el suelo de la terraza. Puedes aproximarlas y ajustarlas después.`}</p></div>
  ${fields.map(([id,label,value],j)=>'<label class="treeField">'+(j+1)+' · '+label+'<input type="number" inputmode="decimal" step="any" min="'+(j===2?0:.1)+'" max="60" required id="tree_'+id+'" value="'+value+'"></label>').join('')}
- <label>Tipo de árbol<select id="treeKind"><option value="evergreen">Conserva las hojas todo el año</option><option value="deciduous">Pierde las hojas</option></select></label>
- <div id="treePeriod"><b>Meses con hojas</b><div id="leafMonths">${names.map((n,j)=>'<button type="button" aria-pressed="'+t.months.includes(j)+'">'+n+'</button>').join('')}</div></div>
+ <label>${tr`Tipo de árbol`}<select id="treeKind"><option value="evergreen">${tr`Conserva las hojas todo el año`}</option><option value="deciduous">${tr`Pierde las hojas`}</option></select></label>
+ <div id="treePeriod"><b>${tr`Meses con hojas`}</b><div id="leafMonths">${names.map((n,j)=>'<button type="button" aria-pressed="'+t.months.includes(j)+'">'+n+'</button>').join('')}</div></div>
  <div id="links"></div>
- <label class="flag"><input type="checkbox" id="treeFollow" ${t.followScans?'checked':''}> Actualizar posición y tamaño con los próximos escaneos</label>
- <p class="sub">${!plan.metres||plan.provisional||plan.example?'Escala provisional. Ajusta el ancho en «Plano y medidas» para calcular las distancias. ':''}La copa se aproxima con un óvalo en 3D. La luz real puede pasar entre las hojas.</p>
- <div class="row"><button id="moveTree" type="button">Mover tronco</button><button id="saveTree" class="primary">Ver en 3D</button></div>
- ${fresh?'':'<button type="button" class="full" onclick="plantTree()">＋ Situar otro árbol</button><button type="button" class="full" id="removeTree">Eliminar árbol</button>'}</form>`)
+ <label class="flag"><input type="checkbox" id="treeFollow" ${t.followScans?'checked':''}> ${tr`Actualizar posición y tamaño con los próximos escaneos`}</label>
+ <p class="sub">${tr`${!plan.metres||plan.provisional||plan.example?(tr`Escala provisional. Ajusta el ancho en «Plano y medidas» para calcular las distancias.`+' '):''}La copa se aproxima con un óvalo en 3D. La luz real puede pasar entre las hojas.`}</p>
+ <div class="row"><button id="moveTree" type="button">${tr`Mover tronco`}</button><button id="saveTree" class="primary">${tr`Ver en 3D`}</button></div>
+ ${fresh?'':'<button type="button" class="full" onclick="plantTree()">'+tr`＋ Situar otro árbol`+'</button><button type="button" class="full" id="removeTree">'+tr`Eliminar árbol`+'</button>'}</form>`)
  const kind=$('treeKind'),leaves=[...$('leafMonths').children],form=$('treeForm')
  kind.value=t.type
  function season(){
@@ -2110,7 +2112,7 @@ function treeForm(t){
  for(const b of leaves)b.onclick=()=>{b.ariaPressed=String(b.ariaPressed!=='true');season()}
  kind.onchange=season;season()
  const links=[]
- if(linked.length)$('links').innerHTML='<b>¿Es el árbol de estos escaneos?</b><p class="sub">En los puntos marcados, la posición y el tamaño sustituyen la estimación de la cubierta. Las lecturas se conservan.</p>'
+ if(linked.length)$('links').innerHTML='<b>'+tr`¿Es el árbol de estos escaneos?`+'</b><p class="sub">'+tr`En los puntos marcados, la posición y el tamaño sustituyen la estimación de la cubierta. Las lecturas se conservan.`+'</p>'
  for(const q of linked){
  const label=document.createElement('label'),check=document.createElement('input')
  check.type='checkbox';check.checked=t.pendingLinks?t.pendingLinks.includes(q):fresh?q===point()&&!linkedTree(q):q.treeId===t.id
@@ -2118,7 +2120,7 @@ function treeForm(t){
  }
  function read(){
  const base=$('tree_base')
- base.setCustomValidity(+base.value>=+$('tree_height').value?'El inicio de la copa debe estar por debajo de la altura total.':'')
+ base.setCustomValidity(+base.value>=+$('tree_height').value?tr`El inicio de la copa debe estar por debajo de la altura total.`:'')
  if(!form.reportValidity()||$('saveTree').disabled)return false
  for(const [id] of fields)t[id]=+$('tree_'+id).value
  t.months=leaves.flatMap((b,j)=>b.ariaPressed==='true'?[j]:[]);t.type=kind.value
@@ -2131,7 +2133,7 @@ function treeForm(t){
  }
  $('moveTree').onclick=()=>{if(read()){t.followScans=false;locateScan(t)}}
  if(!fresh)$('removeTree').onclick=()=>{
- if(!confirm('¿Eliminar este árbol del modelo? Se conservarán los escaneos.'))return
+ if(!confirm(tr`¿Eliminar este árbol del modelo? Se conservarán los escaneos.`))return
  plan.trees.splice(i,1);for(const q of plan.points)if(q.treeId===t.id){delete q.treeId;q.visionDismissed=true}
  compareBare=false;closeModal();refresh()
  }
@@ -2275,14 +2277,14 @@ function runVision(a){
  a.worker.postMessage({images,w:225,h:385},images)
  }
  const found=a.frames.some(f=>f.tree)
- if($('visionState'))$('visionState').textContent=a.failed?'Detector no disponible · El escaneo solar sigue activo':(found?'Posible árbol detectado':a.ready?'Reconociendo muros, techo y árboles…':'Preparando detector…')+(a.frames.length?' · '+a.frames.length+(a.frames.length===1?' vista':' vistas'):'')
- if($('visionWait'))$('visionWait').textContent=a.frames.length+' de '+a.seen.size+' vistas analizadas en el móvil.'
+ if($('visionState'))$('visionState').textContent=a.failed?tr`Detector no disponible · El escaneo solar sigue activo`:(found?tr`Posible árbol detectado`:a.ready?tr`Reconociendo muros, techo y árboles…`:tr`Preparando detector…`)+(a.frames.length?' · '+a.frames.length+(a.frames.length===1?(' '+tr`vista`):(' '+tr`vistas`)):'')
+ if($('visionWait'))$('visionWait').textContent=a.frames.length+(' '+tr`de`+' ')+a.seen.size+(' '+tr`vistas analizadas en el móvil.`)
 }
 function waitVision(){
  const a=analyzer
  if(a.finishing)return
  stop();a.finishing=true
- show('Revisando el entorno','<p id="visionWait" role="status">Reconociendo muros, techo y árboles…</p><progress id="treeProgress" style="width:100%"></progress><p class="sub">Las fotos no se guardan. Puedes continuar con las vistas ya analizadas.</p><button class="full" id="skipAnalysis">Continuar ahora</button>')
+ show(tr`Revisando el entorno`,'<p id="visionWait" role="status">'+tr`Reconociendo muros, techo y árboles…`+'</p><progress id="treeProgress" style="width:100%"></progress><p class="sub">'+tr`Las fotos no se guardan. Puedes continuar con las vistas ya analizadas.`+'</p><button class="full" id="skipAnalysis">'+tr`Continuar ahora`+'</button>')
  $('skipAnalysis').onclick=()=>finishVision(a)
  a.deadline=setTimeout(()=>finishVision(a),30000);runVision(a)
 }
@@ -2348,22 +2350,22 @@ function smartPanel(){
  $('smartCard').hidden=!s?.tree||q.visionDismissed||!!linkedTree(q)||!!placement||action!=='pin'||view==='heat'
  if($('smartCard').hidden)return
  const card=$('smartCard')
- const tags={wall:'muro',plant:'plantas',sky:'cielo',building:'edificio',awning:'toldo'}
- const note='Vistas analizadas · '+s.frames+' de '+s.sampled+(s.scene.length?' · Posibles elementos · '+s.scene.map(k=>tags[k]).join(', '):'')
+ const tags={wall:tr`muro`,plant:tr`plantas`,sky:tr`cielo`,building:tr`edificio`,awning:tr`toldo`}
+ const note=(tr`Vistas analizadas ·`+' ')+s.frames+(' '+tr`de`+' ')+s.sampled+(s.scene.length?(' '+tr`· Posibles elementos ·`+' ')+s.scene.map(k=>tags[k]).join(', '):'')
  const visible=previewTree?.q===q&&view==='3d'
  if(!s.tree||!visible){
  const linked=trees().some(t=>t.id===q.treeId)
- card.innerHTML='<b>'+(s.tree?(linked?'Árbol vinculado':'Posible árbol · '+Math.round(s.tree.bearing)+'°'):s.failed||!s.frames?'Sin análisis visual':'No se identificó un árbol')+'</b><p>'+note+'</p>'
- if(s.tree&&!linked)card.insertAdjacentHTML('beforeend','<button class="full" onclick="previewDetection()">Revisar en 3D</button>')
+ card.innerHTML='<b>'+(s.tree?(linked?tr`Árbol vinculado`:(tr`Posible árbol ·`+' ')+Math.round(s.tree.bearing)+'°'):s.failed||!s.frames?tr`Sin análisis visual`:tr`No se identificó un árbol`)+'</b><p>'+note+'</p>'
+ if(s.tree&&!linked)card.insertAdjacentHTML('beforeend','<button class="full" onclick="previewDetection()">'+tr`Revisar en 3D`+'</button>')
  return
  }
  const {tree:t,from,nearby,length}=previewTree
- const location=from?'Cruce de vistas con '+pinName(from)+'. Comprueba que sea el mismo árbol.':q.scan.vision.tree.distance?'A '+length.toFixed(1).replace('.',',')+' m de donde estabas, según el pie del árbol.':'Una vista · Distancia supuesta de '+length.toFixed(1)+' m. Escanea desde otro punto para afinar.'
- card.innerHTML='<b>¿Es este el árbol?</b><p>'+location+(!plan.metres||plan.provisional?' Escala provisional.':'')+'</p><p>'+(!treeTag(q)&&!treeTag(from)?'Con hojas todo el año · ':'')+'Altura ≈ '+t.height+' m · Copa ≈ '+t.width+' m'+(s.tree.clipped?' · Vista parcial':'')+'</p>'+(nearby?'<p>Ya hay un árbol cerca. Puedes vincularlo sin cambiar sus medidas.</p>':'')+'<div class="row"><button id="acceptSmart" class="primary">'+(nearby?'Vincular al existente':'Añadir al modelo')+'</button><button onclick="editSuggestion()">Ajustar</button><button onclick="rejectTree()">Descartar</button></div><small>'+note+'</small>'
+ const location=from?(tr`Cruce de vistas con`+' ')+pinName(from)+tr`. Comprueba que sea el mismo árbol.`:q.scan.vision.tree.distance?'A '+length.toFixed(1).replace('.',DEC)+(' '+tr`m de donde estabas, según el pie del árbol.`):(tr`Una vista · Distancia supuesta de`+' ')+length.toFixed(1)+(' '+tr`m. Escanea desde otro punto para afinar.`)
+ card.innerHTML='<b>'+tr`¿Es este el árbol?`+'</b><p>'+location+(!plan.metres||plan.provisional?(' '+tr`Escala provisional.`):'')+'</p><p>'+(!treeTag(q)&&!treeTag(from)?(tr`Con hojas todo el año ·`+' '):'')+(tr`Altura ≈`+' ')+t.height+(' '+tr`m · Copa ≈`+' ')+t.width+' m'+(s.tree.clipped?(' '+tr`· Vista parcial`):'')+'</p>'+(nearby?'<p>'+tr`Ya hay un árbol cerca. Puedes vincularlo sin cambiar sus medidas.`+'</p>':'')+'<div class="row"><button id="acceptSmart" class="primary">'+(nearby?tr`Vincular al existente`:tr`Añadir al modelo`)+'</button><button onclick="editSuggestion()">'+tr`Ajustar`+'</button><button onclick="rejectTree()">'+tr`Descartar`+'</button></div><small>'+note+'</small>'
  $('acceptSmart').onclick=()=>acceptSmart(nearby||t)
  if(nearby&&from){
- const refine=document.createElement('button');refine.textContent='Aplicar nueva posición'
- refine.onclick=()=>{if(confirm('¿Mover el árbol existente al cruce de las dos vistas? Se conservarán su tamaño y sus meses con hojas.')){nearby.x=t.x;nearby.y=t.y;nearby.followScans=false;acceptSmart(nearby)}}
+ const refine=document.createElement('button');refine.textContent=tr`Aplicar nueva posición`
+ refine.onclick=()=>{if(confirm(tr`¿Mover el árbol existente al cruce de las dos vistas? Se conservarán su tamaño y sus meses con hojas.`)){nearby.x=t.x;nearby.y=t.y;nearby.followScans=false;acceptSmart(nearby)}}
  $('acceptSmart').after(refine)
  }
 }
@@ -2490,8 +2492,8 @@ function syncRecalculate(n){
  b.hidden=!n
  b.disabled=!n||rebuilding
  b.setAttribute('aria-busy',String(rebuilding))
- $('recalcLabel').textContent=rebuilding?'Recalculando…':'Recalcular modelo 3D'
- $('recalcCount').textContent=n+(n===1?' escaneo':' escaneos')
+ $('recalcLabel').textContent=rebuilding?tr`Recalculando…`:tr`Recalcular modelo 3D`
+ $('recalcCount').textContent=n+(n===1?(' '+tr`escaneo`):(' '+tr`escaneos`))
 }
 async function recalculateSaved(){
  const pins=scans()
@@ -2510,7 +2512,7 @@ async function recalculateSaved(){
  await runReconstruction(q,before,true)
  }catch(e){
  console.error(e)
- $('recalcError').textContent='No se pudo completar el cálculo. Vuelve a intentarlo.'
+ $('recalcError').textContent=tr`No se pudo completar el cálculo. Vuelve a intentarlo.`
  }finally{rebuilding=false;syncRecalculate(scans().length)}
 }
 function runReconstruction(q,previous,manualRun=false){
@@ -2563,7 +2565,7 @@ function renderBuild(open=false){
  if(box.hidden)return
  if(box.dataset.key!==String(s.at)||open){box.open=open;box.dataset.key=String(s.at)}
  const noun=(n,s,p)=>n+' '+(n===1?s:p)
- $('buildTitle').textContent=s.manualRun?(box.open?'Modelo 3D recalculado':'Resumen del recálculo'):(box.open?'Resumen del escaneo':'Terraza actualizada')+' · '+pinName(q)
+ $('buildTitle').textContent=s.manualRun?(box.open?tr`Modelo 3D recalculado`:tr`Resumen del recálculo`):(box.open?tr`Resumen del escaneo`:tr`Terraza actualizada`)+' · '+pinName(q)
  const list=$('buildList');list.replaceChildren()
  function line(label,info,warning=false){
  const row=document.createElement('div'),mark=document.createElement('b'),body=document.createElement('div'),head=document.createElement('strong')
@@ -2571,55 +2573,55 @@ function renderBuild(open=false){
  if(info){const detail=document.createElement('small');detail.textContent=info;body.append(detail)}
  row.className=warning?'issue':'';row.append(mark,body);list.append(row)
  }
- line(noun(s.total,'escaneo revisado','escaneos revisados'),(s.manualRun?pinName(q)+' · ':'')+s.measured+'/24 direcciones medidas aquí.'+(s.used>1?' Se combinaron '+s.used+' vistas.':'')+(s.placed<s.total?' '+(s.total-s.placed)+' sin ubicar.':''),s.measured<24||s.placed<s.total)
- const manual=[s.drawn?noun(s.drawn,'muro dibujado','muros dibujados'):'',s.manual?noun(s.manual,'lado con medidas manuales','lados con medidas manuales'):''].filter(Boolean).join(' y ')
- const diffs=s.changes.map(w=>sides[w.side]+(w.added?' nuevo':'')+' · '+w.h.toFixed(1).replace('.',',')+' m de alto').join(' / ')
- line(s.changes.length?noun(s.changes.length,'muro actualizado','muros actualizados'):s.walls?'Muros sin cambios':'Sin nuevos muros', [diffs,manual?(s.drawn+s.manual===1?'Se mantiene ':'Se mantienen ')+manual+'.':'',s.lost.length?'Sin ajuste fiable en '+s.lost.map(j=>sides[j]).join(', ')+'.':''].filter(Boolean).join(' '),!!s.lost.length)
+ line(noun(s.total,tr`escaneo revisado`,tr`escaneos revisados`),(s.manualRun?pinName(q)+' · ':'')+s.measured+tr`/24 direcciones medidas aquí.`+(s.used>1?(' '+tr`Se combinaron`+' ')+s.used+(' '+tr`vistas.`):'')+(s.placed<s.total?' '+(s.total-s.placed)+(' '+tr`sin ubicar.`):''),s.measured<24||s.placed<s.total)
+ const manual=[s.drawn?noun(s.drawn,tr`muro dibujado`,tr`muros dibujados`):'',s.manual?noun(s.manual,tr`lado con medidas manuales`,tr`lados con medidas manuales`):''].filter(Boolean).join(' y ')
+ const diffs=s.changes.map(w=>sides[w.side]+(w.added?(' '+tr`nuevo`):'')+' · '+w.h.toFixed(1).replace('.',DEC)+(' '+tr`m de alto`)).join(' / ')
+ line(s.changes.length?noun(s.changes.length,tr`muro actualizado`,tr`muros actualizados`):s.walls?tr`Muros sin cambios`:tr`Sin nuevos muros`, [diffs,manual?(s.drawn+s.manual===1?(tr`Se mantiene`+' '):(tr`Se mantienen`+' '))+manual+'.':'',s.lost.length?(tr`Sin ajuste fiable en`+' ')+s.lost.map(j=>sides[j]).join(', ')+'.':''].filter(Boolean).join(' '),!!s.lost.length)
  const outstanding=scans().filter(p=>p.scan.vision?.tree&&!p.visionDismissed&&!p.unplaced&&!trees().some(t=>t.id===p.treeId))
  if(s.treesFitted||s.fixed||q.scan.vision?.tree||outstanding.length){
  const pending=outstanding.length>0
- const text=[s.treesAdded?noun(s.treesAdded,'árbol añadido','árboles añadidos'):'',s.treesMoved?noun(s.treesMoved,'árbol reajustado','árboles reajustados'):''].filter(Boolean).join(' · ')
- if(text||s.fixed||s.treeViews||!pending)line(text||(q.visionDismissed?'Detección descartada':trees().some(t=>t.id===q.treeId)?'Árbol vinculado':'Árboles sin cambios'),[s.treeViews?'Se usaron '+s.treeViews+' vistas.':'',s.fixed?noun(s.fixed,'árbol fijo','árboles fijos')+'.':''].filter(Boolean).join(' '))
+ const text=[s.treesAdded?noun(s.treesAdded,tr`árbol añadido`,tr`árboles añadidos`):'',s.treesMoved?noun(s.treesMoved,tr`árbol reajustado`,tr`árboles reajustados`):''].filter(Boolean).join(' · ')
+ if(text||s.fixed||s.treeViews||!pending)line(text||(q.visionDismissed?tr`Detección descartada`:trees().some(t=>t.id===q.treeId)?tr`Árbol vinculado`:tr`Árboles sin cambios`),[s.treeViews?(tr`Se usaron`+' ')+s.treeViews+(' '+tr`vistas.`):'',s.fixed?noun(s.fixed,tr`árbol fijo`,tr`árboles fijos`)+'.':''].filter(Boolean).join(' '))
  if(pending){
- line(noun(outstanding.length,'detección pendiente','detecciones pendientes'),previewTree?'El árbol en vista previa aún no cuenta en las horas de sol.':'Solo los árboles confirmados afectan al cálculo de luz.',true)
+ line(noun(outstanding.length,tr`detección pendiente`,tr`detecciones pendientes`),previewTree?tr`El árbol en vista previa aún no cuenta en las horas de sol.`:tr`Solo los árboles confirmados afectan al cálculo de luz.`,true)
  const links=document.createElement('section')
  for(const p of outstanding){
  const btn=document.createElement('button')
- btn.textContent='Revisar punto '+letter(scans().indexOf(p))
+ btn.textContent=(tr`Revisar punto`+' ')+letter(scans().indexOf(p))
  btn.onclick=async()=>{
  box.open=false
  if(p!==point())setPoint(plan.points.indexOf(p))
  await previewDetection()
- if(view!=='3d')notice('No hay vista 3D disponible. Puedes situar el árbol en el plano.')
+ if(view!=='3d')notice(tr`No hay vista 3D disponible. Puedes situar el árbol en el plano.`)
  }
  links.append(btn)
  }
  list.append(links)
  }
  }
- if(s.meanSun!=null)line('Sombras y luz anual recalculadas',(s.manualRun?'Sol directo en el punto '+letter(scans().indexOf(q))+' · ':'Sol directo al guardar · ')+(s.gaps?'al menos ':'')+duration(s.meanSun)+' al día de media.')
+ if(s.meanSun!=null)line(tr`Sombras y luz anual recalculadas`,(s.manualRun?(tr`Sol directo en el punto`+' ')+letter(scans().indexOf(q))+' · ':(tr`Sol directo al guardar ·`+' '))+(s.gaps?(tr`al menos`+' '):'')+duration(s.meanSun)+(' '+tr`al día de media.`))
  const room=q.room
- if(room)line('Muros medidos con este escaneo','Distancias aproximadas, con el móvil a '+String(q.eye).replace('.',',')+' m del suelo.')
+ if(room)line(tr`Muros medidos con este escaneo`,(tr`Distancias aproximadas, con el móvil a`+' ')+String(q.eye).replace('.',DEC)+(' '+tr`m del suelo.`))
  if(geom.some(w=>w.auto!=null)){
  const fix=document.createElement('section'),btn=document.createElement('button')
- btn.textContent='Cambiar la altura de un muro';btn.onclick=wallHeights;fix.append(btn);list.append(fix)
+ btn.textContent=tr`Cambiar la altura de un muro`;btn.onclick=wallHeights;fix.append(btn);list.append(fix)
  }
- if(q.scan.vision?.roofed)line('Techo u obstáculo alto','Tapa el sol en '+q.scan.vision.roofed+' de 24 direcciones. Cuenta como sombra.')
- const tip=s.measured<8?'Quedaron muchas direcciones sin medir. Si había un árbol encima, indícalo en «Árbol o cubierta».':!s.scale?'Fija la escala en «Plano y medidas» para calcular distancias reales.':!s.auto?'La estimación automática de muros está desactivada.':s.placed<2&&!room?'Escanea desde otra posición para estimar distancias.':!s.usedNew&&!room?'Este punto no aportó un cruce fiable. Prueba desde otro ángulo.':''
- if(tip)line('Para mejorar la precisión',tip,true)
- if(s.manualRun&&view!=='3d')line('Vista 2D','No se pudo abrir la vista 3D en este dispositivo.',true)
- $('buildWhen').textContent=new Date(s.at).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+ if(q.scan.vision?.roofed)line(tr`Techo u obstáculo alto`,(tr`Tapa el sol en`+' ')+q.scan.vision.roofed+(' '+tr`de 24 direcciones. Cuenta como sombra.`))
+ const tip=s.measured<8?tr`Quedaron muchas direcciones sin medir. Si había un árbol encima, indícalo en «Árbol o cubierta».`:!s.scale?tr`Fija la escala en «Plano y medidas» para calcular distancias reales.`:!s.auto?tr`La estimación automática de muros está desactivada.`:s.placed<2&&!room?tr`Escanea desde otra posición para estimar distancias.`:!s.usedNew&&!room?tr`Este punto no aportó un cruce fiable. Prueba desde otro ángulo.`:''
+ if(tip)line(tr`Para mejorar la precisión`,tip,true)
+ if(s.manualRun&&view!=='3d')line(tr`Vista 2D`,tr`No se pudo abrir la vista 3D en este dispositivo.`,true)
+ $('buildWhen').textContent=new Date(s.at).toLocaleString(LOCALE,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 }
 
 </script>
 
 
 <script src="dome.js?v=3"></script>
-<script src="integration.js?v=7"></script>
-<script src="cloud.js?v=5"></script>
-<script src="bar.js?v=4"></script>
-<script src="placement.js?v=6"></script>
-<script src="photo.js?v=4"></script>
+<script src="integration.js?v=8"></script>
+<script src="cloud.js?v=6"></script>
+<script src="bar.js?v=5"></script>
+<script src="placement.js?v=7"></script>
+<script src="photo.js?v=5"></script>
 <script>
 $('moreTools').ontoggle=()=>{
  if($('moreTools').open){
@@ -2629,6 +2631,6 @@ $('moreTools').ontoggle=()=>{
  }
 }
 const planLoaded=loadPlan().catch(e=>{
- console.error(e);$('saved').className='error';$('saved').textContent='Error al abrir los datos. Tu copia anterior sigue intacta.'
+ console.error(e);$('saved').className='error';$('saved').textContent=tr`Error al abrir los datos. Tu copia anterior sigue intacta.`
 }).then(()=>{if(initialized)setupPlantChoice()}).finally(()=>{document.querySelector('main').classList.remove('loading');inApp?.ready()})
 </script></html>

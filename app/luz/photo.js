@@ -65,11 +65,11 @@ if (typeof document !== 'undefined') document.getElementById('photoFile').onchan
 function photoPlace(file) {
   const q = point();
   let where = {x: q?.x ?? plan.w / 2, y: q?.y ?? plan.h / 2}, chosen = [];
-  show('¿Qué muros se ven?', `<p><b>1.</b> Toca en el plano dónde estabas. El punto naranja eres tú.</p>
+  show(tr`¿Qué muros se ven?`, `<p>${tr`<b>1.</b> Toca en el plano dónde estabas. El punto naranja eres tú.`}</p>
     <div id="photoMap"><canvas></canvas><b></b></div>
-    <p><b>2.</b> Marca todos los muros que salen en la foto o el vídeo.</p>
+    <p>${tr`<b>2.</b> Marca todos los muros que salen en la foto o el vídeo.`}</p>
     <div id="photoSides">${sides.map((s, j) => `<button type="button" data-side="${j}" aria-pressed="false" ${wallOn(j) ? '' : 'disabled'}>${s}</button>`).join('')}</div>
-    <button class="primary full" id="photoNext" disabled>Marca un muro para continuar</button>`);
+    <button class="primary full" id="photoNext" disabled>${tr`Marca un muro para continuar`}</button>`);
   const box = $('photoMap'), canvas = box.querySelector('canvas'), pin = box.querySelector('b');
   drawFloor(canvas);
   // The plan keeps its real shape, however long it is, and fits in a third of the screen.
@@ -96,7 +96,7 @@ function photoPlace(file) {
     chosen = chosen.includes(j) ? chosen.filter(k => k !== j) : [...chosen, j].sort();
     for (const b of $('photoSides').children) b.setAttribute('aria-pressed', String(chosen.includes(+b.dataset.side)));
     $('photoNext').disabled = !chosen.length;
-    $('photoNext').textContent = !chosen.length ? 'Marca un muro para continuar' : chosen.length === 1 ? 'Continuar con el muro ' + sides[chosen[0]].toLowerCase() : 'Continuar con ' + chosen.length + ' muros';
+    $('photoNext').textContent = !chosen.length ? tr`Marca un muro para continuar` : chosen.length === 1 ? tr`Continuar con el muro ${sides[chosen[0]].toLowerCase()}` : (tr`Continuar con`+' ') + chosen.length + (' '+tr`muros`);
     paintMap();
   };
   paintMap();
@@ -133,18 +133,18 @@ function askDetector(job, pixels, wanted) {
 }
 // Then, on the picture, wall by wall: two lines that the detector places and the person corrects.
 async function photoLines(job, step) {
-  const {file, url, eye} = job, {side, d} = job.walls[step], many = job.walls.length > 1, name = 'muro ' + sides[side].toLowerCase();
+  const {file, url, eye} = job, {side, d} = job.walls[step], many = job.walls.length > 1, name = tr`muro ${sides[side].toLowerCase()}`;
   const video = file.type.startsWith('video/');
-  show('Muro ' + sides[side].toLowerCase() + (many ? ` · ${step + 1} de ${job.walls.length}` : ''), `${video ? '<p>Mueve la barra hasta que se vea el ' + name + ' de abajo a arriba.</p><input type="range" id="photoTime" min="0" max="1" step="any" value="0" aria-label="Momento del vídeo">' : ''}
-    <div id="photoView"><canvas></canvas><div class="photoLine" id="photoTop" role="slider" tabindex="0" aria-label="Borde de arriba"><span>Borde de arriba</span></div><div class="photoLine" id="photoBase" role="slider" tabindex="0" aria-label="Línea de abajo"><span id="photoBaseName">Pie del muro</span></div></div>
-    <p id="photoState" class="sub" role="status">Abriendo…</p>
-    <label>La línea de abajo marca<select id="photoKnown"><option value="0">El pie del muro, en el suelo</option><option value="2.03">La parte de arriba de una puerta (2 m)</option><option value="x">Otra altura que conozco</option></select></label>
-    <label id="photoOther" hidden>Altura de esa línea (m)<input id="photoKnownM" type="number" inputmode="decimal" min="0" max="20" step="any" value="1"></label>
-    <div class="row"><label>Distancia al muro (m)<input id="photoD" type="number" inputmode="decimal" min=".3" max="50" step="any" value="${d.toFixed(1)}"></label><label>Altura del móvil (m)<input id="photoEye" type="number" inputmode="decimal" min=".05" max="5" step="any" value="${eye}"></label></div>
+  show(tr`Muro ${sides[side].toLowerCase()}` + (many ? ` ${tr`· ${step + 1} de ${job.walls.length}`}` : ''), `${video ? '<p>'+tr`Mueve la barra hasta que se vea el`+' ' + name + ' '+tr`de abajo a arriba.`+'</p><input type="range" id="photoTime" min="0" max="1" step="any" value="0" aria-label="'+tr`Momento del vídeo`+'">' : ''}
+    <div id="photoView"><canvas></canvas><div class="photoLine" id="photoTop" role="slider" tabindex="0" aria-label="${tr`Borde de arriba`}"><span>${tr`Borde de arriba`}</span></div><div class="photoLine" id="photoBase" role="slider" tabindex="0" aria-label="${tr`Línea de abajo`}"><span id="photoBaseName">${tr`Pie del muro`}</span></div></div>
+    <p id="photoState" class="sub" role="status">${tr`Abriendo…`}</p>
+    <label>${tr`La línea de abajo marca`}<select id="photoKnown"><option value="0">${tr`El pie del muro, en el suelo`}</option><option value="2.03">${tr`La parte de arriba de una puerta (2 m)`}</option><option value="x">${tr`Otra altura que conozco`}</option></select></label>
+    <label id="photoOther" hidden>${tr`Altura de esa línea (m)`}<input id="photoKnownM" type="number" inputmode="decimal" min="0" max="20" step="any" value="1"></label>
+    <div class="row"><label>${tr`Distancia al muro (m)`}<input id="photoD" type="number" inputmode="decimal" min=".3" max="50" step="any" value="${d.toFixed(1)}"></label><label>${tr`Altura del móvil (m)`}<input id="photoEye" type="number" inputmode="decimal" min=".05" max="5" step="any" value="${eye}"></label></div>
     <p id="photoResult" role="status"></p>
-    <button class="primary full" id="photoSave" disabled>${step + 1 < job.walls.length ? 'Guardar y seguir con el muro ' + sides[job.walls[step + 1].side].toLowerCase() : 'Guardar altura'}</button>
-    ${many ? '<button class="full" id="photoSkip">Saltar este muro</button>' : ''}
-    <p class="sub">La foto o el vídeo no salen del móvil ni se guardan. Solo se guarda la altura. Usa la cámara 1×.</p>`);
+    <button class="primary full" id="photoSave" disabled>${step + 1 < job.walls.length ? tr`Guardar y seguir con el muro ${sides[job.walls[step + 1].side].toLowerCase()}` : tr`Guardar altura`}</button>
+    ${many ? '<button class="full" id="photoSkip">'+tr`Saltar este muro`+'</button>' : ''}
+    <p class="sub">${tr`La foto o el vídeo no salen del móvil ni se guardan. Solo se guarda la altura. Usa la cámara 1×.`}</p>`);
   const view = $('photoView'), canvas = view.querySelector('canvas'), lines = {top: .2, base: .8};
   // A line counts once the detector or the person has placed it.
   let placed = {};
@@ -156,29 +156,29 @@ async function photoLines(job, step) {
     if (!alive()) return;
     $('photoTop').style.top = lines.top * 100 + '%'; $('photoBase').style.top = lines.base * 100 + '%';
     $('photoOther').hidden = $('photoKnown').value !== 'x';
-    $('photoBaseName').textContent = $('photoKnown').value === '0' ? 'Pie del muro' : $('photoKnown').value === 'x' ? 'Altura conocida' : 'Arriba de la puerta';
+    $('photoBaseName').textContent = $('photoKnown').value === '0' ? tr`Pie del muro` : $('photoKnown').value === 'x' ? tr`Altura conocida` : tr`Arriba de la puerta`;
     const known = $('photoKnown').value === 'x' ? $('photoKnownM').valueAsNumber : +$('photoKnown').value;
     height = canvas.width ? heightInPhoto({...lines, known, d: $('photoD').valueAsNumber, eye: $('photoEye').valueAsNumber, fov: verticalFov(canvas.width, canvas.height, lens)}) : null;
     const ready = placed.top && placed.base, good = ready && Number.isFinite(height) && height > .1 && height < 30 && lines.top < lines.base;
-    $('photoResult').textContent = good ? 'Altura del muro ≈ ' + height.toFixed(1).replace('.', ',') + ' m' : !ready ? 'Coloca ' + (placed.top ? 'la línea de abajo.' : placed.base ? 'la línea de arriba.' : 'las dos líneas.') : 'Con estas líneas no sale una altura posible. Revisa las líneas y la distancia.';
+    $('photoResult').textContent = good ? (tr`Altura del muro ≈`+' ') + height.toFixed(1).replace('.',DEC) + ' m' : !ready ? (tr`Coloca`+' ') + (placed.top ? tr`la línea de abajo.` : placed.base ? tr`la línea de arriba.` : tr`las dos líneas.`) : tr`Con estas líneas no sale una altura posible. Revisa las líneas y la distancia.`;
     $('photoSave').disabled = !good;
   }
   function detect() {
     if (moved) return;
-    if (old) { $('photoState').textContent = video ? 'Busca el ' + name + ' con la barra.' : 'Arrastra las dos líneas hasta el ' + name + '.'; return; }
+    if (old) { $('photoState').textContent = video ? (tr`Busca el`+' ') + name + (' '+tr`con la barra.`) : (tr`Arrastra las dos líneas hasta el`+' ') + name + '.'; return; }
     const small = document.createElement('canvas'), id = ++asked;
     small.width = 225; small.height = 385;
     const c = small.getContext('2d');
     c.drawImage(canvas, 0, 0, 225, 385);
     const pixels = c.getImageData(0, 0, 225, 385).data.buffer;
-    $('photoState').textContent = 'Buscando el muro…';
+    $('photoState').textContent = tr`Buscando el muro…`;
     const wanted = () => alive() && id === asked;
     askDetector(job, pixels, wanted).catch(() => null).then(seen => {
       if (!wanted()) return;
       const found = seen && !moved ? wallLines(seen) : {};
       if (found.top != null) { lines.top = found.top; placed.top = true; }
       if (found.base != null && $('photoKnown').value === '0') { lines.base = found.base; placed.base = true; }
-      $('photoState').textContent = found.top != null || found.base != null ? 'Comprueba las líneas y arrástralas si no coinciden.' : 'Arrastra las dos líneas hasta su sitio.';
+      $('photoState').textContent = found.top != null || found.base != null ? tr`Comprueba las líneas y arrástralas si no coinciden.` : tr`Arrastra las dos líneas hasta su sitio.`;
       result();
     });
   }
@@ -200,7 +200,7 @@ async function photoLines(job, step) {
   for (const id of ['photoKnownM', 'photoD', 'photoEye']) $(id).oninput = result;
   $('photoSave').onclick = () => {
     saveWallHeight(side, Math.round(height * 10) / 10);
-    job.done.push(sides[side] + ' ' + height.toFixed(1).replace('.', ',') + ' m');
+    job.done.push(sides[side] + ' ' + height.toFixed(1).replace('.',DEC) + ' m');
     cacheHeat = null; refresh();
     next();
   };
@@ -209,9 +209,9 @@ async function photoLines(job, step) {
     if (video && media) { job.at = media.currentTime; media.onerror = null; media.removeAttribute('src'); media.load(); }
     if (step + 1 < job.walls.length) return photoLines(job, step + 1);
     closeModal();
-    if (job.done.length) $('statusLine').textContent = 'Altura de los muros: ' + job.done.join(', ') + '.';
+    if (job.done.length) $('statusLine').textContent = (tr`Altura de los muros:`+' ') + job.done.join(', ') + '.';
   }
-  const failed = () => { if (alive()) $('photoState').textContent = 'No se pudo abrir este archivo. Prueba con otra foto o con una captura del vídeo.'; };
+  const failed = () => { if (alive()) $('photoState').textContent = tr`No se pudo abrir este archivo. Prueba con otra foto o con una captura del vídeo.`; };
   try {
     if (video) {
       media = document.createElement('video');

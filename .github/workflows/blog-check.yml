@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           fail=0
-          for t in test-claude test-chat test-rain test-week test-daily test-sun test-coords test-retention test-notify test-ratings test-sales test-care-alias test-knowledge-retire test-funnel test-indoor test-email test-panel test-panel-history test-accounts; do node tools/$t.mjs 2>&1 | tee -a blog-check.log; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+          for t in test-claude test-chat test-rain test-week test-daily test-sun test-coords test-retention test-notify test-ratings test-sales test-care-alias test-knowledge-retire test-funnel test-indoor test-email test-panel test-panel-history test-accounts test-i18n test-english; do node tools/$t.mjs 2>&1 | tee -a blog-check.log; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
           exit $fail
       - name: Comprobar las fichas de referencia (fuentes y procedencia)
         if: always()
