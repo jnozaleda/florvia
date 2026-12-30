@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230p";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230p";
+import { setSky } from "./sky.js?v=20261230q";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230q";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230p";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230p";
-import { buildICS } from "./calendar.js?v=20261230p";
-import { scrubPlant } from "./clean.js?v=20261230p";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230p";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230p";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230p";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230q";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230q";
+import { buildICS } from "./calendar.js?v=20261230q";
+import { scrubPlant } from "./clean.js?v=20261230q";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230q";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230q";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230q";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra4";
+  terrace.src = "./luz/index.html?v=barra5";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -795,7 +795,7 @@ function forgetSpot(p) {
 function mapAskCard() {
   const outdoor = outdoorZones();
   if (terraceScanned !== true || outdoor.length < 2 || mapZones().length) return "";
-  return `<section class="card map-ask"><b>${tr`¿Qué zona escaneaste?`}</b><span class="muted small">${tr`Así tu mapa de luz aparece dentro de ella.`}</span>
+  return `<section class="card map-ask"><b>${tr`¿Qué zona escaneaste?`}</b><span class="muted small">${tr`Así tu mapa aparece dentro de ella.`}</span>
     <div class="chips">${outdoor.map((z) => `<button type="button" class="chip" data-action="map-zone" data-zone="${esc(z)}">${esc(zoneName(z))}</button>`).join("")}</div>
     <button type="button" class="link-btn" data-action="open-light">${tr`Ver el mapa`}</button></section>`;
 }
@@ -888,7 +888,7 @@ function zoneView(zone) {
   const addRow = (action, icon, label, sub) => `<button type="button" class="l-row" data-action="${action}" data-zone="${esc(zone)}"><span class="l-ico soft">${ICONS[icon]}</span><span class="l-label">${label}<small>${sub}</small></span><span class="chev">${ICONS.chevron}</span></button>`;
   const addRows = (hasMap(zone) ? addRow("place-plants", "pin", tr`Colocar una planta que ya tienes`, placed ? tr`${placed} de ${list.length} tienen su sitio en el mapa` : tr`Elige su sitio y sabrás el sol que recibe`) : "")
     + addRow("suggest-open", "sprout", tr`Buscar una planta nueva`, zone ? tr`Ideas para el sol y el clima de esta zona` : tr`Ideas para tu clima`);
-  const map = hasMap(zone) ? `<section class="card map-card"><button type="button" class="map-shot" data-action="open-light" aria-label="${tr`Abrir el mapa de luz`}">${mapPicture()}<span class="map-tag">${tr`Mapa de luz`}</span></button>
+  const map = hasMap(zone) ? `<section class="card map-card"><button type="button" class="map-shot" data-action="open-light" aria-label="${tr`Abrir el mapa`}">${mapPicture()}<span class="map-tag">${tr`Mapa`}</span></button>
       ${addRows}
       ${clash ? `<div class="sun-clash"><span class="muted small">${tr`El mapa mide unas ${clash.hours} h de sol al día de media: ${SUN_LABEL[clash.sun].toLowerCase()}. Tú pusiste ${SUN_LABEL[zoneSun()[zone]].toLowerCase()}.`}</span><button type="button" class="btn small secondary" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${clash.sun}">${tr`Usar lo medido`}</button></div>` : ""}</section>` : "";
   const scan = Boolean(zone) && outdoor && terraceScanned === false;
@@ -943,7 +943,7 @@ function zoneSheet(zone, part) {
       ${sunSeg(zone)}
       <p class="muted small">${tr`Cuánta luz recibe la zona. Toca otra vez para quitarlo. Cada planta puede tener su propio valor en Editar.`}</p>
       ${isOutdoor(zone) ? `<button type="button" class="btn secondary block" data-action="open-light" data-zone="${esc(zone)}">${invite ? tr`Escanear para medir el sol` : tr`Añadir las horas de sol del mapa`}</button>` : ""}
-      ${terraceScanned && outdoorZones().includes(zone) && outdoorZones().length > 1 ? `<button type="button" class="l-row switch-row" role="switch" aria-checked="${mapZones().includes(zone)}" data-action="map-zone-toggle" data-zone="${esc(zone)}"><span class="l-label">${tr`El mapa de luz es de esta zona`}</span><span class="switch" aria-hidden="true"></span></button>` : ""}
+      ${terraceScanned && outdoorZones().includes(zone) && outdoorZones().length > 1 ? `<button type="button" class="l-row switch-row" role="switch" aria-checked="${mapZones().includes(zone)}" data-action="map-zone-toggle" data-zone="${esc(zone)}"><span class="l-label">${tr`El mapa es de esta zona`}</span><span class="switch" aria-hidden="true"></span></button>` : ""}
       ${invite ? `<p class="muted small">${tr`¿No sabes cuánto sol recibe? Escanéala girando con el móvil y Florvia calcula las horas.`}</p>` : ""}
       ` : ""}${has("water") ? `${part ? "" : `<div class="group-title">${tr`Riego`}</div>`}
       ${(() => {
@@ -1059,7 +1059,7 @@ function syncSheet(message = null, enterKey = false) {
     <section class="card"><div class="sync-status ${syncStatus.error ? "warn" : ""}"><span class="dot"></span>${syncStatus.error ? tr`No se ha podido sincronizar: se reintentará` : syncStatus.at ? tr`Sincronizado ${ago(syncStatus.at)}` : tr`Sincronizando…`}</div>
       <p class="muted small">${n === 1 ? tr`1 planta` : tr`${n} plantas`}${syncStatus.devices ? ` · ${syncStatus.devices === 1 ? tr`1 dispositivo` : tr`${syncStatus.devices} dispositivos`}` : ""}</p></section>
     ${message ? `<p class="ai-status ok">${esc(message)}</p>` : ""}
-    <p class="muted small">${tr`En el mapa de luz puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.`}</p>
+    <p class="muted small">${tr`En el mapa puedes activar la sincronización de la terraza. Quien tenga la clave también podrá ver y editar el plano y los escaneos sincronizados.`}</p>
     <div class="group-title">${tr`Clave del jardín`}</div>
     <div class="sync-key">${formatKey(key)}</div>
     <div class="sync-qr" id="syncQr"></div>
@@ -1218,7 +1218,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230p";
+      sc.src = "vendor/qrcode.min.js?v=20261230q";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -2481,7 +2481,7 @@ function placeAdviceFold(p, fold) {
     ${a ? `<p class="muted small">${tr`Valoración de la IA, el ${fmtDate(a.at)}${stale ? ` ${tr`para «${esc(a.zone || tr`sin zona`)}»: ha cambiado de zona, vuelve a comparar`}` : ""}.`}</p>${placeAdviceHtml(a, p.zone || "")}${placeNudge()}` : `<p class="muted small">${tr`La IA compara tus zonas con lo que pide esta planta.`}</p>`}${place?.text ? aiStatus(place) : ""}${ask}` : "";
   const spot = isIndoor(p) ? "" : `<div class="sec start">${tr`Qué punto de la terraza`}</div>
     <p class="muted small">${terraceScanned === false ? tr`Escanea tu terraza una vez, girando con el móvil, y verás en 3D dónde recibe el sol que pide.` : tr`Te enseña en 3D dónde recibe el sol que pide, según tu escaneo.`}</p>
-    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">${terraceScanned === false ? tr`Escanear mi terraza` : tr`Buscar en el mapa de luz`}</button>`;
+    <button type="button" class="btn small secondary" data-action="open-light" data-plant-id="${esc(p.id)}">${terraceScanned === false ? tr`Escanear mi terraza` : tr`Buscar en el mapa`}</button>`;
   return fold("place", tr`¿Dónde está mejor?`, `<span class="pf-line">${prev}${stale ? ` ${tr`· ha cambiado de zona`}` : ""}</span>`, `<div class="place-steps">${zones}${spot}</div>`);
 }
 // Bring the answer into view: it lands below the buttons.
@@ -4634,7 +4634,7 @@ loadWeather();
 readTerrace();
 addEventListener("pageshow", (e) => { if (e.persisted) readTerrace(); });
 
-// Only the explicit return from the light map can populate an unsaved zone draft.
+// Only the explicit return from the map can populate an unsaved zone draft.
 if (location.hash === "#sincronizar-terraza") {
   history.replaceState(null, "", location.pathname);
   state.tab = "more";

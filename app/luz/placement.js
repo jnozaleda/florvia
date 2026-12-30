@@ -291,6 +291,7 @@ function describeSpot(cell) {
 // ---------- The place of each plant ----------
 // Measured from plan.home, where the first scan was when the first plant was placed, in metres when the scale is known.
 // It is not the scan itself: that one can be moved, repeated or deleted, and the plants stay where they are.
+function fitPlantName(){return fitPlant()?.name||'';}
 const fitPlant=()=>$('findPlant').value===''?null:fitPlants[Number($('findPlant').value)];
 const plantHome=()=>plan.home||scans()[0];
 const spotUnit=metres=>metres?factor():plan.w;

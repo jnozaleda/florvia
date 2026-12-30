@@ -8,7 +8,7 @@
 <title>Florvia · Terraza</title>
 
 <header><a class="brand" id="backLink" href="../index.html#mapa-luz" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span id="backName"></span></a>
-<div class="top-row"><div><h1>Mapa de luz</h1><div class="subtitle"><span id="mode"></span></div></div><button id="status" onclick="locatePlan()" aria-label="Ubicación de la terraza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M17.7 16.7l-4.3 4.2a2 2 0 0 1-2.8 0l-4.3-4.2a8 8 0 1 1 11.4 0z"/></svg><span id="placeName"></span></button></div></header>
+<div class="top-row"><div><h1 id="mapName">Mapa</h1><div class="subtitle"><span id="mode"></span></div></div><button id="status" onclick="locatePlan()" aria-label="Ubicación de la terraza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="11" r="3"/><path d="M17.7 16.7l-4.3 4.2a2 2 0 0 1-2.8 0l-4.3-4.2a8 8 0 1 1 11.4 0z"/></svg><span id="placeName"></span></button></div></header>
 <main class="loading">
 <div id="placeNote" role="status" hidden><p></p><button id="followCity"></button></div>
 <div id="zoneLink" hidden style="margin:12px 0;overflow-wrap:anywhere">
@@ -180,7 +180,7 @@
   </nav>
 
 <div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
-<script src="i18n.js?v=4"></script>
+<script src="i18n.js?v=5"></script>
 <script>
 translatePage()
 
@@ -1045,7 +1045,7 @@ function refresh(saveIt=true,prepared=false){
  $('outside').textContent=outside.map(pinName).join(', ')+(' '+tr`fuera del plano. Revisa la escala o mueve A para alinear los puntos.`)
  selectedScan=q||null
  $('exampleTag').hidden=!plan.example
- $('mode').textContent=plan.example?tr`Aún sin escanear`:countS+(countS===1?(' '+tr`escaneo`):(' '+tr`escaneos`))
+ nameMap()
  showPlace()
  for(const id of ['points','annualSelect']){
  $(id).replaceChildren(...plan.points.map((p,i)=>new Option(pinName(p)+(p.unplaced?(' '+tr`· sin ubicar`):''),i)))
@@ -1679,7 +1679,14 @@ function commitPlace(){
  if(kind==='add')beginAtPin()
  else $('statusLine').textContent=(tr`Punto`+' ')+name+(' '+tr`guardado.`)+(point().scan?(' '+tr`Se conserva tu escaneo.`):'')
 }
+// The title says what the map shows: the terrace, or the best places for the plant chosen.
+function nameMap(){
+ const n=scans().length,plant=$('board').classList.contains('fitting')&&window.fitPlantName?.()
+ $('mapName').textContent=plant?tr`Mejores sitios`:tr`Mapa`
+ $('mode').textContent=plant?tr`Para ${plant}`:plan.example?tr`Aún sin escanear`:n+(n===1?(' '+tr`escaneo`):(' '+tr`escaneos`))
+}
 function guideMap(){
+ nameMap()
  window.showPlaced?.()
  const q=point(),s=scans(),next=letter(s.length),demo=q?.scan?.demo,ready=q&&!q.scan,heat=view==='heat',edit=action!=='pin'
  const pri=$('primary'),sec=$('secondary'),title=$('headline'),hint=$('promptMap')
@@ -2649,7 +2656,7 @@ function renderBuild(open=false){
 <script src="integration.js?v=8"></script>
 <script src="cloud.js?v=7"></script>
 <script src="bar.js?v=6"></script>
-<script src="placement.js?v=9"></script>
+<script src="placement.js?v=10"></script>
 <script src="photo.js?v=5"></script>
 <script>
 $('moreTools').ontoggle=()=>{
