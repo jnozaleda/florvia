@@ -1,15 +1,15 @@
 // Florvia — plant inventory, care log and weather-aware reminders. Plain template strings,
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
-import { setSky } from "./sky.js?v=20261230d";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230d";
+import { setSky } from "./sky.js?v=20261230j";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230j";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230d";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230d";
-import { buildICS } from "./calendar.js?v=20261230d";
-import { scrubPlant } from "./clean.js?v=20261230d";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230d";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230d";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230j";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230j";
+import { buildICS } from "./calendar.js?v=20261230j";
+import { scrubPlant } from "./clean.js?v=20261230j";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230j";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230j";
 import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261226e";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
@@ -427,10 +427,20 @@ function todayView() {
   const empty = `<div class="t-empty"><span class="badge">${ICONS.check}</span><div><b>Nada pendiente hoy</b><span>${firstNext
     ? `Próxima tarea ${dayPhrase(firstNext.date, today)}: ${CARE[firstNext.items[0].type].label.toLowerCase()} ${esc(plantLabel(firstNext.items[0].plant))}`
     : "Sin tareas en los próximos 7 días"}</span></div></div>`;
+  const toWater = tasks.filter((t) => t.type === "water").length;
+  const allBtn = toWater > 1 ? `<button type="button" class="btn small secondary water-all" data-action="water-all">${ICONS.droplet}He regado todas (${toWater})</button>` : "";
   html += tasks.length
-    ? `<section class="card"><div class="sec">Para hoy <span class="meta">${tasks.length}</span></div>${rows}</section>`
-    : `<section class="card">${empty}</section>`;
+    ? `<section class="card"><div class="sec">Para hoy <span class="meta">${tasks.length}</span></div>${wateredAllRow(today)}${allBtn}${rows}</section>`
+    : `<section class="card">${wateredAllRow(today)}${empty}</section>`;
   return html + scanCard() + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
+}
+
+// «He regado todas»: logs a watering for each plant that asks for one today. It can be undone in one go while the app stays open;
+// after that, one by one in «Hecho hoy».
+let wateredAll = null; // { date, ids: the log entries it added }
+function wateredAllRow(today) {
+  const n = wateredAll?.date === today ? state.data.log.filter((e) => wateredAll.ids.includes(e.id)).length : 0;
+  return n ? `<div class="done-row watered-all"><span class="tick">${ICONS.check}</span><span style="flex:1;min-width:0">${n === 1 ? "1 planta regada" : `${n} plantas regadas`}</span><button type="button" class="undo" data-action="water-all-undo">Deshacer</button></div>` : "";
 }
 
 const TASK_ICON = { water: "droplet", feed: "flask" };
@@ -1034,7 +1044,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230d";
+      sc.src = "vendor/qrcode.min.js?v=20261230j";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -3736,6 +3746,24 @@ const actions = {
     if (d.type === "feed") track("feed_done");
     render();
     if (d.reopen) plantSheet(d.id);
+  },
+  "water-all": () => {
+    const due = todayTasks().tasks.filter((t) => t.type === "water");
+    if (!due.length) return;
+    const date = localToday(), time = new Date().toTimeString().slice(0, 5);
+    const added = due.map((t) => ({ id: uid(), plantId: t.plant.id, type: "water", date, time, note: "" }));
+    state.data.log.push(...added);
+    wateredAll = { date, ids: added.map((e) => e.id) };
+    save();
+    track("water_done");
+    render();
+  },
+  "water-all-undo": () => {
+    const ids = new Set(wateredAll?.ids);
+    wateredAll = null;
+    state.data.log = state.data.log.filter((e) => !ids.has(e.id));
+    save();
+    render();
   },
   "undo-log": (d) => { state.data.log = state.data.log.filter((e) => e.id !== d.log); save(); render(); },
   "task-toggle": (d) => {
