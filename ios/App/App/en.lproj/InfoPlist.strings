@@ -1,0 +1,6 @@
+/* Why the app asks for each permission. */
+"NSCameraUsageDescription" = "Florvia uses the camera to identify plants, add photos and scan your terrace.";
+"NSMotionUsageDescription" = "Your phone’s orientation is used to place obstacles when you scan your terrace.";
+"NSLocationWhenInUseUsageDescription" = "Florvia uses your approximate location to adapt plant care and warn you about rain, heat or frost.";
+"NSPhotoLibraryUsageDescription" = "Choose a photo from your library to identify a plant or add it to your garden.";
+"NSPhotoLibraryAddUsageDescription" = "Saves the photos you take in Florvia to your photo library.";

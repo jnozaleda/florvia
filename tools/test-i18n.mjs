@@ -66,6 +66,7 @@ const staticTexts = (html) => {
 
 let total = 0;
 for (const f of ["rules.js", "shared.js", "weather.js", "calendar.js", "native.js", "chat.js", "app.js"]) { const k = keysOf(read(f)); total += k.length; check(f, k, EN); }
+check("worker.js", keysOf(read("../worker/src/worker.js")), EN); // the 8:00 alert
 check("index.html", staticTexts(read("index.html")), EN);
 const luz = read("luz/index.html");
 for (const m of luz.matchAll(/<script>([\s\S]*?)<\/script>/g)) { const k = keysOf(m[1]); total += k.length; check("luz/index.html", k, EN_LUZ); }

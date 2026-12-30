@@ -1,0 +1,6 @@
+/* Por qué la app pide cada permiso. Info.plist lleva los mismos textos en español. */
+"NSCameraUsageDescription" = "Florvia usa la cámara para identificar plantas, añadir fotos y escanear tu terraza.";
+"NSMotionUsageDescription" = "La orientación del móvil permite situar los obstáculos al escanear tu terraza.";
+"NSLocationWhenInUseUsageDescription" = "Florvia usa tu ubicación aproximada para adaptar los cuidados y avisarte de lluvia, calor o heladas.";
+"NSPhotoLibraryUsageDescription" = "Elige una foto de tu fototeca para identificar una planta o añadirla a tu jardín.";
+"NSPhotoLibraryAddUsageDescription" = "Guarda las fotos que hagas desde Florvia en tu fototeca.";

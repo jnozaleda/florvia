@@ -33,19 +33,25 @@ async function ensureTables(env) {
 }
 
 // ---- The message
-function message(code, link) {
+const WORDS = {
+  es: { subject: "Tu código de Florvia", is: "Tu código es", type: "Escríbelo en Florvia para guardar o recuperar tu jardín.", or: "O ábrelo en este navegador:", ask: "Escribe este código en Florvia para guardar o recuperar tu jardín:", open: "Abrir mi jardín",
+    foot: "Caduca en 10 minutos y solo sirve una vez. Si no lo has pedido tú, ignora este correo." },
+  en: { subject: "Your Florvia code", is: "Your code is", type: "Type it in Florvia to save your garden or get it back.", or: "Or open it in this browser:", ask: "Type this code in Florvia to save your garden or get it back:", open: "Open my garden",
+    foot: "It expires in 10 minutes and works only once. If you didn’t ask for it, ignore this email." },
+};
+function message(code, link, lang = "es") {
   const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
-  const foot = "Caduca en 10 minutos y solo sirve una vez. Si no lo has pedido tú, ignora este correo.";
+  const w = WORDS[lang] ?? WORDS.es;
   return {
-    subject: `Tu código de Florvia: ${spaced}`,
-    text: `Tu código es ${spaced}\n\nEscríbelo en Florvia para guardar o recuperar tu jardín.${link ? `\n\nO ábrelo en este navegador:\n${link}` : ""}\n\n${foot}`,
-    html: `<!doctype html><html lang="es"><body style="margin:0;padding:24px;background:#f4f5f1;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1c1c1e">
+    subject: `${w.subject}: ${spaced}`,
+    text: `${w.is} ${spaced}\n\n${w.type}${link ? `\n\n${w.or}\n${link}` : ""}\n\n${w.foot}`,
+    html: `<!doctype html><html lang="${lang}"><body style="margin:0;padding:24px;background:#f4f5f1;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1c1c1e">
 <div style="max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
 <p style="margin:0 0 16px;font-weight:700;color:#2f8f4e">Florvia</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.5">Escribe este código en Florvia para guardar o recuperar tu jardín:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.5">${w.ask}</p>
 <p style="margin:0 0 20px;font-size:34px;font-weight:700;letter-spacing:4px">${spaced}</p>
-${link ? `<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#2f8f4e;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">Abrir mi jardín</a></p>` : ""}
-<p style="margin:0;font-size:13px;line-height:1.5;color:#6e6e73">${foot}</p></div></body></html>`,
+${link ? `<p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#2f8f4e;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">${w.open}</a></p>` : ""}
+<p style="margin:0;font-size:13px;line-height:1.5;color:#6e6e73">${w.foot}</p></div></body></html>`,
   };
 }
 async function send(env, to, msg) {
@@ -60,7 +66,7 @@ async function send(env, to, msg) {
 
 // ---- Asking for a code. Answers { status, body }. «later» = we can't send now: the app saves the plant on the phone and asks another day.
 // The answer is the same whether or not the address has a garden. `alert(kind, subject, text)` tells Noza.
-export async function emailStart(env, { email: raw, ip }, alert = async () => {}) {
+export async function emailStart(env, { email: raw, ip, lang = "es" }, alert = async () => {}) {
   const email = cleanEmail(raw);
   if (!email) return { status: 400, body: { error: "email" } };
   if (emailMode(env) === "off") return { status: 503, body: { error: "later" } };
@@ -88,7 +94,7 @@ export async function emailStart(env, { email: raw, ip }, alert = async () => {}
     .bind(email, await sha(`code:${email}:${code}`), await sha(`token:${token}`), now + CODE_MS).run();
   // The link opens the garden in a browser, so it only goes to an address that has one already. Only its owner sees the difference.
   const known = await env.DB.prepare("SELECT 1 AS x FROM emails WHERE email = ?").bind(email).first();
-  try { await send(env, email, message(code, known ? `https://florvia.app/app/#entrar=${token}` : "")); }
+  try { await send(env, email, message(code, known ? `https://florvia.app/app/#entrar=${token}` : "", lang)); }
   catch (err) {
     console.error("email send", err?.message);
     await env.DB.prepare("DELETE FROM email_sends WHERE id = ?").bind(id).run();

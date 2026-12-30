@@ -1154,4 +1154,17 @@ export const EN = {
   "1 pendiente": "1 to do",
   "{0} pendientes": "{0} to do",
   "EFMAMJJASOND": "JFMAMJJASOND",
+  // The 8:00 alert (written by the Worker)
+  "Regar: {0}": "Water: {0}",
+  "Abonar: {0}": "Feed: {0}",
+  "se esperan {0} mm {1}": "{0} mm of rain expected {1}",
+  "🌧️ Hoy no riegues {0}: {1}": "🌧️ Don’t water {0} today: {1}",
+  "🌧️ Han caído {0} mm: {1} ya no necesitan riego": "🌧️ {0} mm of rain has fallen: {1} no longer need watering",
+  "🌧️ Han caído {0} mm: {1} ya no necesita riego": "🌧️ {0} mm of rain has fallen: {1} no longer needs watering",
+  "Esta semana: 1 tarea pendiente": "This week: 1 job to do",
+  "Esta semana: {0} tareas pendientes": "This week: {0} jobs to do",
+  "Hoy en el jardín: 1 tarea": "Today in the garden: 1 job",
+  "Hoy en el jardín: {0} tareas": "Today in the garden: {0} jobs",
+  "Aviso del tiempo para el jardín": "Weather alert for your garden",
+  "Hoy no hay nada pendiente en el jardín. Así se verá el aviso de las 8:00.": "Nothing to do in the garden today. This is what the 8:00 alert will look like.",
 };
