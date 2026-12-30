@@ -17,22 +17,33 @@
   <link rel="stylesheet" href="/app/styles.css?v=20261227b" />
   <style>
     main { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
-    .jump { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
-    .jump::-webkit-scrollbar { display: none; }
-    .jump .chip { flex: none; }
     .switch-row { text-align: left; gap: 12px; }
     [hidden] { display: none !important; }
-    .group-title { scroll-margin-top: 16px; }
+    .grp { background: var(--card); border: 0.5px solid var(--hairline); border-radius: 20px; }
+    .grp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 15px 16px; font-size: 16px; font-weight: 600; }
+    .grp > summary::-webkit-details-marker { display: none; }
+    .grp > summary .meta { margin-left: auto; text-align: right; }
+    .grp > summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--text-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
+    .grp[open] > summary::after { transform: rotate(225deg); }
+    .grp[open] { background: none; border-color: transparent; }
+    .grp[open] > summary { padding-inline: 4px; }
+    .grp-in { display: flex; flex-direction: column; gap: 10px; }
+    .u-row.warn, .u-row.warn .icon { color: var(--warn); }
+    .p-day { padding: 10px 0; border-top: 0.5px solid var(--hairline); font-size: 14px; }
+    .p-day:first-of-type { border-top: 0; }
+    .sec + .p-day { border-top: 0; padding-top: 0; }
+    .p-day b { display: flex; justify-content: space-between; font-weight: 600; } .p-day small { font-size: 12px; font-weight: 400; color: var(--text-2); }
+    .p-day p { margin: 3px 0 0; color: var(--text-2); line-height: 1.4; }
+    #sheet .u-row b { overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
   <header class="top">
     <div class="top-row"><div><h1>Panel</h1><div class="subtitle">Florvia · solo para ti</div></div>
       <button class="btn small secondary" id="reload" type="button" data-action="reload" hidden>Actualizar</button></div>
-    <nav class="jump" id="jump" aria-label="Ir a una sección" hidden></nav>
   </header>
   <main id="main" aria-live="off"></main>
   <dialog id="sheet"></dialog>
-  <script type="module" src="panel.js?v=20261227f"></script>
+  <script type="module" src="panel.js?v=20261230a"></script>
 </body>
 </html>
