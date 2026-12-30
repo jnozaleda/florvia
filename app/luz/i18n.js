@@ -815,6 +815,14 @@ const EN = {
   "Mover aquí de todos modos": "Move it here anyway",
   "Colocar aquí de todos modos": "Place it here anyway",
   "Ver el mejor sitio": "See the best spot",
+  "Eliminar terraza escaneada": "Delete scanned terrace",
+  "¿Eliminar la terraza escaneada?": "Delete the scanned terrace?",
+  "Se borran los escaneos, los muros, los árboles y el mapa, también en tus otros dispositivos.": "The scans, walls, trees and map are deleted, on your other devices too.",
+  "Se borran los escaneos, los muros, los árboles y el mapa.": "The scans, walls, trees and map are deleted.",
+  "Tus plantas siguen en el jardín, pero pierden su punto en el mapa.": "Your plants stay in the garden, but lose their spot on the map.",
+  "No se puede deshacer. Si quieres conservarla, descarga antes una copia.": "This can’t be undone. If you want to keep it, download a copy first.",
+  "Eliminar terraza": "Delete terrace",
+  "No se pudo eliminar. La terraza sigue como estaba.": "Couldn’t delete it. The terrace is as it was.",
 };
 function tr(strings, ...values) {
   let key = strings[0];

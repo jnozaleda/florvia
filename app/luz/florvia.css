@@ -294,3 +294,4 @@ main.loading::before, main.loading::after {opacity:1;animation:gone 0s 4s forwar
 #placeRow {flex-wrap:wrap}
 #placeRow #goBest {flex:1 0 100%}
 #placeRow #goBest:not([hidden]) ~ #placeHere {flex:1}
+#board aside #eraseTerrace:not([hidden]) {display:block;width:100%;margin-top:12px;color:var(--danger);background:var(--danger-soft)}

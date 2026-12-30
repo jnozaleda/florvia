@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://api.florvia.app blob: data:; form-action 'none'">
 <link rel="stylesheet" href="map.css?v=3">
-<link rel="stylesheet" href="florvia.css?v=21">
+<link rel="stylesheet" href="florvia.css?v=22">
 <link rel="modulepreload" href="three.mjs">
 <meta name="theme-color" content="#f2f2f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -161,6 +161,7 @@
 <div id="history7"></div>
 <button onclick="removePin()" id="removePoint">Eliminar punto activo</button>
 </details>
+<button id="eraseTerrace" hidden onclick="eraseTerrace()">Eliminar terraza escaneada</button>
 </aside></details></div></section>
 <footer>Estimación con cielo despejado en intervalos de 5 min. La brújula, los árboles y los bordes de los edificios pueden desplazar los horarios. No se mide la luz difusa. <span id="saveError"></span></footer></main>
 
@@ -180,7 +181,7 @@
   </nav>
 
 <div id="undoRemoval" hidden role="status"><span id="removedName"></span><button id="undoPoint">Deshacer</button></div><dialog id="modal"></dialog>
-<script src="i18n.js?v=7"></script>
+<script src="i18n.js?v=8"></script>
 <script>
 translatePage()
 
@@ -1044,7 +1045,7 @@ function refresh(saveIt=true,prepared=false){
  $('outside').hidden=!outside.length
  $('outside').textContent=outside.map(pinName).join(', ')+(' '+tr`fuera del plano. Revisa la escala o mueve A para alinear los puntos.`)
  selectedScan=q||null
- $('exampleTag').hidden=!plan.example
+ $('exampleTag').hidden=!plan.example;$('eraseTerrace').hidden=plan.example||!storeDB
  nameMap()
  showPlace()
  for(const id of ['points','annualSelect']){
@@ -2657,7 +2658,7 @@ function renderBuild(open=false){
 
 <script src="dome.js?v=3"></script>
 <script src="integration.js?v=8"></script>
-<script src="cloud.js?v=7"></script>
+<script src="cloud.js?v=8"></script>
 <script src="bar.js?v=6"></script>
 <script src="placement.js?v=12"></script>
 <script src="photo.js?v=5"></script>

@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230y";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230y";
+import { setSky } from "./sky.js?v=20261230z";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230z";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230y";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230y";
-import { buildICS } from "./calendar.js?v=20261230y";
-import { scrubPlant } from "./clean.js?v=20261230y";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230y";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230y";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230y";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, sunFit, zoneReason, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230z";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230z";
+import { buildICS } from "./calendar.js?v=20261230z";
+import { scrubPlant } from "./clean.js?v=20261230z";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230z";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230z";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230z";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra8";
+  terrace.src = "./luz/index.html?v=barra9";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -270,8 +270,17 @@ window.florviaTerrace = {
   // The plants that have a place on the map, and giving (or taking) one its place. Returns whether it was saved.
   spots: () => state.data.plants.filter((p) => p.spot).sort(byName).map((p) => ({ id: p.id, name: plantLabel(p), spot: p.spot })),
   place: (id, spot) => placePlant(id, spot),
-  // It has saved a new picture of the map (MAP_SHOT).
-  shot() { adoptMapSun(); if (state.tab === "plants" && !document.body.classList.contains("in-terrace")) render(); },
+  // The scanned terrace has been deleted there: no plant has a place on it any more, and the next scan can be of another zone.
+  erased() {
+    state.data.plants.forEach((p) => { if (p.spot) { forgetSpot(p); scrubPlant(p); } });
+    localStorage.removeItem(MAP_ZONES);
+    save();
+    setTerrace(false);
+    backFromLight();
+    toast(tr`Terraza eliminada`);
+  },
+  // It has saved a new picture of the map (MAP_SHOT), or has none left (deleted from another device).
+  shot() { readTerrace(); adoptMapSun(); if (state.tab === "plants" && !document.body.classList.contains("in-terrace")) render(); },
   // Inside a frame the browser may not give the notch and the home bar.
   safe() {
     const probe = document.createElement("div");
@@ -1251,7 +1260,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230y";
+      sc.src = "vendor/qrcode.min.js?v=20261230z";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
