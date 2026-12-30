@@ -133,6 +133,10 @@ El escaneo da tres vueltas (de frente, arriba y abajo). `app/luz/vision/segment.
 
 El escaneo es uno por jardín y no dice de qué zona es. Con una sola zona exterior con nombre, es de esa; con varias, la persona lo elige (`mj_map_zones`). La página guarda además una imagen pequeña del mapa (`mj_map_shot`, `savePicture`) que Jardín enseña en la zona. Las dos cosas se quedan en cada móvil, no se sincronizan.
 
+Cada planta puede tener su sitio en el mapa: se elige en «¿Dónde pongo mi planta?», se toca el suelo y «Está aquí». Se guarda en la propia planta (`spot`: distancia al primer punto escaneado, horas de sol de cada mes) y viaja con el jardín. Su sol pasa a ser el de ese sitio. Si la planta cambia de zona, pierde el sitio. El sol de la zona sale de la media de los escaneos (`mj_map_sun`): se pone solo si la zona no tenía ninguno; si no coincide con el que puso la persona, se ofrece «Usar lo medido».
+
+La invitación al aviso diario (`pushCard`) sale en Hoy después de apuntar un riego. Tras un «Ahora no» vuelve una sola vez, al mes (`mj_push_no`).
+
 La app enseña Terraza en un marco a pantalla completa que se queda cargado al cambiar de pestaña (`openTerrace` en `app/app.js`). Lo que obliga a volver a cargarla está en `terraceShown` (`app/luz/bar.js`). La página también funciona sola, en `/app/luz/`.
 
 Antes del primer despliegue del Worker, aplicar worker/terrace.sql a la base D1 florvia-usage. Pruebas con Node 24 o superior mediante node tools/test-terrace.mjs y node tools/test-terrace-sync.mjs.

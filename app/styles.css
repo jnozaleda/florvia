@@ -1111,3 +1111,15 @@ section.month .pf-body { padding: 0; }
 /* The three tabs share one height, so the bar of tabs stays in its place. */
 dialog#sheet[data-plant] { min-height: 92vh; }
 .sun-ask .seg button { font-size: 14px; white-space: nowrap; }
+
+/* The place of a plant on the light map, and the invitation to the daily reminder */
+.sun-clash { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 0.5px solid var(--hairline); }
+.sun-clash .muted { flex: 1; margin: 0; }
+.sun-clash .btn { flex: none; }
+.place-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; }
+.place-btn .icon { width: 16px; height: 16px; }
+.map-card .l-label small { font-weight: 400; }
+.turn-on { color: var(--accent); font-weight: 600; }
+.sr-cell .ai-mark { font-size: 10px; vertical-align: 3px; }
+button.fit-row { text-align: left; }
+button.fit-row b { font-size: 15px; }

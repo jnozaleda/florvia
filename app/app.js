@@ -2,16 +2,16 @@
 // data in localStorage (phase 1: this device only). Actions are wired by data-action attributes.
 
 import { tr, lang, detectLang, translateDom, withLang } from "./i18n.js";
-import { setSky } from "./sky.js?v=20261230l";
-import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230l";
+import { setSky } from "./sky.js?v=20261230m";
+import { fetchWeather, searchCities, parseCoords, weatherKind } from "./weather.js?v=20261230m";
 import {
-  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230l";
-import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230l";
-import { buildICS } from "./calendar.js?v=20261230l";
-import { scrubPlant } from "./clean.js?v=20261230l";
-import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230l";
-import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230l";
-import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230l";
+  CARE, SEASONS, SEASON_LABEL, dueTasks, nextWaits, whenLabel, rainCredits, irrigationRain, lastDone, upcomingTasks, monthTasks, weatherChecks, taskWindow, weatherAlerts, nextDue, daysBetween, intervalFor, seasonOf, nextSeasonStart, irrigated, plantLabel, addDays, groupGardenTasks, SUN_LABEL, SUN_NEED_LABEL, exposureOf, sunAdvice, fitReport, irrigationChecks , isIndoor, indoorGuess } from "./rules.js?v=20261230m";
+import { gardenSummary, turnsFor, replyHtml, actionCard } from "./chat.js?v=20261230m";
+import { buildICS } from "./calendar.js?v=20261230m";
+import { scrubPlant } from "./clean.js?v=20261230m";
+import { mergeGardens, gardenDoc, hashesOf, stampChanges, docHash, newKey, formatKey, parseKey, fetchGarden, putGarden, needsPush } from "./sync.js?v=20261230m";
+import { esc, localToday, fmtDate, ICONS, DIAG_SYMPTOMS, SG_PREFS, RATE_REASONS, SEASON_ICON, speciesFacts, tipsHtml, diagResultHtml, placeAdviceHtml } from "./shared.js?v=20261230m";
+import { isNative, bootNative, shareAny, apnsEnv, nativeToken, nativePushOn, nativePushOff, nativePushResume, appUrl, saveFileNative, storePrices, storeBuy, storeRestore, storeActive } from "./native.js?v=20261230m";
 
 // En la app de iOS: recupera el jardín de la copia nativa y prepara cámara, enlaces y compartir.
 await bootNative();
@@ -233,7 +233,7 @@ function loadTerrace() {
   terrace.className = "terrace";
   terrace.title = tr`Terraza`;
   terrace.allow = "camera; gyroscope; accelerometer; magnetometer; geolocation";
-  terrace.src = "./luz/index.html?v=barra2";
+  terrace.src = "./luz/index.html?v=barra3";
   document.body.append(terrace);
 }
 function openTerrace() {
@@ -260,14 +260,18 @@ window.florviaTerrace = {
   ready() { terraceReady = true; if (terraceWanted) showTerrace(); },
   leave(hash) {
     readTerrace();
+    adoptMapSun();
     if (hash.startsWith("#ir-")) showTab(hash.slice(4));
     else if (hash === "#sincronizar-terraza") { showTab("more"); syncSheet(); }
     else backFromLight();
   },
   // Name of the screen it was opened from, for its back link.
   from: () => (state.tab === "plants" ? (state.zone === null ? tr`Jardín` : zoneName(state.zone)) : state.tab === "more" ? tr`Ajustes` : tr`Hoy`),
+  // The plants that have a place on the map, and giving (or taking) one its place. Returns whether it was saved.
+  spots: () => state.data.plants.filter((p) => p.spot).sort(byName).map((p) => ({ id: p.id, name: plantLabel(p), spot: p.spot })),
+  place: (id, spot) => placePlant(id, spot),
   // It has saved a new picture of the map (MAP_SHOT).
-  shot() { if (state.tab === "plants" && !document.body.classList.contains("in-terrace")) render(); },
+  shot() { adoptMapSun(); if (state.tab === "plants" && !document.body.classList.contains("in-terrace")) render(); },
   // Inside a frame the browser may not give the notch and the home bar.
   safe() {
     const probe = document.createElement("div");
@@ -310,8 +314,21 @@ function readTerrace() {
 function setTerrace(v) {
   if (terraceScanned === v) return;
   terraceScanned = v;
-  if (v) setTimeout(loadTerrace, 2500);
+  if (v) { setTimeout(loadTerrace, 2500); adoptMapSun(); }
   if (["today", "plants"].includes(state.tab)) render();
+}
+// «¿Te aviso cuando toque otra vez?», right after a watering is logged, which is when the reminder makes sense. A «no» is asked
+// once more a month later and then never again; it can always be turned on in Ajustes.
+function pushCard(today) {
+  if (store.get("mj_push", false) || emailCard() || keepCard() || trialNudge()) return "";
+  const no = store.get("mj_push_no", { n: 0, at: 0 });
+  if (no.n > 1 || (no.n === 1 && Date.now() - no.at < 30 * 86400000)) return "";
+  if (!state.data.log.some((e) => e.type === "water" && e.date === today && !e.auto)) return "";
+  const install = !isNative && isIOS() && !isStandalone(); // on iPhone only the installed app can
+  if (!isNative && !install && !("serviceWorker" in navigator && "PushManager" in window && window.Notification && Notification.permission !== "denied")) return "";
+  return `<section class="card keep-card push-card"><span class="kc-ico">${ICONS.bell}</span><div class="body"><b>${tr`¿Te aviso cuando toque otra vez?`}</b>
+    <span class="muted small">${install ? tr`Un aviso a las 8:00 los días que haya algo que hacer. En iPhone hay que instalar antes la app.` : tr`Un aviso a las 8:00 los días que haya algo que hacer. Los demás, nada.`}</span>
+    <div class="row"><button type="button" class="btn small" data-action="${install ? "welcome-install" : syncKey() && state.loc ? "push-on" : "open-push"}">${tr`Avísame a las 8:00`}</button><button type="button" class="btn small secondary" data-action="push-no">${tr`Ahora no`}</button></div></div></section>`;
 }
 // Invitation in Hoy: one at a time with the other cards, and closing it is for good (zones and plants keep theirs).
 function scanCard() {
@@ -441,7 +458,8 @@ function todayView() {
   html += tasks.length
     ? `<section class="card"><div class="sec">${tr`Para hoy`} <span class="meta">${tasks.length}</span></div>${wateredAllRow(today)}${allBtn}${rows}</section>`
     : `<section class="card">${wateredAllRow(today)}${empty}</section>`;
-  return html + scanCard() + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
+  const push = pushCard(today);
+  return html + (push || scanCard()) + rainWaitCard(waiting) + rainSkipCard(today) + doneTodayCard(today) + gardenWeekCard(today) + upcomingCard(today, upcoming) + locationNudge();
 }
 
 // «He regado todas»: logs a watering for each plant that asks for one today. It can be undone in one go while the app stays open;
@@ -723,6 +741,57 @@ const mapPicture = () => {
   try { src = localStorage.getItem(MAP_SHOT) ?? ""; } catch {}
   return /^data:image\/jpeg;base64,[\w+/=]+$/.test(src) ? `<img src="${src}" alt="" />` : `<span class="map-none">${ICONS.sun}</span>`;
 };
+// Hours of direct sun a day, by month, that the scan measured ([what is sure, with what is left to measure]); null without them.
+function mapSun() {
+  const m = store.get("mj_map_sun", null);
+  return Array.isArray(m) && m.length === 12 && m.every((x) => Array.isArray(x) && x.every(Number.isFinite)) ? m : null;
+}
+const sunOf = (hours) => (hours >= 6 ? "sun" : hours >= 3 ? "partial" : "shade"); // the same limits as in the map (placement.js)
+const mean = (list) => list.reduce((n, x) => n + x, 0) / list.length;
+// The whole year's sun of the scanned zone: { hours, sun }, or null if what is left to measure could change the answer.
+function measuredSun() {
+  const m = mapSun();
+  if (!m) return null;
+  const lo = mean(m.map((x) => x[0])), hi = mean(m.map((x) => x[1]));
+  return sunOf(lo) === sunOf(hi) ? { hours: Math.round((lo + hi) / 2), sun: sunOf((lo + hi) / 2) } : null;
+}
+// A scanned zone whose sun nobody has set takes it from the scan. One that has it is never changed without asking (sunClash).
+function adoptMapSun() {
+  const sun = measuredSun();
+  const empty = sun ? mapZones().filter((z) => hasMap(z) && !zoneSun()[z]) : [];
+  if (!empty.length) return;
+  state.data.zoneSun = { ...zoneSun(), ...Object.fromEntries(empty.map((z) => [z, sun.sun])) };
+  save();
+}
+const sunClash = (zone) => { const m = hasMap(zone) ? measuredSun() : null; return m && zoneSun()[zone] && m.sun !== zoneSun()[zone] ? m : null; };
+// The place of a plant on the map, chosen there: { dx, dy, metres, hours by month or null }. Its sun is then the one of that place.
+function placePlant(id, spot) {
+  const p = plantById(id);
+  if (!p) return false;
+  if (!spot) {
+    forgetSpot(p);
+  } else {
+    // The first plant placed also says which zone was scanned.
+    if (!mapZones().length && p.zone && !isIndoor(p)) { store.set(MAP_ZONES, [p.zone]); adoptMapSun(); }
+    const zones = mapZones();
+    const other = zones.length && !zones.includes(p.zone || "") ? zones[0] : null;
+    if (other !== null && p.zone && !confirm(tr`${plantLabel(p)} está en ${zoneName(p.zone)}. ¿Pasarla a ${zoneName(other)}?`)) return false;
+    forgetSpot(p);
+    if (other !== null) p.zone = other;
+    const sun = spot.hours ? sunOf(mean(spot.hours)) : "";
+    p.spot = { ...spot, sun, at: localToday() };
+    if (sun) p.sun = sun;
+    scrubPlant(p);
+  }
+  save();
+  render();
+  return true;
+}
+// Off the map: the sun that came from its place goes too, unless the person has changed it since.
+function forgetSpot(p) {
+  if (p.spot?.sun && p.sun === p.spot.sun) p.sun = "";
+  delete p.spot;
+}
 function mapAskCard() {
   const outdoor = outdoorZones();
   if (terraceScanned !== true || outdoor.length < 2 || mapZones().length) return "";
@@ -804,14 +873,18 @@ function zoneView(zone) {
   const { waitOn } = todayTasks();
   const list = inZone(zone).sort((a, b) => isDue(b, today, waitOn) - isDue(a, today, waitOn) || byName(a, b));
   const outdoor = isOutdoor(zone);
+  const placed = list.filter((p) => p.spot).length;
+  const clash = sunClash(zone);
+  const measured = hasMap(zone) ? measuredSun() : null;
   const map = hasMap(zone) ? `<section class="card map-card"><button type="button" class="map-shot" data-action="open-light" aria-label="${tr`Abrir el mapa de luz`}">${mapPicture()}<span class="map-tag">${tr`Mapa de luz`}</span></button>
-      <button type="button" class="l-row" data-action="open-light"><span class="l-label">${tr`¿Dónde pongo una planta aquí?`}</span><span class="chev">${ICONS.chevron}</span></button></section>` : "";
+      <button type="button" class="l-row" data-action="open-light"><span class="l-label">${tr`¿Dónde pongo una planta aquí?`}<small>${placed ? tr`${placed} de ${list.length} plantas tienen su sitio en el mapa` : tr`Coloca tus plantas y sabrás el sol que recibe cada una`}</small></span><span class="chev">${ICONS.chevron}</span></button>
+      ${clash ? `<div class="sun-clash"><span class="muted small">${tr`El mapa mide unas ${clash.hours} h de sol al día de media: ${SUN_LABEL[clash.sun].toLowerCase()}. Tú pusiste ${SUN_LABEL[zoneSun()[zone]].toLowerCase()}.`}</span><button type="button" class="btn small secondary" data-action="zone-sun" data-zone="${esc(zone)}" data-sun="${clash.sun}">${tr`Usar lo medido`}</button></div>` : ""}</section>` : "";
   const scan = Boolean(zone) && outdoor && terraceScanned === false;
   const noSun = Boolean(zone) && !zoneSun()[zone];
   const sunAsk = noSun ? `<section class="card sun-ask"><div class="sec">${tr`¿Cuánto sol da aquí?`}</div>${sunSeg(zone)}${scan ? `<p class="muted small">${tr`Si no lo sabes, gira con el móvil y te lo calculo.`}</p><button type="button" class="btn small secondary" data-action="open-light">${ICONS.camera}${tr`Escanear mi terraza`}</button>` : ""}</section>` : "";
   const i = zoneInfo()[zone] ?? {};
   const line = (icon, color, label, value) => `<button type="button" class="l-row" data-action="zone-open" data-zone="${esc(zone)}"><span class="l-ico" style="background:${color}">${ICONS[icon]}</span><span class="l-label">${label}</span><span class="l-value">${esc(value)}<span class="chev">${ICONS.chevron}</span></span></button>`;
-  const facts = `<section class="card list-card settings">${noSun || !zone ? "" : line("sun", "#e08a29", tr`Sol`, SUN_LABEL[zoneSun()[zone]])}${line("drip", "#2f6fd6", tr`Riego`, zoneIrrigationText(zone))}${line("notes", "#6e6e73", tr`Cómo es`, i.desc ? tr`Descrita` : tr`Sin describir`)}${scan && !noSun ? `<button type="button" class="l-row" data-action="open-light"><span class="l-ico" style="background:#1f8f86">${ICONS.camera}</span><span class="l-label">${tr`Escanear mi terraza`}<small>${tr`Verás las horas de sol y dónde va mejor cada planta`}</small></span><span class="l-value"><span class="chev">${ICONS.chevron}</span></span></button>` : ""}</section>`;
+  const facts = `<section class="card list-card settings">${noSun || !zone ? "" : line("sun", "#e08a29", tr`Sol`, measured && !clash ? tr`${SUN_LABEL[zoneSun()[zone]]} · ${measured.hours} h al día` : SUN_LABEL[zoneSun()[zone]])}${line("drip", "#2f6fd6", tr`Riego`, zoneIrrigationText(zone))}${line("notes", "#6e6e73", tr`Cómo es`, i.desc ? tr`Descrita` : tr`Sin describir`)}${scan && !noSun ? `<button type="button" class="l-row" data-action="open-light"><span class="l-ico" style="background:#1f8f86">${ICONS.camera}</span><span class="l-label">${tr`Escanear mi terraza`}<small>${tr`Verás las horas de sol y dónde va mejor cada planta`}</small></span><span class="l-value"><span class="chev">${ICONS.chevron}</span></span></button>` : ""}</section>`;
   const checks = zoneIrrigationChecks(zone).map((c) => { const l = irrigationLine(c); return `<button type="button" class="card fit-row link-row" data-action="zone-open" data-zone="${esc(zone)}"><span class="fit-ic ${c.kind === "more" ? "warn" : "info"}">${ICONS.drip}</span><div><b>${esc(l.title)}</b><span>${esc(l.text)}</span></div></button>`; }).join("");
   const plants = gridOn() ? `<div class="p-grid">${list.map((p) => photoTile(p, state.data.log, today, waitOn)).join("")}</div>` : `<section class="card list-card">${list.map((p) => plantRow(p, today, waitOn, true)).join("")}</section>`;
   return `${outdoorZones().includes(zone) ? mapAskCard() : ""}${map}${zone ? "" : `<p class="muted small zone-hint">${tr`Pon cada planta en su zona (terraza, patio, salón…) desde su ficha, en Editar. Así tendrás juntos su sol y su riego.`}</p>`}${sunAsk}${facts}${checks}
@@ -1126,7 +1199,7 @@ async function drawQr(text) {
   if (!window.qrcode) {
     await new Promise((resolve) => {
       const sc = document.createElement("script");
-      sc.src = "vendor/qrcode.min.js?v=20261230l";
+      sc.src = "vendor/qrcode.min.js?v=20261230m";
       sc.onload = resolve; sc.onerror = resolve;
       document.head.append(sc);
     });
@@ -1346,7 +1419,7 @@ function moreView() {
     </section>
     <div class="group-title">${tr`Avisos`}</div>
     <section class="card list-card settings">
-      ${row("open-push", "bell", "#c93b30", tr`Aviso diario`, store.get("mj_push", false) && (!isNative || nativeToken()) ? ok("8:00") : tr`Desactivado`)}
+      ${row("open-push", "bell", "#c93b30", tr`Aviso diario`, store.get("mj_push", false) && (!isNative || nativeToken()) ? ok("8:00") : `<b class="turn-on">${tr`Activar`}</b>`)}
       ${row("open-place", "pin", "#3b82f6", tr`Ubicación`, esc(loc.name))}
     </section>
     ${standalone ? "" : `<p class="group-foot">${tr`Para recibir avisos en el iPhone, instala la app: Compartir → «Añadir a pantalla de inicio».`}</p>`}
@@ -2190,6 +2263,7 @@ function aboutCard(p, bare = false) {
   return bare ? inner : `<section class="card"><div class="sec">${tr`Sobre la planta`}</div>${inner}</section>`;
 }
 
+const hoursText = (h) => (Math.round(h * 10) / 10).toLocaleString(lang() === "en" ? "en-GB" : "es-ES");
 function plantSheet(id) {
   const p = plantById(id);
   if (!p) return closeSheet();
@@ -2219,7 +2293,7 @@ function plantSheet(id) {
   const fedToday = log.some((e) => e.type === "feed" && e.date === today);
   const feedBack = p.seasons && !feedEvery ? SEASONS.slice(SEASONS.indexOf(season) + 1).concat(SEASONS).find((k) => intervalFor(p, "feed", k)) : null;
   const feedLine = feedDue
-    ? `<div class="n-row"><span class="t-ico feed">${ICONS.flask}</span><div class="body"><b class="${feedN < 0 ? "late" : ""}">${tr`Abonar ${relDue(feedN).toLowerCase()}`}</b><span>${p.feedTypes?.[season] ? esc(p.feedTypes[season]) : fmtDate(feedDue, { day: "numeric", month: "long" })}</span></div>${feedN <= 0 && !fedToday ? `<button type="button" class="btn small secondary" data-action="log" data-type="feed" data-id="${p.id}" data-reopen="1">${tr`Hecho`}</button>` : ""}</div>`
+    ? `<div class="n-row"><span class="t-ico feed">${ICONS.flask}</span><div class="body"><b class="${feedN < 0 ? "late" : ""}">${tr`Abonar ${relDue(feedN).toLowerCase()}`}</b><span>${fmtDate(feedDue, { weekday: "long", day: "numeric", month: "short" })} · ${tr`cada ${feedEvery} días`}</span>${p.feedTypes?.[season] ? `<span>${esc(p.feedTypes[season])}</span>` : ""}</div>${feedN <= 0 && !fedToday ? `<button type="button" class="btn small secondary" data-action="log" data-type="feed" data-id="${p.id}" data-reopen="1">${tr`Hecho`}</button>` : ""}</div>`
     : feedBack ? `<div class="n-row"><span class="t-ico feed">${ICONS.flask}</span><div class="body"><b>${tr`Sin abonar en ${SEASON_LABEL[season].toLowerCase()}`}</b><span>${tr`Vuelve en ${SEASON_LABEL[feedBack].toLowerCase()}`}</span></div></div>` : "";
   // Heads-up when the next season changes the watering.
   const changeOn = nextSeasonStart(today, lat);
@@ -2277,10 +2351,11 @@ function plantSheet(id) {
     <button type="button" class="card ask-diag" data-action="diag-open" data-id="${p.id}" ${aiOff() ? "disabled" : ""}><span class="ic" aria-hidden="true">✦</span><span class="body"><b>${tr`¿Le pasa algo?`}</b><span class="muted small">${aiOff() ? tr`La IA está apagada en este móvil (Ajustes → Asistente IA).` : tr`Cuéntame qué ves, o hazle una foto`}</span></span><span class="chev">${ICONS.chevron}</span></button>`;
 
   const careTab = () => `
-    <section class="card">${p.seasons ? `<div class="sec">${tr`Riego y abono por estación`}</div><div class="season-read"><span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>${seasonReadCells(p.seasons, season)}</div>${nextLine}` : `<p class="muted">${tr`Todavía no tiene sus cuidados por estación.`}</p>`}
-      ${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])}</span></div>` : ""}
+    <section class="card">${p.seasons ? `<div class="sec">${tr`Riego y abono por estación`}</div><div class="season-read"><span></span><span class="st-h">${tr`Regar cada`}</span><span class="st-h">${tr`Abonar cada`}</span>${seasonReadCells(p.seasons, season, (k) => isAiValue(p, k))}</div>${nextLine}` : `<p class="muted">${tr`Todavía no tiene sus cuidados por estación.`}</p>`}
+      ${p.tips?.[season] ? `<div class="n-tip">${ICONS[SEASON_ICON[season]]}<span>${esc(p.tips[season])} <span class="ai-mark">✦</span></span></div>` : ""}
       ${p.feedTypes?.[season] && feedEvery ? `<div class="n-tip">${ICONS.flask}<span>${esc(p.feedTypes[season])}</span></div>` : ""}</section>
-    <section class="card"><div class="sec">${tr`Su sitio`}</div><div class="traits">${traits.map(([icon, label]) => `<span class="trait">${ICONS[icon]}${label}</span>`).join("")}</div></section>
+    <section class="card"><div class="sec">${tr`Su sitio`}</div><div class="traits">${traits.map(([icon, label]) => `<span class="trait">${ICONS[icon]}${label}</span>`).join("")}</div>${p.spot ? `<div class="n-tip">${ICONS.sun}<span>${p.spot.hours ? tr`En su sitio del mapa recibe ${hoursText(p.spot.hours[Number(today.slice(5, 7)) - 1])} h de sol al día este mes, y ${hoursText(mean(p.spot.hours))} h de media en el año.` : tr`Tiene su sitio en el mapa, pero ahí el escaneo no llega a medir el sol.`}</span></div>` : ""}
+      ${hasMap(p.zone || "") && !isIndoor(p) ? `<button type="button" class="btn small secondary place-btn" data-action="open-light" data-plant-id="${p.id}">${ICONS.pin}${p.spot ? tr`Ver su sitio en el mapa` : tr`Colocarla en el mapa`}</button>` : ""}</section>
     <div class="pf-group">
       ${placeAdviceFold(p, fold)}
       ${cal ? fold("cal", tr`Tareas del año`, `<span class="mini-year">${[...Array(12).keys()].map((i) => `<i class="${cal.months.has(i + 1) ? "on" : ""} ${i + 1 === cal.now ? "now" : ""}"></i>`).join("")}</span>`, cal.html) : ""}
@@ -2301,7 +2376,7 @@ function plantSheet(id) {
     <section class="card"><div class="sec">${tr`Historial`}</div>${log.length ? `<ul class="log">${log.slice(0, plantUi.logAll ? undefined : LOG_SHOWN).map((e) => `
       <li><span class="log-ico ${e.type}">${ICONS[LOG_ICON[e.type]] ?? ""}</span><span class="log-what">${esc(CARE[e.type]?.done ?? e.type)}${e.note ? ` — ${esc(e.note)}` : ""}</span><span class="d">${fmtDate(e.date)}</span>
       <button class="x" data-action="del-log" data-log="${e.id}" data-id="${p.id}" aria-label="${tr`Borrar`}">${ICONS.x}</button></li>`).join("")}</ul>${log.length > LOG_SHOWN && !plantUi.logAll ? `<button type="button" class="link-btn" data-action="pf-log">${tr`Ver los ${log.length}`}</button>` : ""}` : `<p class="muted">${tr`Sin registros todavía.`}</p>`}</section>
-    <section class="card"><div class="sec">${tr`Notas`}</div>${p.notes ? `<p class="muted notes-text">${esc(p.notes).replace(/\n/g, "<br>")}</p>` : ""}<button type="button" class="link-btn" data-action="edit-plant" data-id="${p.id}">${p.notes ? tr`Cambiar las notas` : tr`Añadir una nota`}</button></section>`;
+    <section class="card"><div class="sec">${tr`Notas`}${p.notes ? aiMark(isAiValue(p, "notes")) : ""}</div>${p.notes ? `<p class="muted notes-text">${esc(p.notes).replace(/\n/g, "<br>")}</p>` : ""}<button type="button" class="link-btn" data-action="edit-plant" data-id="${p.id}">${p.notes ? tr`Cambiar las notas` : tr`Añadir una nota`}</button></section>`;
 
   openSheet(`
     <div class="p-head">
@@ -3371,7 +3446,8 @@ function exploreSheet() {
     <p class="muted small">${tr`Es una estimación de la IA, no una garantía. «Añadir» abre el alta ya rellena.`}</p>
     <div class="sheet-actions two-btns"><button class="btn secondary" data-action="wish-toggle" id="wishBtn">${wishLabel(care.species)}</button><button class="btn" data-action="explore-add">${tr`Añadir a mi jardín`}</button></div>`);
 }
-const seasonReadCells = (seasons, now) => SEASONS.map((k) => `<span class="st-name ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}${SEASON_LABEL[k]}</span><span class="sr-cell">${Number(seasons[k].water) || 0} d</span><span class="sr-cell">${Number(seasons[k].feed) >= 300 ? tr`1 al año` : Number(seasons[k].feed) ? `${Number(seasons[k].feed)} d` : tr`No`}</span>`).join("");
+// `ai`: whether each value («spring.water») is the one the AI proposed, to mark it.
+const seasonReadCells = (seasons, now, ai = () => false) => SEASONS.map((k) => `<span class="st-name ${k === now ? "now" : ""}">${ICONS[SEASON_ICON[k]]}${SEASON_LABEL[k]}</span><span class="sr-cell">${Number(seasons[k].water) || 0} d${aiMark(ai(`${k}.water`))}</span><span class="sr-cell">${Number(seasons[k].feed) >= 300 ? tr`1 al año` : Number(seasons[k].feed) ? `${Number(seasons[k].feed)} d` : tr`No`}${aiMark(ai(`${k}.feed`))}</span>`).join("");
 // The year calendar of the explored plant (same grid as the plant sheet); it arrives after the rest.
 function exploreCalendar(e) {
   if (e.calendar === undefined) return `<section class="card"><div class="sec">${tr`Calendario del año`}</div><div class="ai-step"><span class="spinner" aria-hidden="true"></span>${tr`Preparando el calendario…`}</div></section>`;
@@ -3709,6 +3785,7 @@ const actions = {
     if (!src) return;
     const copy = structuredClone(src);
     Object.assign(copy, { id: uid(), created: localToday(), nick: $("dupNick").value.trim(), zone: $("dupZone").value.trim() });
+    forgetSpot(copy); // the copy is another plant: it has its own place
     if (!$("dupPhoto").checked) delete copy.photo;
     const add = () => {
       if (plantLimitHit()) return premiumSheet("plants");
@@ -3795,10 +3872,11 @@ const actions = {
   "zone-page": (d) => { state.zone = d.zone ?? ""; render(); scrollTo(0, 0); },
   "zone-close": () => { state.zone = null; render(); scrollTo(0, 0); },
   "garden-view": (d) => { store.set("mj_garden_view", d.view); render(); },
-  "map-zone": (d) => { store.set(MAP_ZONES, [d.zone]); render(); },
+  "map-zone": (d) => { store.set(MAP_ZONES, [d.zone]); adoptMapSun(); render(); },
   "map-zone-toggle": (d, el) => {
     const on = mapZones();
     store.set(MAP_ZONES, on.includes(d.zone) ? on.filter((z) => z !== d.zone) : [...on, d.zone]);
+    adoptMapSun();
     render();
     el.setAttribute("aria-checked", String(mapZones().includes(d.zone)));
   },
@@ -3971,6 +4049,7 @@ const actions = {
     }
   },
   "open-push": () => pushSheet(),
+  "push-no": () => { store.set("mj_push_no", { n: store.get("mj_push_no", { n: 0 }).n + 1, at: Date.now() }); render(); },
   "push-on": async () => {
     if (!state.loc) return pushSheet();
     pushSheet(tr`Activando…`);
@@ -4425,7 +4504,12 @@ document.addEventListener("submit", (e) => {
   if (e.target.dataset.group) fields.group = e.target.dataset.group;
   if (e.target.dataset.tips && e.target.dataset.tips !== "null") fields.tips = JSON.parse(e.target.dataset.tips);
   if (e.target.dataset.feedTypes && e.target.dataset.feedTypes !== "null") fields.feedTypes = JSON.parse(e.target.dataset.feedTypes);
-  if (id) Object.assign(plantById(id), fields);
+  if (id) {
+    const moved = plantById(id);
+    const { spot, zone } = moved;
+    Object.assign(moved, fields);
+    if (spot && zone !== moved.zone) forgetSpot(moved); // it isn't where the map says any more
+  }
   else state.data.plants.push({ id: uid(), created: localToday(), ...fields });
   save();
   render();
