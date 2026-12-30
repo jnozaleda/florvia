@@ -348,6 +348,10 @@ h1#title { font-size: 32px; font-weight: 700; letter-spacing: -0.8px; }
 .t-check { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--text-3); flex: none; display: grid; place-items: center; color: transparent; transition: background 0.15s, border-color 0.15s, color 0.15s; }
 .t-check .icon { width: 16px; height: 16px; stroke-width: 2.4; }
 .t-check:active, .t-check:hover { border-color: var(--accent); color: var(--accent); }
+.water-all { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 12px; padding: 9px 12px; }
+.water-all .icon { width: 16px; height: 16px; color: var(--info); }
+.water-all + .t-row { border-top: 0; padding-top: 0; }
+.watered-all { border-top: 0; padding-top: 0; margin-bottom: 6px; }
 .t-empty { display: flex; align-items: center; gap: 12px; }
 .t-empty .badge { width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
 .t-empty b { font-weight: 600; font-size: 15px; display: block; } .t-empty span { font-size: 13px; color: var(--text-2); }
