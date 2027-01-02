@@ -385,14 +385,22 @@ function claudeWarn() {
 }
 
 // ---------- Personas ----------
+// Country and approximate city of the connection the first time they opened Florvia (worker/src/places.js). Only people who arrived since January 2027.
+const countries = new Intl.DisplayNames(["es"], { type: "region" });
+const countryName = (c) => { if (c === "T1") return "Red Tor"; try { return countries.of(c); } catch { return c; } };
+const placeText = (w) => (w ? [countryName(w.country), w.city].filter(Boolean).join(" · ") : "");
 const OS = { ios: "iPhone o iPad", android: "Android", other: "ordenador u otro" };
-const personRow = (p, small) => `<button type="button" class="u-person" data-action="person-open" data-id="${esc(p.id)}"><span class="u-garden">${esc(personName(p))}${p.account ? `<small>${esc(planText(p.account))}</small>` : ""}</span><b><small>${small}</small></b></button>`;
+const personRow = (p, small) => `<button type="button" class="u-person" data-action="person-open" data-id="${esc(p.id)}"><span class="u-garden">${esc(personName(p))}${p.account ? `<small>${esc(planText(p.account))}</small>` : ""}${p.place ? `<small>${esc(placeText(p.place))}</small>` : ""}</span><b><small>${small}</small></b></button>`;
 function peopleCard() {
   const line = (p) => personRow(p, `${plural(p.activeDays, "día", "días")} · última ${fmtDate(p.last)}<br>${plural(p.opens, "apertura", "aperturas")} · ${p.aiCalls} de IA`);
   const real = usage.people.filter((p) => !p.idle && p.id !== "anon"), idle = usage.people.filter((p) => p.idle && p.id !== "anon");
+  const perCountry = {};
+  for (const p of usage.people) if (p.place) perCountry[p.place.country] = (perCountry[p.place.country] ?? 0) + 1;
+  const byCountry = Object.entries(perCountry).sort((a, b) => b[1] - a[1]);
   return `<section class="card"><div class="sec">Quién la usa <span class="meta">${real.length}</span></div>
     ${real.length ? real.map(line).join("") : `<p class="muted small">Todavía no hay uso real desde la fecha limpia.</p>`}
     ${idle.length ? `<details class="pf-plain"><summary>Sin actividad <span class="meta">${idle.length}</span></summary><p class="muted small">Abrieron Florvia una vez y no hicieron nada. Puede ser alguien que se fue enseguida o una prueba automática. También cuentan en «Personas activas».</p>${idle.map(line).join("")}</details>` : ""}
+    ${byCountry.length ? `<details class="pf-plain"><summary>Por país <span class="meta">${byCountry.length}</span></summary>${byCountry.map(([c, n]) => `<div class="u-row"><span>${esc(countryName(c))}</span><b>${n}</b></div>`).join("")}<p class="muted small">Solo quien llegó desde enero de 2027, también sin actividad. Es una estimación por la conexión: la ciudad puede fallar, y con una VPN también el país.</p></details>` : ""}
     <p class="muted small">Toca una persona para ver qué ha hecho y ponerle nombre. Cada persona ve su «Código de uso» al final de Ajustes: así sabes quién es quién.</p></section>`;
 }
 // What each thing they did is called. The chat is left out on purpose (Noza, 30 Dec 2026).
@@ -438,6 +446,7 @@ function personSheet() {
     <section class="card">${p.label && p.email ? row("Email", esc(p.email)) : ""}
       ${row("Código", esc(p.code))}
       ${row("Primera vez", esc(whenOf(d.first)))}
+      ${p.place ? row("Desde dónde", `${esc(placeText(p.place))}<small>aproximado, la primera vez</small>`) : ""}
       ${row("La abre", d.installed ? `Instalada en ${OS[d.installed.os] ?? "otro"}<small>desde ${esc(whenOf(d.installed.ts))}</small>` : d.browser ? `En el navegador<small>${OS[d.browser.os] ?? "otro"}</small>` : "Sin datos")}
       ${plan ? row("Plan", esc(planText(plan))) : ""}
       ${d.devices > 1 ? row("Móviles o navegadores", d.devices) : ""}</section>

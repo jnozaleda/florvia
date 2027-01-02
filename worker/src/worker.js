@@ -5,6 +5,7 @@ import { emailMode, emailStart, emailVerify, gardenMove, movedGarden, polarGarde
 import { polarSale, tellSale } from "./purchase.js";
 import { accountsReport } from "./accounts.js";
 import { noteTry, cleanTries, aiHealth, personHistory, newsSince, isPassive } from "./panel.js";
+import { notePlace, placesByPerson, forgetPlaces, cleanPlaces } from "./places.js";
 import { chatAccess, chatUsed, takeMessage, returnMessage, readChat, chatPrompt, cleanAnswer, CHAT_SCHEMA, CHAT_MAX_BODY } from "./chat.js";
 import { EmailMessage } from "cloudflare:email";
 import { fetchWeather } from "../../app/weather.js";
@@ -1062,7 +1063,11 @@ async function handleEvent(request, env, headers, ctx) {
   for (const [e, name] of rawEvents) if (e === "plant_add_ai" || e === "plant_add_manual") notifyActivity(env, ctx, request, "plant", { what: name || "(sin nombre)", extra: e === "plant_add_ai" ? "Añadida con los cuidados de la IA." : "Añadida a mano." }, { device, garden });
   const ref = /^[a-z0-9-]{1,60}$/.test(String(body.ref ?? "")) ? body.ref : "";
   if (ref && env.DB) ctx.waitUntil((async () => env.DB.prepare("INSERT OR IGNORE INTO referrals (device, ref, day, src) VALUES (?, ?, ?, ?)").bind(await hashId(device), ref, new Date().toISOString().slice(0, 10), originSrc(request)).run())().catch(() => {}));
-  ctx.waitUntil(logUsage(env, request, events.map((name) => ({ kind: "event", name })), device, garden).catch((err) => console.error("usage log", err?.message)));
+  ctx.waitUntil((async () => {
+    // Someone new: where they are, for the panel (places.js). Before their first events are stored, and never in their way.
+    if (env.DB && ["prod", "old"].includes(originSrc(request))) await notePlace(env, request.cf, { device: await hashId(device), garden: garden || (await usageWho(request)).garden || (await keyGarden(request)) }).catch((err) => console.error("place", err?.message));
+    await logUsage(env, request, events.map((name) => ({ kind: "event", name })), device, garden);
+  })().catch((err) => console.error("usage log", err?.message)));
   return json({ ok: true }, 200, headers);
 }
 
@@ -1477,6 +1482,7 @@ async function handleStats2(request, env, headers) {
   retention.cohorts = Object.entries(retention.cohorts).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([week, b]) => ({ week, ...b }));
   const kindOf = (id) => (id === "anon" ? "anon" : id.length === 16 ? "garden" : "device");
   const emails = await emailsByGarden(env);
+  const places = await placesByPerson(env).catch((err) => { console.error("places", err?.message); return {}; });
   // Who is on the free plan, in the free month, paying… (accounts.js), with the same rules as planOf.
   const firstDay = {};
   for (const r of rows) if (!firstDay[r.person] || r.day < firstDay[r.person]) firstDay[r.person] = r.day;
@@ -1489,7 +1495,7 @@ async function handleStats2(request, env, headers) {
   // The accounts with a plan, also those without recent use, so each can be named.
   const payers = Object.entries(accounts?.plans ?? {}).filter(([, a]) => ["paid", "gift", "test"].includes(a.plan))
     .map(([id, a]) => ({ id, code: id.slice(0, 4).toUpperCase(), kind: kindOf(id), label: labels[id] ?? "", email: emails[id] ?? "", ...a }));
-  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls, os: p.os,
+  const list = Object.values(people).map((p) => ({ id: p.id, code: p.id.slice(0, 4).toUpperCase(), kind: kindOf(p.id), label: labels[p.id] ?? "", email: emails[p.id] ?? "", first: p.first, last: p.last, activeDays: p.days.size, opens: p.opens, aiCalls: p.aiCalls, os: p.os, place: places[p.id] ?? null,
     // Opened the app once and did nothing in it: someone who left at once, or an automatic test.
     idle: !p.active && p.opens <= 1 && p.days.size === 1 && !emails[p.id] && !labels[p.id] && !["paid", "gift", "test"].includes(accounts?.plans[p.id]?.plan), account: accounts?.plans[p.id] ?? null }))
     .sort((a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : b.activeDays - a.activeDays));
@@ -1573,6 +1579,7 @@ async function handleUsageDelete(request, env, headers) {
   const who = await usageWho(request);
   const ids = [who.device, who.garden].filter(Boolean);
   if (ids.length) {
+    await forgetPlaces(env, who);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM events WHERE device = ? OR garden = ?").bind(who.device || "-", who.garden || "-"),
       env.DB.prepare("DELETE FROM feedback WHERE device = ? OR garden = ?").bind(who.device || "-", who.garden || "-"),
@@ -3006,6 +3013,7 @@ export default {
     if (env.DB) ctx.waitUntil(ensureSpecies(env).then(() => env.DB.batch([env.DB.prepare("DELETE FROM species_child WHERE created_at < ? AND json_extract(data, '$.curatedZone') IS NULL").bind(Date.now() - CACHE_TTL * 1000), env.DB.prepare("DELETE FROM species_parent WHERE locked = 0 AND created_at < ?").bind(Date.now() - PARENT_TTL * 1000), env.DB.prepare("DELETE FROM species_alias WHERE ts < ?").bind(Date.now() - CACHE_TTL * 1000)])).catch(() => {}));
     if (env.DB) ctx.waitUntil(cleanEmails(env).catch(() => {}));
     if (env.DB) ctx.waitUntil(cleanTries(env).catch(() => {}));
+    if (env.DB) ctx.waitUntil(cleanPlaces(env).catch(() => {}));
     if (env.DB) ctx.waitUntil(env.DB.prepare("DELETE FROM code_tries WHERE hour < strftime('%Y-%m-%dT%H', 'now', '-1 day')").run().catch(() => {}));
     ctx.waitUntil(sendRatingSummary(env).catch((err) => console.error("rating summary", err?.message)));
     console.log("daily push sent:", await sendDaily(env));

@@ -165,3 +165,6 @@ CREATE TABLE IF NOT EXISTS terraces (
 -- Nothing about who asked. Kept 90 days.
 CREATE TABLE IF NOT EXISTS ai_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL, result TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_ai_tries_day ON ai_tries(day);
+-- Country and approximate city of each new person's connection the first time they open Florvia, estimated by Cloudflare (src/places.js, which also
+-- creates the table). One row per phone or browser, never updated; no IP address. Since January 2027. Kept 400 days.
+CREATE TABLE IF NOT EXISTS person_places (device TEXT PRIMARY KEY, country TEXT NOT NULL, city TEXT NOT NULL DEFAULT '', day TEXT NOT NULL);
