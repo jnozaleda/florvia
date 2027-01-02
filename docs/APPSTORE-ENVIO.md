@@ -74,7 +74,7 @@ Propuesta según la política publicada; revisarla antes de enviarla. Nada se us
 
 | Dato | Para qué | Vinculado a la persona |
 |---|---|---|
-| Ubicación aproximada | Funcionamiento | Sí (con aviso diario o sincronización) |
+| Ubicación aproximada | Funcionamiento (aviso diario, sincronización) y analítica (país y ciudad aproximada de cada persona nueva, desde enero de 2027) | Sí |
 | Fotos | Funcionamiento y analítica (se guardan con la consulta de IA) | Sí |
 | Otro contenido del usuario (plantas, notas, comentarios) | Funcionamiento | Sí (si sincroniza) |
 | Correo (al guardar la primera planta; también si lo escribe en un comentario) | Funcionamiento (guardar y recuperar el jardín), analítica (saber quién usa la app) y atención al usuario | Sí |
